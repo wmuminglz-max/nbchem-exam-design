@@ -1,0 +1,4 @@
+{"type":"crystal","cell":[1,1,1.05,90,90,120],"view":[14,14],"axes":true,"edge_labels":["<i>a</i>","","<i>c</i>"],
+ "atoms":[{"el":"N","pos":[[0,0,0]],"r":0.12,"fill":"white"},
+          {"el":"Li","pos":[[0.3333333,0.6666667,0],[0.6666667,0.3333333,0],[0,0,0.5]],"r":0.075,"fill":"black"}],
+ "bonds":[["Li","N",0.6]],"projections":["z"],"formula_check":{"a_pm":365,"M":{"Li":6.94,"N":14.01}}}

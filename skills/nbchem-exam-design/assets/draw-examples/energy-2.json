@@ -1,0 +1,3 @@
+{"type":"energy","style":"smooth","hide_yticks":true,"ylabel":"能量","open":true,
+ "series":[{"levels":[{"E":0,"label":"反应物"},{"E":80,"label":"过渡态1","ts":true},{"E":30,"label":"中间体"},{"E":60,"label":"过渡态2","ts":true},{"E":-45,"label":"生成物"}]}],
+ "arrows":[{"x":0.12,"from":0,"to":80,"ref_from":0,"ref_to":1,"text":"<i>E</i>_{a1}","both":true,"ha":"right"},{"x":4.3,"from":0,"to":-45,"ref_from":0,"text":"Δ<i>H</i>"}]}

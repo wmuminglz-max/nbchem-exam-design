@@ -1,0 +1,4 @@
+{"type":"apparatus","items":[
+ {"id":"g","kind":"conical_flask","x":0,"liquid":0.25,"side_arm":true},{"id":"h","kind":"buchner","on":"g.top","dy":3},
+ {"id":"q","kind":"gas_bottle","x":84,"liquid":0,"tubes":{"in":"short","out":"short"},"label":"安全瓶"}],
+ "tubes":[["g.arm","q.in"],{"from":"q.out","open":"right","len":14,"text":"接抽气泵"}]}

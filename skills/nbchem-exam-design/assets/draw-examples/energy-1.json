@@ -1,0 +1,5 @@
+{"type":"energy","ylabel":"相对能量/eV","width":10,
+ "series":[
+  {"name":"催化剂Ⅰ","levels":[{"E":0,"label":"ce{O2}+*"},{"E":-0.79,"label":"ce{*O2}"},{"E":0.93,"label":"TS1","ts":true},{"E":-0.26,"label":"2*O"}]},
+  {"name":"催化剂Ⅱ","levels":[{"E":0,"value":false},{"E":-1.14,"value_pos":"down"},{"E":0.35,"value_pos":"down","ts":true},{"E":-0.74,"value_pos":"down"}]}],
+ "right_pad":0.5}

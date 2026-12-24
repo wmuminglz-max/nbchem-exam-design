@@ -1,0 +1,4 @@
+{"type":"apparatus","items":[
+ {"id":"s","kind":"stand","x":0,"H":205,"base":66,"clamps":[[130,34],[175,34]]},
+ {"id":"b","kind":"burette","x":34,"y":66},{"id":"f","kind":"conical_flask","x":34,"y":4.5,"liquid":0.3,"W":22,"H":38}],
+ "notes":[{"at":[38,160],"text":"标准溶液","to":[18,8]},{"at":[44,14],"text":"待测液+指示剂","to":[24,12]}]}

@@ -1,0 +1,2 @@
+{"type":"cycle","species":["ce{[PdCl4]^2-}","Pd(0)","ce{[PdCl2(O2)]^2-}"],
+ "steps":[{"in":["ce{H2}"],"out":["2HCl + ce{2Cl^-}"],"label":"(1)"},{"in":["ce{O2} + ce{2Cl^-}"],"label":"(2)"},{"in":["2HCl"],"out":["ce{H2O2}"],"label":"(3)"}]}

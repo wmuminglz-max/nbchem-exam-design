@@ -1,0 +1,4 @@
+{"type":"flow","wrap":5,"steps":[
+ {"text":"钛铁矿\n(ce{FeTiO3})"},{"text":"酸浸","box":true,"in":["ce{H2SO4}"],"out":["滤渣1"]},{"text":"还原","box":true,"in":["铁粉"]},{"text":"结晶","box":true,"out":["ce{FeSO4·7H2O}"]},{"text":"水解","box":true,"in":["ce{H2O}",{"text":"气体","dir":"out"}]},
+ {"text":"煅烧","box":true},{"arrow":"","above":"C、ce{Cl2}","below":"900 ℃"},{"text":"ce{TiCl4}"},{"arrow":"","above":"Mg","below":"Ar，800 ℃"},{"text":"Ti"}],
+ "loops":[]}

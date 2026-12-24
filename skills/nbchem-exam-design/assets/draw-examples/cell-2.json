@@ -1,0 +1,2 @@
+{"type":"cell","chambers":[{"text":"ce{ZnSO4}溶液","w":70},{"text":"ce{CuSO4}溶液","w":70}],"membranes":["盐桥"],
+ "electrodes":[{"side":"left","text":"Zn","fill":"white"},{"side":"right","text":"Cu","fill":"gray"}],"circuit":"meter","electron":"lr"}

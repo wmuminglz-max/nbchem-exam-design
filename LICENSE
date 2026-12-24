@@ -1,0 +1,23 @@
+NBchem 命题 Skill · 许可说明
+Copyright (c) 2026 NBchem 化学团队
+
+本项目按文件类型分别授权。
+
+• 程序代码，包括 skills/nbchem-exam-design/scripts/ 和 tools/ 下的
+  Python 与 Swift 脚本，采用 MIT 许可证。全文见 LICENSES/MIT.txt。
+• 团队原创的 README、SKILL.md、教师手册、参考笔记、模板、图文、
+  绘图示例、试题与解析，采用知识共享署名 4.0 国际许可协议
+  (CC BY 4.0)。全文见 LICENSES/CC-BY-4.0.txt。
+  https://creativecommons.org/licenses/by/4.0/
+• dist/ 下的安装包按其中各文件的类别沿用上述许可。外部引用的教材、
+  论文、试题、第三方数据和独立安装的依赖仍依其原有权利与条款使用。
+
+转载或改编原创内容，请注明作者、作品名、来源、许可链接及所作修改。
+署名示例
+《NBchem 命题 Skill》，NBchem 化学团队
+https://github.com/wmuminglz-max/nbchem-exam-design
+CC BY 4.0 · https://creativecommons.org/licenses/by/4.0/
+
+Code is licensed under MIT. Original educational materials and
+illustrations are licensed under CC BY 4.0. Third-party materials
+are excluded. See LICENSES/ for both license texts.

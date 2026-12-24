@@ -1,0 +1,7 @@
+{"type":"apparatus","items":[
+ {"id":"s","kind":"stand","x":-36,"H":155,"base":66,"clamps":[[116,32]]},
+ {"id":"a","kind":"round_flask","x":0,"y":4.5,"liquid":0.4,"solid":true,"side_arm":true,"heat":"burner","tubes":{"t":"hole"}},
+ {"id":"t","kind":"thermometer","on":"a.t","stem":19,"up":30},
+ {"id":"c","kind":"condenser","on":"a.arm","angle":-20,"L":84},
+ {"id":"r","kind":"conical_flask","x":146,"y":0,"liquid":0.2}],
+ "tubes":[{"from":"c.end","to":"r.top","into":12}],"notes":[{"at":"c.end","text":"牛角管","to":[24,16],"off":[8,-2]}]}

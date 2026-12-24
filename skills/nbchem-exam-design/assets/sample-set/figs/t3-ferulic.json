@@ -1,0 +1,1 @@
+{"type":"scheme","core":"COc1ccccc1O","rows":[[{"smiles":"O=Cc1ccc(O)c(OC)c1","label":"香兰素","abbr":["CHO"]},{"arrow":["ce{HOOCCH2COOH}"],"below":["一定条件"],"len":84},{"smiles":"OC(=O)/C=C/c1ccc(O)c(OC)c1","label":"阿魏酸","abbr":["COOH"]}]]}

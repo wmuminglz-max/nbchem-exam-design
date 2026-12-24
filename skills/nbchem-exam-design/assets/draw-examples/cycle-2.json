@@ -1,0 +1,1 @@
+{"type":"cycle","R":88,"species":[{"smiles":"C1CCNC1","label":"催化剂"},{"text":"亚胺离子"},{"text":"烯胺"},{"text":"加成物"}],"steps":[{"in":["RCHO"],"out":["ce{H2O}"]},{},{"in":["亲电试剂"]},{"in":["ce{H2O}"],"out":["产物"]}]}

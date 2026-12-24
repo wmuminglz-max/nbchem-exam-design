@@ -1,0 +1,2 @@
+{"type":"flow","steps":[{"text":"废催化剂"},{"text":"焙烧","box":true,"in":["空气"],"out":["ce{SO2}"]},{"text":"碱浸","box":true,"in":["NaOH溶液"],"out":["滤渣"]},{"text":"沉淀","box":true,"in":["ce{NH4Cl}"]},{"arrow":"","above":"过滤"},{"text":"ce{NH4VO3}"}],
+ "loops":[{"from":3,"to":2,"text":"滤液循环","side":"below","dxb":12}]}

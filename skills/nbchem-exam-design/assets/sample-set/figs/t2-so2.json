@@ -1,0 +1,6 @@
+{"type":"apparatus","items":[
+ {"id":"a","kind":"round_flask","liquid":0.35,"solid":true,"tubes":{"n":"long","f":"hole","out":"short"},"label":"A"},
+ {"id":"f","kind":"sep_funnel","on":"a.f","stem":24},
+ {"id":"b","kind":"gas_bottle","label":"B","content":"待测溶液"},
+ {"id":"c","kind":"beaker","tube_in":true,"funnel":true,"label":"C","content":"NaOH溶液"}],
+ "tubes":[{"from":"a.n","open":"left","len":20,"text":"ce{N2}","dir":"in"},["a.out","b.in"],["b.out","c.in"]]}

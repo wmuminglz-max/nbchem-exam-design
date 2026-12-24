@@ -1,0 +1,3 @@
+{"type":"cell","chambers":[{"text":"阳极液"},{"text":"浓缩室"},{"text":"阴极液"}],"membranes":["阳离子交换膜","阴离子交换膜"],
+ "electrodes":[{"side":"left","text":"惰性电极"},{"side":"right","text":"惰性电极"}],"circuit":"source","poles":["+","−"],
+ "flows":[{"chamber":1,"in":"top","text":"稀溶液"},{"chamber":1,"out":"bottom","text":"浓溶液"}],"ions":[{"m":0,"text":"ce{M^+}","dir":"lr"},{"m":1,"text":"ce{X^-}","dir":"rl"}]}

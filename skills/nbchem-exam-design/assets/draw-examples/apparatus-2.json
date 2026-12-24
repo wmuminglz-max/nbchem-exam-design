@@ -1,0 +1,7 @@
+{"type":"apparatus","items":[
+ {"id":"a","kind":"round_flask","necks":3,"liquid":0.45,"stir":true,"heat":"bath","R":30},
+ {"id":"c","kind":"condenser","on":"a.top","style":"ball","cap":true},
+ {"id":"t","kind":"thermometer","on":"a.left","stem":47,"up":40},
+ {"id":"f","kind":"sep_funnel","on":"a.right","stem":18,"pressure":true},
+ {"id":"p","kind":"gas_bottle","label":"尾气吸收","content":"NaOH溶液","x":135}],
+ "tubes":[{"from":"c.end","to":"p.in","h":205}]}

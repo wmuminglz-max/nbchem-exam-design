@@ -1,0 +1,3 @@
+{"type":"curve","xlabel":"pH","ylabel":"lg[<i>c</i>(M^{<i>n</i>+})/(mol·L^{−1})]","xlim":[0,12],"ylim":[-7,0],"xticks":[0,2,4,6,8,10,12],"width":8.2,"height":5.2,
+ "series":[{"expr":"3.447-3*x","range":[1.482,3.482],"label":"Ⅰ","label_at":[1.75,-3.6],"style":"-"},{"expr":"8.342-2*x","range":[4.671,7.671],"label":"Ⅱ","label_at":[5.35,-3.6],"style":"--"},{"expr":"16.748-2*x","range":[8.874,11.874],"label":"Ⅲ","label_at":[9.6,-3.6],"style":":"}],
+ "hlines":[{"y":-1},{"y":-5}]}

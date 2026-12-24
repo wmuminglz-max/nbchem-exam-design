@@ -1,0 +1,4 @@
+{"type":"apparatus","items":[
+ {"id":"k","kind":"test_tube","x":0,"angle":97,"solid":true,"heat":"burner","tubes":{"o":"short"},"content":"","label":"甲"},
+ {"id":"u","kind":"u_tube","label":"乙","content":"碱石灰"},{"id":"w","kind":"trough","label":"丙"}],
+ "tubes":[["k.o","u.left"],["u.right","w.in"]]}

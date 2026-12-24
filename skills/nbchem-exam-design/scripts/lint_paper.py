@@ -1,0 +1,163 @@
+#!/usr/bin/env python3
+"""试卷机检：把规范性、一致性问题先交给脚本，人的精力留给科学性与思维价值。
+  python lint_paper.py 试卷.docx [--key 答案.docx] [--total 100]
+检查：题号连续、选项齐全与长度均衡、答案分布、分值合计、单位与符号、化学式大小写与上下标、加着重号、方程式守恒；
+  过于绝对的说法、过程分与设问是否对应、课堂用时是否排满；给 PDF 时另查图与设问是否同页。
+结果分“应改 / 请核”两级；脚本看不懂图，也判断不了化学事实是否成立。"""
+import argparse, os, re, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from readdoc import read
+from chemcheck import scan
+
+OPT = re.compile(r"(?:^|[\s　])([A-D])\s*[．.、]\s*")
+QN = re.compile(r"^\s*(\d{1,2})\s*[．.、]\s*(?!\d)(\S.*)")
+
+
+def emphasized(path):
+    """docx 中含着重号(w:em)且标在“不/错误”等字上的段落文本集合；非 docx 返回 None。"""
+    if not path.lower().endswith(".docx"): return None
+    import zipfile, xml.etree.ElementTree as ET
+    from readdoc import W, _para
+    R = set()
+    with zipfile.ZipFile(path) as z:
+        for p in ET.fromstring(z.read("word/document.xml")).iter(W + "p"):
+            for r in p.iter(W + "r"):
+                pr = r.find(W + "rPr")
+                if pr is not None and pr.find(W + "em") is not None and pr.find(W + "em").get(W + "val") != "none" and re.search("[不错误]", "".join(t.text or "" for t in r.iter(W + "t"))):
+                    R |= {re.sub(r"\s", "", x) for x in _para(p).split("\n")}
+    return R
+
+
+def typography(path):
+    """逐个 run 查西文字体、Unicode 上下标、物理量斜体。"""
+    if not path.lower().endswith(".docx"): return []
+    import zipfile, xml.etree.ElementTree as ET
+    from collections import Counter
+    from readdoc import W
+    out, bad, uni, ital = [], Counter(), [], []; ex = {}
+    with zipfile.ZipFile(path) as z:
+        st = ET.fromstring(z.read("word/styles.xml")); fonts = {}
+        g = st.find(f"{W}docDefaults/{W}rPrDefault/{W}rPr/{W}rFonts"); dflt = (g.get(W + "ascii") or g.get(W + "asciiTheme")) if g is not None else None
+        for y in st.iter(W + "style"):
+            f = y.find(f"{W}rPr/{W}rFonts"); b = y.find(W + "basedOn"); fonts[y.get(W + "styleId")] = (f.get(W + "ascii") if f is not None else None, b.get(W + "val") if b is not None else None)
+        normal = next((y.get(W + "styleId") for y in st.iter(W + "style") if y.get(W + "default") == "1" and y.get(W + "type") == "paragraph"), None)
+        def res(i):
+            n = 0
+            while i in fonts and n < 9:
+                if fonts[i][0]: return fonts[i][0]
+                i = fonts[i][1]; n += 1
+        for p in ET.fromstring(z.read("word/document.xml")).iter(W + "p"):
+            ps = p.find(f"{W}pPr/{W}pStyle"); base = res(ps.get(W + "val") if ps is not None else normal) or res(normal) or dflt; R = list(p.iter(W + "r"))
+            for k, r in enumerate(R):
+                t = "".join(x.text or "" for x in r.iter(W + "t")); f = r.find(f"{W}rPr/{W}rFonts"); a = (f.get(W + "ascii") if f is not None else None) or base
+                if re.search(r"[A-Za-z0-9]", t) and a and a != "Times New Roman": bad[a] += len(re.findall(r"[A-Za-z0-9]", t)); ex.setdefault(a, t.strip()[:18])
+                if re.search(r"[₀-₉⁰¹²³⁴-⁹⁺⁻]", t): uni.append(t.strip()[:20])
+                if k + 1 < len(R) and re.search(r"(?<![A-Za-z])K$", t):
+                    v = R[k + 1].find(f"{W}rPr/{W}vertAlign"); nx = "".join(x.text or "" for x in R[k + 1].iter(W + "t")).strip()
+                    if v is not None and v.get(W + "val") == "subscript" and re.match(r"(sp|a|b|w|h|p|f|x|c)\d?$", nx) and r.find(f"{W}rPr/{W}i") is None: ital.append("K_" + nx)
+    for a, n in bad.most_common(5): out.append(f"西文字体不是 Times New Roman：{a} 共 {n} 个字符，如 “{ex[a]}”")
+    if uni: out.append(f"使用了 Unicode 上下标字符 {len(uni)} 处（字形与正文不一致，应改为格式上下标），如 “{uni[0]}”")
+    if ital: out.append(f"平衡常数符号未用斜体 {len(ital)} 处，如 {', '.join(dict.fromkeys(ital))}（物理量符号用斜体，下标说明文字用正体）")
+    return out
+
+
+def teaching(path, T, K):
+    """教师阅卷和上课时才会发现的问题：绝对化说法、过程分、用时、图文分页。"""
+    out = []; body = "\n".join(l for l in T.split("\n") if not re.match(r"\s*[A-D]\s*[．.、]", l)); absx = r"只有[^。；\n]{2,45}?才(?:能|会|可以)|恰(?:好)?是[^，。；\n]{0,12}|(?<![无非不])必然|必定|绝对(?!温度|误差|值|零度|多数)|永远|任何(?:情况|条件)下|无论[^，。\n]{1,12}都"
+    if path.lower().endswith(".pdf"): body, K = (re.sub(r"\n(?!=)", "", x or "") for x in (body, K))
+    hits = [(w, m) for w, t in (("题面", body), ("答案与解析", K or "")) for m in re.finditer(absx, t)]
+    for w, m in hits[:8]: s = m.string; out.append(f"{w}有绝对化说法“{s[max(0, m.start() - 6):m.end() + 8].strip()}”：确认没有反例，或补上成立条件（把“才能”改成“更灵敏”“误差较小”一类）".replace("\n", " "))
+    if len(hits) > 8: out.append(f"另有 {len(hits) - 8} 处绝对化说法，请逐处看")
+    if K and re.search(r"列式|算式|过程分|步骤分|关系式[^，。；]{0,6}\d\s*分", K) and not re.search(r"计算过程|列式|通过计算|推导|计算说明", T): out.append("答案给了过程分，题面却没有要求“写出计算过程”：补上要求并留作答空间，或取消过程分")
+    head = [int(x) for x in re.findall(r"(?m)^[^\n]{0,24}约\s*(\d+)\s*分钟", T)]; m = re.search(r"(?:用时|一课时|一节课|时间)(?!.?课内任务)[^\d\n]{0,6}(\d+)\s*分钟", T); row = re.search(r"(?m)^\|?\s*(?:用时/?)?分钟\s*\|(.*)$", T); total, used = int(m.group(1)) if m else 0, sum(head) if len(head) >= 3 else 0
+    if row:
+        n = [int(x) for x in re.findall(r"\d+(?=\s*(?:（[^）]*）)?\s*(?:\||$))", row.group(1))]
+        if len(n) >= 4 and sum(n[:-1]) == n[-1]: total, used = n[-1], n[-1] - (n[-2] if re.search("机动|讨论", T[max(0, row.start() - 300):row.start()]) else 0)
+    if total and used > .9 * total: out.append(f"课内任务排了 {used} 分钟，全课 {total} 分钟：只剩 {total - used} 分钟，讨论和订正没有余地，任务以不超过 {int(total * .85)} 分钟为宜")
+    if path.lower().endswith(".pdf"):
+        pages = re.split(r"\n=== 第\d+页 ===\n", T)[1:]; cap, men, qn = {}, [], {}
+        for i, p in enumerate(pages, 1):
+            for l in p.split("\n"):
+                t = re.sub(r"\s", "", l); c = re.match(r"^(第\d+题(?:答案)?图\w?)$|^(图\d+)$", t) or re.match(r"()^(图\d+)[　 ]+(?=\S{4})(?![中的是可所给])", l.strip()); q = re.match(r"^(\d{1,2})[．.](?!\d)", t)
+                if c: cap.setdefault(c.group(1) or c.group(2), set()).add(i)
+                else: men += [(x, i) for x in re.findall(r"第\d+题(?:答案)?图|(?<![题\d])图\d+", t)]
+                if q: qn.setdefault(int(q.group(1)), []).append(i)
+        for x, i in sorted(set(men)):
+            if x in cap and i not in cap[x]: out.append(f"第{i}页用到“{x}”，图在第 {'、'.join(map(str, sorted(cap[x])))} 页：双面印时要来回翻，把图移到同页，或在该页再放一次")
+        for x, s in cap.items():
+            n = re.match(r"第(\d+)题图", x)
+            if n and int(n.group(1)) in qn and not set(qn[int(n.group(1))]) & s: out.append(f"第{n.group(1)}题从第 {qn[int(n.group(1))][0]} 页开始，题图却在第 {min(s)} 页，请调整分页")
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); ap.add_argument("paper"); ap.add_argument("--key"); ap.add_argument("--total", type=float, help="满分；不写时，15 题以上的整卷按 100 分核对"); o = ap.parse_args()
+    EM = emphasized(o.paper); T = read(o.paper); L = T.split("\n"); must, ask = [], []
+    # 题块
+    Q, cur = {}, None; exp = 1
+    for i, l in enumerate(L, 1):
+        m = QN.match(l)
+        if m and exp <= int(m.group(1)) <= exp + 2:
+            if int(m.group(1)) != exp: ask.append(f"第{i}行：题号从 {exp - 1} 跳到 {m.group(1)}（可能是中间题号格式不同或用了自动编号）")
+            cur = int(m.group(1)); exp = cur + 1; Q[cur] = [i, l]
+        elif cur: Q[cur].append(l)
+    if not Q: must.append("没有识别到“1．”形式的题号（可能使用了自动编号，请人工核对题号）")
+    print(f"识别题目 {len(Q)} 道" + (f"（1–{max(Q)}）" if Q else ""))
+    choice = {}; mm = re.search(r"共\s*(\d+)\s*小?题[^）)]{0,12}每小?题\s*(\d+)\s*分", T); nmax = int(mm.group(1)) if mm else 25
+    for q, (ln, *b) in Q.items():
+        t = "\n".join(b); found = OPT.findall(t) or re.findall(r"(?m)^\s*\|?\s*([A-D])\s*\|", t)          # 后者：选项排在表格里
+        if "ABCD" in "".join(found[:4]) or len(set(found)) >= 3 and re.search(r"（\s*）|的是|符合|正确", b[0] + "".join(b[1:3])) and q <= nmax and "▲" not in t:
+            choice[q] = t; miss = [x for x in "ABCD" if x not in found]
+            if miss: must.append(f"第{q}题缺少选项 {''.join(miss)}（或选项标号格式不统一）")
+            P = OPT.split(t); D = {}
+            for a, c in zip(P[1::2], P[2::2]): D.setdefault(a, c.strip().split("\n")[0])
+            n = {k: len(re.sub(r"[_^{}\s]", "", v)) for k, v in D.items() if "[图]" not in v}
+            if len(n) == 4 and max(n.values()) > 24 and max(n.values()) > 2.6 * sorted(n.values())[-2]: ask.append(f"第{q}题选项 {max(n, key=n.get)} 明显长于其他（{max(n.values())} 字），可能泄露答案或阅读负担失衡")
+            stem = re.split(r"(?:^|\s)A\s*[．.、]", t)[0]
+            if re.search(r"(?:不正确|错误|不合理|不能达到|不符合)的?(?:是|有)", stem):
+                ln_neg = next((x for x in stem.split("\n") if re.search(r"不正确|错误|不合理|不能达到|不符合", x)), "")
+                if EM is None: ask.append(f"第{q}题为否定式设问，确认“不/错误”已加着重号")
+                elif re.sub(r"\s", "", ln_neg) not in EM: ask.append(f"第{q}题为否定式设问，但“不/错误”没有加着重号")
+    # 单位、符号
+    pats = [(r"\d\s*(?:KJ|Kj|kj)\b|(?<![A-Za-z])K[Jj](?=\s*[/·•mM])", "能量单位应为 kJ", 1), (r"(?<![A-Za-z])CL(?![A-Za-z])|(?<=[a-z\d}])CL", "氯元素符号应为 Cl", 1), (r"(?<![A-Za-z])(?:NACL|HCL|AGCL|NAOH|BACL)", "元素符号大小写错误", 1),
+            (r"\d\s*(?:Mol|MOL)(?![A-Za-z])|mol/l(?![A-Za-z])|mol·l", "物质的量浓度单位应写 mol/L 或 mol·L⁻¹", 1), (r"\d\s*ml(?![A-Za-z])", "体积单位建议统一写 mL", 0), (r"\d\s*(?:Pm|PM|NM)(?![A-Za-z])", "长度单位应为 pm、nm", 1), (r"(?<![\d.])\d+\s*[°º]\s*c(?![A-Za-z])", "温度单位应为 ℃", 1), (r"\d\s*[Kk][Pp]A|\d\s*KPa", "压强单位应为 kPa", 1),
+            (r"SO_\{3\}\^\{2-?\}(?=\s*(?:的|基团).*?(?:膜|树脂))|[−-]SO_\{3\}\^\{2[-−]\}", "磺酸基应为 −SO₃⁻，写成了 SO₃²⁻", 0), (r"石棉网", "“石棉网”现行教材改称“陶土网”", 0)]
+    for i, l in enumerate(L, 1):
+        for p, msg, lv in pats:
+            for m in re.finditer(p, l): (must if lv else ask).append(f"第{i}行 “{l[max(0, m.start() - 8):m.end() + 8].strip()}”：{msg}")
+        for m in re.finditer(r"(?<![A-Za-z_^{\d.])((?:[A-Z][a-z]?|\((?:[A-Z][a-z]?)+\)){1,4}[2-9])(?![\d.}]|[A-Za-z]*\s*(?:mol|g|mL))", l):
+            w = m.group(1)
+            if o.paper.lower().endswith(".docx") and re.match(r"^(?:H|C|N|O|S|P|K|Na|Ca|Mg|Al|Fe|Cu|Ba|Ag|Zn|Mn|Cl|Br|I|F|Si|B|Ti|V|Li|Be|Sb|Sn|Pb|Hg|Co|Ni|Cr|\(|\)|[2-9])+$", w) and not re.match(r"^[A-Z]\d$", w): ask.append(f"第{i}行 “{l[max(0, m.start() - 6):m.end() + 8].strip()}”：{w} 中的数字疑似未设为下标")
+        for m in re.finditer(r"(?<![A-Za-z^{])(?:Na|K|Li|Ca|Mg|Al|Fe|Cu|Ag|Zn|Mn|Ba|Cr|Co|Ni|Ti|H|Cl|OH|NH_\{4\}|SO_\{4\}|CO_\{3\}|NO_\{3\})\d?[+\-−](?=\s*(?:[、，。；的和与在]|$))", l): must.append(f"第{i}行 “{l[max(0, m.start() - 6):m.end() + 6].strip()}”：离子电荷未设为上标")
+    ask += typography(o.paper)
+    # 术语/写法统一
+    for a, b in (("mol/L", "mol·L"), ("kJ/mol", "kJ·mol"), ("g/mol", "g·mol")):
+        x, y = T.count(a), len(re.findall(re.escape(b) + r"\s*(?:\^|⁻)", T))
+        if x and y: ask.append(f"单位写法不统一：{a} 出现 {x} 次，{b}⁻¹ 出现 {y} 次")
+    if "▲" in T and re.search(r"_{4,}", T): ask.append("填空处同时使用了 ▲ 与下划线长空，请统一")
+    # 分值
+    big = [int(x) for x in re.findall(r"^\s*\d{1,2}\s*[．.、]\s*[（(]\s*(\d{1,2})\s*分", T, re.M)]
+    if o.total is None: o.total = 100. if len(Q) >= 15 else sum(big) + (int(mm.group(1)) * int(mm.group(2)) if mm else 0)
+    if big and mm: s = sum(big) + int(mm.group(1)) * int(mm.group(2)); (ask if s != o.total and len(Q) < max(Q) else must if s != o.total else []).append(f"分值合计 {s:g} ≠ {o.total:g}（选择 {int(mm.group(1)) * int(mm.group(2))} + 大题 {'+'.join(map(str, big))}）"); print(f"分值：选择题 {mm.group(1)}×{mm.group(2)} + 大题 {big} = {s:g}")
+    # 卷面画像：与浙江选考真卷(2026年6月)对照，看阅读负担是否失控
+    if len(Q) >= 15:
+        h = re.split(r"\n[^\n]*非选择题(?:部分|（)", T, maxsplit=1); cnt = lambda x: len(re.sub(r"[\s_^{}|]|\[图\]", "", x)); a, b = cnt(h[0]), cnt(h[1]) if len(h) > 1 else 0; neg = sum(bool(re.search(r"不正确|错误|不合理|不能达到|无法达到|不相符", "\n".join(v[1:]).split("A．")[0])) for k, v in Q.items() if k <= nmax)
+        print(f"卷面画像：选择题 {a} 字、非选择题 {b} 字，共 {a + b} 字；图 {T.count('[图]')} 处；否定式选择题 {neg} 道（参照：2026年6月浙江卷约 2700 + 2400 = 5100 字、8 页、否定式 11 道）")
+        if a + b > 6300: ask.append(f"全卷约 {a + b} 字，比真卷多 {100 * (a + b) // 5100 - 100}%：压缩题干，把信息移进图表，删去不参与作答的背景")
+    # 答案
+    K = read(o.key) if o.key else ""; ask += teaching(o.paper, T, K)
+    if o.key:
+        r = re.findall(r"^答案\s*\|(.*)$", K, re.M); ans = [x for x in re.findall(r"(?<![A-Za-z])[A-D](?![A-Za-z])", " ".join(r))]
+        if ans:
+            c = {x: ans.count(x) for x in "ABCD"}; print("答案分布：" + "，".join(f"{k}×{v}" for k, v in c.items()))
+            if max(c.values()) - min(c.values()) > 4 or min(c.values()) == 0: ask.append(f"答案分布偏斜：{c}")
+            m3 = re.search(r"([A-D])\1{3,}", "".join(ans))
+            if m3: ask.append(f"连续 {len(m3.group())} 题答案同为 {m3.group(1)}")
+            if choice and len(ans) != len(choice): ask.append(f"答案 {len(ans)} 个，识别到选择题 {len(choice)} 道，请核对")
+    rows, skip = scan(T); bad = [r for r in rows if not r[2]]; print(f"方程式：可核 {len(rows)} 个，守恒 {len(rows) - len(bad)} 个；另 {len(skip)} 个需人工看")
+    for ln, s, ok, msg, sug in bad: must.append(f"第{ln}行 {s} {msg}" + (f"；可配平为 {sug}" if sug and "=" in sug else "") + "（若是故意设错的选项可忽略）")
+    for t, X in (("应改", must), ("请核", ask)):
+        X = list(dict.fromkeys(X)); print(f"\n【{t}】{len(X)} 条"); [print(" -", x) for x in X]
+
+
+if __name__ == "__main__": main()

@@ -1,0 +1,9 @@
+{"type":"structure","cols":4,"mols":[
+ {"smiles": "OC(=O)c1ccccc1OC(C)=O", "label": "乙酰水杨酸"},
+ {"smiles": "Nc1nc(N)nc(N)n1", "label": "<b>X</b>"},
+ {"smiles": "C[C@H](N)C(=O)O", "label": "L-丙氨酸"},
+ {"smiles": "*C(=O)OC(C)(C)C", "labels": {"0": "R"}, "label": "叔丁酯"},
+ {"smiles": "O=C(c1ccccc1)c1ccccc1", "abbr": ["Ph"], "label": "二苯甲酮"},
+ {"smiles": "O=Cc1ccc([N+](=O)[O-])cc1", "abbr": ["NO2", "CHO"], "label": "对硝基苯甲醛"},
+ {"smiles": "COC(=O)c1ccc(NC(=O)OC(C)(C)C)cc1", "abbr": ["COOCH3", "Boc"], "label": "<b>H</b>\nC_{13}H_{17}NO_{4}"},
+ {"smiles": "*CC(*)c1ccccc1", "polymer": "n", "label": "聚苯乙烯"}]}
