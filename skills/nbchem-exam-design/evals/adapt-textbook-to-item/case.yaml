@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: adapt-textbook-to-item
+expected_outcome: |
+  一道源于教材实验但设问有新意的单选题，配图规范，唯一答案成立，
+  有逐项解析、教材出处（册章节栏目）、课标条目和预估难度，并生成 docx 与 pdf。

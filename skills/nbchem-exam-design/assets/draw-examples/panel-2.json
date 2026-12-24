@@ -1,0 +1,6 @@
+{"type":"panel","编号":"ABCD","每行":4,
+ "图":[
+  {"type":"apparatus","items":[{"kind":"funnel"}],"图名":"除去泥沙"},
+  {"type":"apparatus","items":[{"kind":"separation"}],"图名":"分离油和水"},
+  {"type":"apparatus","items":[{"kind":"volumetric_flask","mL":250}],"图名":"配制溶液"},
+  {"type":"apparatus","items":[{"kind":"crucible","heat":"burner"}],"图名":"灼烧固体"}]}

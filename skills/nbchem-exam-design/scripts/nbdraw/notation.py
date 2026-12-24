@@ -62,7 +62,7 @@ def draw_lewis(spec, out):
     cv, X, info = Canvas(), 0, []; U = spec.get("unit", 22); D = 1.05; F = 12
     dot = lambda x, y, open_=False: cv.patch(Circle((x, y), D, fc="white" if open_ else "k", ec="k", lw=.5, zorder=5), [(x - D, y - D), (x + D, y + D)])
     for it in spec["items"]:
-        A = it["atoms"]; x0 = min(a["x"] for a in A); x1 = max(a["x"] for a in A); y0 = min(a.get("y", 0) for a in A); y1 = max(a.get("y", 0) for a in A)
+        A = it["atoms"]; left = X; x0 = min(a["x"] for a in A); x1 = max(a["x"] for a in A); y0 = min(a.get("y", 0) for a in A); y1 = max(a.get("y", 0) for a in A)
         if it.get("pre"): w, _ = cv.text(X, 0, it["pre"], F, ha="left"); X += w + 4
         if it.get("bracket"): X += 17
         P = [(X + (a["x"] - x0) * U, a.get("y", 0) * U) for a in A]; ne = [0] * len(A); own = 0
@@ -82,7 +82,7 @@ def draw_lewis(spec, out):
             for x, s in ((X - 17, 4), (e + 17, -4)): cv.line([x + s, x, x, x + s], [t, t, b, b], .9)
             cv.text(e + 20, t - 2, it["bracket"], 9, ha="left"); e += 26
         if it.get("post"): w, _ = cv.text(e + 5, 0, it["post"], F, ha="left"); e += w + 5
-        if it.get("name"): cv.text((X + e) / 2, y0 * U - 30, it["name"], 10)
+        if it.get("name"): cv.text((left + e) / 2, y0 * U - 30, it["name"], 10)
         VE = dict(H=1, B=3, C=4, N=5, O=6, F=7, P=5, S=6, Cl=7, Br=7, I=7, Na=1, Al=3, Si=4); q = it.get("bracket", ""); m = re.match(r"(\d*)([+−-])", q); ch = (int(m.group(1) or 1) * (1 if m.group(2) == "+" else -1)) if m else 0
         tip = f"{it.get('name') or ''}价电子 {own} 个"
         if all(a["el"] in VE for a in A): need = sum(VE[a["el"]] for a in A) - ch; tip += f"（应为 {need}" + ("）" if need == own else "）⚠ 总数不符")

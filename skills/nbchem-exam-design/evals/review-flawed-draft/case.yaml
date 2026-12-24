@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: review-flawed-draft
+expected_outcome: |
+  找出初稿中埋设的错误并给出可直接替换的修改稿：第2题多个正确答案；第3题A单位换算错误；
+  第4题负极反应式不守恒、磺酸基电荷写错、能斯特方程超纲、分值合计不对；第1题否定词未加着重号、石棉网旧称。
+context:
+  scaffold_script: place-files.sh

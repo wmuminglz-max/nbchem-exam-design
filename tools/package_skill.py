@@ -12,7 +12,8 @@ def build():
     output.mkdir(exist_ok=True)
     files = {path.relative_to(SKILL).as_posix(): path for path in SKILL.rglob('*')
              if path.is_file() and not path.is_symlink()
-             and path.suffix in {'.md', '.py', '.swift', '.png', '.csv', '.json'}
+             and path.suffix in {'.md', '.py', '.swift', '.png', '.csv', '.json',
+                                 '.yaml', '.docx', '.sh'}
              and not any(p.startswith('.') for p in path.relative_to(SKILL).parts)}
     for name in ('LICENSE', 'LICENSES/MIT.txt', 'LICENSES/CC-BY-4.0.txt'):
         files[name] = ROOT / name
@@ -23,7 +24,7 @@ def build():
         for name, path in sorted(files.items()):
             info = ZipInfo(f'{SKILL.name}/{name}', (2026, 12, 24, 0, 0, 0))
             info.create_system = 3
-            info.external_attr = 0o100644 << 16
+            info.external_attr = (0o100755 if path.suffix == '.sh' else 0o100644) << 16
             z.writestr(info, path.read_bytes(), compress_type=ZIP_DEFLATED, compresslevel=9)
     data = archive.read_bytes()
     copy = archive.with_suffix('.zip')

@@ -1,11 +1,11 @@
 ---
 name: nbchem-exam-design
-description: 高中化学命题、组卷、研题与化学绘图的完整工作流，提炼自 NBchem 联考三届试题的命制、审校与评分实践。只要用户想出题、改题、变式、组卷、做专题、写解析或评分细则、审题勘误、分析一道题或一份卷、做考后讲评，或需要化学配图（结构式、合成路线、装置、晶胞、电子式、轨道表示式、球棍模型、能量图、滴定与分布曲线、流程图、电化学装置），或要查教材出处、核对化学事实与数据、检索文献，就使用本 Skill，即使用户只说“帮我出几道化学题”“这题考什么”“把这篇文献改成高考题”“画个反应装置”“排成真题那样的卷子”“讲评一下这次考试”。适用于高考/选考（浙江卷优先）、学考、校考、联考、竞赛启蒙与课堂练习；强调基于课标、源于教材、结合文献、体现化学学科核心素养，每道题独立设计、不照抄样例；内置人教版五册要点、大学教材参考与常数表，用户没给教材也能据此命题。
+description: 高中化学命题、组卷、研题与化学绘图的完整工作流，提炼自 NBchem 联考三届试题的命制、审校与评分实践。只要用户想出题、改题、变式、组卷、做专题、写解析或评分细则、审题勘误、分析一道题或一份卷、做考后讲评，或需要化学配图（结构式、合成路线、装置、晶胞、电子式、轨道表示式、球棍模型、能量图、滴定与分布曲线、流程图、电化学装置、柱状图、热重曲线、价类图、机理与界面示意图、多图组合），或要查教材出处、核对化学事实与数据、检索文献，就使用本 Skill，即使用户只说“帮我出几道化学题”“这题考什么”“把这篇文献改成高考题”“画个反应装置”“排成真题那样的卷子”“讲评一下这次考试”。适用于高考/选考（浙江卷优先）、学考、校考、联考、竞赛启蒙与课堂练习；强调基于课标、源于教材、结合文献、体现化学学科核心素养，每道题独立设计、不照抄样例；内置人教版五册要点、大学教材参考与常数表，用户没给教材也能据此命题。
 ---
 
 # NBchem 高中化学命题与研题
 
-这套方法来自 NBchem 联考三届试题的命制、审校、勘误和评分实践，并对照了 2017 年版 2020 年修订课标、人教版五册教材和 2026 年 6 月浙江选考卷。主张可以压成一句：**源于教材、高于教材；情境真实，设问创新；强化推理，规范表达。**
+这套方法来自 NBchem 联考三届试题的命制、审校、勘误和评分实践，并对照了 2017 年版 2020 年修订课标、人教版五册教材、2025 年与 2026 年浙江选考卷，以及《2025 年浙江省高考命题解析·化学》。主张可以压成一句：**源于教材、高于教材；情境真实，设问创新；强化推理，规范表达。**
 
 **题要自己设计，不照样例改写。** 样例和案例示范的是写法与详略，不是题目的来源。换物质、换数字得到的是变式；用户要新题时，立意和推理都要从这一次的素材里重新想出来（见 `references/innovation.md`）。
 
@@ -17,7 +17,7 @@ description: 高中化学命题、组卷、研题与化学绘图的完整工作�
 
 | 用户要什么 | 先读 | 脚本 |
 |---|---|---|
-| 命新题、改编 | `references/innovation.md` 定方案，再读 `references/item-writing.md`；用户没给教材时加 `references/textbook/textbook-core.md`，按其中的表只读相关一册 | `textbook.py` `draw.py` `chemcheck.py` `novelty.py` |
+| 命新题、改编 | `references/innovation.md` 定方案；`references/question-types.md` 填规格卡、定题型；再读 `references/item-writing.md`；要配图时读 `references/figure-design.md`；用户没给教材时加 `references/textbook/textbook-core.md`，按其中的表只读相关一册 | `textbook.py` `draw.py` `chemcheck.py` `itemcheck.py` `novelty.py` |
 | 把文献、时事、产业变成题 | `references/context-literature.md` + `item-writing.md` + `evidence.md` | `lit.py` `draw.py` `chemcheck.py` |
 | 核对事实、数据、文献；教材说法有出入 | `references/evidence.md`；先查 `references/textbook/college-reference.md` 的分歧表 | `refdata.py` `lit.py` `textbook.py` |
 | 需要大学层面的依据 | `references/textbook/college-general.md`（无机与原理）、`college-organic.md`（有机） | `textbook.py --book 大学教材` |
@@ -25,8 +25,9 @@ description: 高中化学命题、组卷、研题与化学绘图的完整工作�
 | 做专题、二轮材料、母题谱系 | `references/topic-design.md` | `draw.py` `build_paper.py` |
 | 分析一道题、一份卷；考后讲评 | `references/item-analysis.md` | `readdoc.py` `item_stats.py` |
 | 写解析、答案、评分细则 | `references/explain-scoring.md` | `chemcheck.py` |
-| 审题、挑错、写勘误 | `references/review-checklist.md` | `lint_paper.py` `chemcheck.py` |
-| 只要化学图 | `references/drawing.md` | `draw.py` |
+| 审题、挑错、写勘误 | `references/review-checklist.md` + `question-types.md` | `itemcheck.py` `lint_paper.py` `chemcheck.py` |
+| 看官方怎么命题：难度实测、典型失分、答案写法 | `references/official-zhejiang-2025.md` | — |
+| 只要化学图 | `references/drawing.md` 开头“照着做的五步”；要有新意加 `figure-design.md` | `draw.py` |
 | 查课标条目、判断是否超纲 | `references/curriculum.md` | — |
 | 找教材原型、核对出处 | `references/textbook-index.md` | `textbook.py` |
 | 看 NBchem 具体怎么做的；出变式 | `references/casebook.md`（命新题时，方案定了以后再读） | — |
@@ -39,10 +40,10 @@ description: 高中化学命题、组卷、研题与化学绘图的完整工作�
 
 1. **定目标**。写一句话：“学生能根据 A，推理出 B，从而说明 C。”对应课标内容编码、素养（1–5）及水平（1–4）。写不成这句话，说明还没想好考什么。
 2. **找原型**。先到教材里找落点（栏目、实验、图、习题），再决定是否引入文献。用户给了教材就用用户的；没给就运行 `python scripts/textbook.py find "关键词"` 检索本地教材，找不到 PDF 时用 `references/textbook/` 的人教版要点。**打开原页读完上下文、图和脚注再用**：教材写明的、只让学生观察或推测的、没有提的，是三回事；习题选项里的说法可能本来就是错的；装置要看图（`textbook.py page 书.pdf 48 --png 图.png`），不能按“通常这样装”去写。教材没有落点的考点，要么由题干给足信息，要么放弃。
-3. **列三案，选一案**。按 `references/innovation.md` 写出三个方案，每案一行：给什么 → 学生自己建立什么关系 → 得到什么。三案的推理必须不同，只换素材不算新方案。逐案淘汰后再动笔。这一步完成之前不打开样例和案例库，否则很容易顺着它们写。
+3. **列三案，选一案**。按 `references/innovation.md` 写出三个方案，每案一行：给什么 → 学生自己建立什么关系 → 得到什么。三案的推理必须不同，只换素材不算新方案。逐案淘汰后再动笔。这一步完成之前不打开样例和案例库，否则很容易顺着它们写。方案定了，按 `references/question-types.md` 第一节填规格卡：题位、分值、空数、哪几空说理、哪一空必须看图。
 4. **定情境，搭问题链**。情境真实、可查证、与目标不可分；删掉情境照样能答，情境就是装饰，应重写。题中每个数据、装置部件、限制条件都要有一问用到。提取 → 解释 → 推断 → 迁移或评价，逐级抬高；前问答错不应连带毁掉后问。超出课标的概念用“已知/提示”铺台阶，台阶给概念，不给结论。
 5. **写选项或采分点**。每个错误选项对应一个真实误区，几个误区不要同属一类，能一句话说清错在哪；说理题在命题时就写好采分点。写不出采分点的问题，就不是好问题。
-6. **配图**。能让图承担信息，就不要堆文字。
+6. **配图**。能让图承担信息，就不要堆文字。图也要设计：按 `references/figure-design.md` 列三种图式，选一种，写明学生要从图里做哪一步；盖住图还能答，就重画。
 7. **科学性核查**。教材以外的每个事实和数据，按 `references/evidence.md` 找到依据再用；然后执行下面的“交付前核查”。
 8. **独立重做**。放下答案，只看题面从头做一遍。再走两条路：**最省事的路**，盖住图表，看凭常识能不能直接选出或答出，能就改题；**唱反调的路**，为每个错误选项辩护，找得到站得住的理由，也改题。
 9. **估难度、写档案**。难度按最省事的那条路估，写明依据（步骤数、信息量、陌生度、计算量），填 `assets/item-card.md`。
@@ -62,15 +63,21 @@ description: 高中化学命题、组卷、研题与化学绘图的完整工作�
 ## 化学绘图
 
 ```bash
-python scripts/draw.py 说明书.json -o 图.png   # 也可输出 .svg/.pdf
-python scripts/draw.py --list                    # 16 种类型与样例
-python scripts/draw.py --doctor                  # 检查依赖和字体
+python scripts/draw.py --list                       # 23 种类型
+python scripts/draw.py --new cell -o 我的图.json     # 取一份能直接画的模板
+python scripts/draw.py 我的图.json -o 图.png         # 也可输出 .svg/.pdf
+python scripts/draw.py --doctor                     # 检查依赖和字体
 ```
 
-缺依赖时：`pip install rdkit matplotlib numpy pillow`。`assets/draw-examples/` 每类都有样例，**照样例写字段，内容换成自己的题**：借的是格式，物质、数据、曲线条数和布局按本题要考的东西重新定。字段见 `references/drawing.md`。
+缺依赖时：`pip install rdkit matplotlib numpy pillow`。**所有化学图都用这个工具画**，不要另写 matplotlib、SVG 或字符画。自己拼的图，常见的毛病是文字压线、箭头画反、装置缺零件，工具已经把这些管住了。
+
+- **只填化学内容**。物质、数据、标注由你写，坐标、字号、线型由程序定。字段见 `references/drawing.md`。
+- **有 ⚠ 就没有正式图**。程序发现极性标反、守恒不对、干燥剂用错、文字相碰等问题，只给 `图.待改.png`。照提示改说明书再画。故意画错让学生找的，写 `"故意":"错在哪里"`。
+- **学生版、教师版一次出**。值写成 `{"学生版":"①","教师版":"CO2"}`，得到两张图。
+- **没有现成类型时**，用 `scene` 自由拼装，用 `panel` 把几幅图组合起来。样例只借写法，图式要自己想。
 
 - **看图**。生成后打开图片看一遍：重叠、缺键、箭头方向、标签位置。脚本保证画得规范，不保证画得对。
-- **读核对信息**。脚本会打印分子式、氢环境数、价电子数、能垒、均摊计数、密度、离子迁移方向等，逐项与题干和答案对照；出现 ⚠ 必须处理（故意设错的选项图除外）。
+- **读核对信息**。脚本会打印分子式、氢环境数、价电子数、能垒、均摊计数、密度、离子迁移方向等，逐项与题干和答案对照。
 
 弯箭头机理、椅式构象、实测谱图、照片级立体仪器目前画不好。遇到时如实说明，给出文字版绘图要求，让用户用 ChemDraw 等补上。
 
@@ -101,8 +108,8 @@ python scripts/build_paper.py 试卷.md -o 试卷.docx 试卷.pdf --footer "化�
 3. **事实**：教材没有的颜色、溶解性、产物、机理、数值，至少有一处可靠来源，关键结论要两处独立来源；查不到就换掉。常数用 `refdata.py` 查，文献用 `lit.py doi` 核验，成稿后 `lit.py check 文件` 再核一遍。**不编造文献、数据或 DOI**，因为用户会拿它去署名发布。
 4. **唯一性**：单选题只有一个答案，每个错误选项在任何合理理解下都错。解析里不混用相近的量（占比与浓度比、溶解量与溶解度、晶粒大小与产率），不把“误差大”说成“不能用”。
 5. **边界与口径**：对照 `references/curriculum.md`，超纲概念都有台阶；对照分歧表，没有拿有争议的说法作唯一判据，学生按教材作答不会被判错。
-6. **机检**：成卷后运行 `python scripts/lint_paper.py 试卷.docx --key 答案.docx`；再对 PDF 运行一次，查图与设问是否同页、课堂用时是否排满。
-7. **新意**：`novelty.py` 没有“疑似照搬”，并已人工比过推理；正确选项离不开图表。
+6. **机检**：每道大题先运行 `python scripts/itemcheck.py 题.md --type 18`，查分值、采分点、算式、空数、计算占比、设问动词；“应改”全部处理。成卷后运行 `python scripts/lint_paper.py 试卷.docx --key 答案.docx`；再对 PDF 运行一次，查图与设问是否同页、课堂用时是否排满。
+7. **新意**：`novelty.py` 没有“疑似照搬”，并已人工比过推理；正确选项离不开图表；同一图式全卷不超过两幅。
 
 无法确认的地方，在交付时明确标“待核实”，比藏着有用。
 

@@ -1,4 +1,5 @@
-{"type":"cell","chambers":[{"text":"KOH溶液"},{"text":"酸性电解液"}],"membranes":["双极膜"],
- "electrodes":[{"side":"left","text":"a"},{"side":"right","text":"b"}],"circuit":"source","poles":["+","−"],"electron":"lr",
- "flows":[{"chamber":0,"out":"top","x":0.62,"text":"ce{O2}"},{"chamber":1,"in":"right","y":0.35,"text":"ce{CO2}"},{"chamber":1,"out":"right","y":0.65,"text":"HCOOH"}],
- "ions":[{"m":0,"text":"ce{H^+}","dir":"lr","y":0.62},{"m":0,"text":"ce{OH^-}","dir":"rl","y":0.42}],"bubbles":[0]}
+{"type":"cell",
+ "说明":"简写：只填化学内容，位置、极性、电子和离子方向由程序推出",
+ "负极":"多孔石墨","正极":"多孔石墨","电解质":"稀硫酸","隔膜":"质子交换膜",
+ "通入":{"负极":"H2","正极":"O2"},"放出":{"正极":"H2O"},
+ "外电路":"用电器","电子":true,"离子":"H+"}

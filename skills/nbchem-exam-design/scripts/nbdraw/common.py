@@ -8,6 +8,7 @@ from matplotlib.path import Path
 from matplotlib.patches import PathPatch
 from matplotlib.textpath import TextPath
 from matplotlib.transforms import Affine2D, ScaledTranslation
+from . import guard
 
 CN_CANDIDATES = ["Songti SC", "STSong", "SimSun", "NSimSun", "Noto Serif CJK SC", "Source Han Serif SC",
                  "Source Han Serif CN", "Noto Serif SC", "FangSong", "AR PL UMing CN", "Noto Sans CJK SC",
@@ -74,16 +75,18 @@ def ce(s):
 
 
 def _expand_ce(s):
+    """ce{…} 展开为上下标标记；其余没写标记的化学式、单位也自动补上。"""
     out, i = "", 0
+    if s.startswith("\\raw"): return s[4:]
     while True:
         j = s.find("ce{", i)
-        if j < 0 or (j > 0 and s[j - 1].isalpha()):
-            return out + s[i:]
+        while j > 0 and s[j - 1].isascii() and s[j - 1].isalpha(): j = s.find("ce{", j + 1)      # 前面是英文字母的（如 force{）不算；汉字后面照常识别
+        if j < 0: return out + guard.autofmt(s[i:])
         d, k = 1, j + 3
         while k < len(s) and d:
             d += {"{": 1, "}": -1}.get(s[k], 0)
             k += 1
-        out += s[i:j] + ce(s[j + 3:k - 1])
+        out += guard.autofmt(s[i:j]) + ce(s[j + 3:k - 1])
         i = k
 
 
@@ -147,28 +150,31 @@ def text_size(s, size=10, leading=1.35):
 
 
 def rich(ax, x, y, s, size=10, ha="center", va="center", color="k", transform=None, dx=0, dy=0,
-         leading=1.35, zorder=10, rotation=0, bg=None, pad=1.2):
-    """在 (x, y)（数据坐标，或 transform 指定的坐标系）处写富文本；dx/dy 为磅偏移。支持 \\n 多行。"""
+         leading=1.35, zorder=10, rotation=0, bg=None, pad=1.2, fixed=False, over=None, inside=None):
+    """在 (x, y)（数据坐标，或 transform 指定的坐标系）处写富文本；dx/dy 为磅偏移。支持 \\n 多行。
+    fixed：不参与自动避让；over：允许压住的线条（True 为全部）；inside：避让时不得移出的坐标框。"""
     fig = ax.figure
     lines = str(s).split("\n")
     W, H = text_size(s, size, leading)
     top = {"center": H / 2, "top": 0, "bottom": H}[va]
     left = {"center": -W / 2, "left": 0, "right": -W}[ha]
     base = (transform or ax.transData)
-    tr0 = Affine2D().rotate_deg(rotation).scale(1 / 72) + fig.dpi_scale_trans
+    shift = Affine2D(); rec = dict(s=s, patches=[], shift=shift, fixed=fixed, over=over, inside=inside, bg=bg)
+    tr0 = Affine2D().rotate_deg(rotation) + shift + Affine2D().scale(1 / 72) + fig.dpi_scale_trans
     tr = tr0 + ScaledTranslation(x, y, base)
     if bg:
         r = plt.Rectangle((left + dx - pad, top - H + dy - pad), W + 2 * pad, H + 2 * pad, fc=bg, ec="none",
                           transform=tr, clip_on=False, zorder=zorder - 0.1)
-        ax.add_patch(r)
+        r._txt = True; ax.add_patch(r)
     for i, l in enumerate(lines):
         p, w = text_path(l, size)
         if p is None:
             continue
         lx = {"center": -w / 2, "left": left, "right": -w}[ha]
         ly = top - size * 0.86 - i * size * leading
-        ax.add_patch(PathPatch(p, fc=color, ec="none", lw=0, clip_on=False, zorder=zorder,
-                               transform=Affine2D().translate(lx + dx, ly + dy) + tr))
+        q = PathPatch(p, fc=color, ec="none", lw=0, clip_on=False, zorder=zorder, transform=Affine2D().translate(lx + dx, ly + dy) + tr)
+        q._txt = True; ax.add_patch(q); rec["patches"].append(q)
+    fig._texts_nb = getattr(fig, "_texts_nb", []) + [rec]
     return W, H
 
 
@@ -193,8 +199,10 @@ class Canvas:
         return w, h
 
     def line(self, xs, ys, lw=1.0, color="k", ls="-", zorder=2, **k):
-        self.ax.plot(xs, ys, lw=lw, color=color, ls=ls, zorder=zorder, clip_on=False, solid_capstyle=k.pop("cap", "round"),
-                     solid_joinstyle="round", **k)
+        deco = k.pop("deco", False)
+        l, = self.ax.plot(xs, ys, lw=lw, color=color, ls=ls, zorder=zorder, clip_on=False, solid_capstyle=k.pop("cap", "round"),
+                          solid_joinstyle="round", **k)
+        l._deco = deco
         self.grow(*zip(xs, ys))
 
     def patch(self, p, pts=()):
@@ -221,6 +229,10 @@ class Canvas:
         x0 -= pad; y0 -= pad; x1 += pad; y1 += pad
         self.ax.set_xlim(x0, x1); self.ax.set_ylim(y0, y1)
         self.fig.set_size_inches((x1 - x0) / 72, (y1 - y0) / 72)
+        for b in guard.settle(self.fig) or []:                # 避让后文字可能移到边缘外，重新算边界
+            self.grow((b[0] + x0, b[1] + y0), (b[2] + x0, b[3] + y0))
+        x0, y0, x1, y1 = self.b[0] - pad, self.b[1] - pad, self.b[2] + pad, self.b[3] + pad
+        self.ax.set_xlim(x0, x1); self.ax.set_ylim(y0, y1); self.fig.set_size_inches((x1 - x0) / 72, (y1 - y0) / 72)
         if str(out).lower().endswith((".svg", ".pdf")):     # 矢量输出时原样嵌入结构式图片，避免边缘出现灰线
             for im in self.ax.images: im.set_interpolation("none")
         self.fig.savefig(out, dpi=dpi, facecolor="white")

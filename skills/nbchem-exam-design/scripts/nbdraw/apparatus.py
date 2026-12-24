@@ -1,9 +1,11 @@
 """实验装置图：由元件拼装。单位为磅；元件原点在底部中心，除非另注。"""
 import math
+import re
 import numpy as np
 from matplotlib.path import Path
 from matplotlib.patches import PathPatch, Circle, Polygon
-from .common import Canvas
+from . import guard
+from .common import Canvas, text_size
 
 LW = 1.0
 
@@ -36,7 +38,7 @@ class Pen:
         """在 clip 轮廓内画到 level（世界坐标水平）的液体：液面线 + 短横线。"""
         ax = self.cv.ax
         def add(xs, ys, lw):
-            l, = ax.plot(xs, ys, color="k", lw=lw, zorder=self.z + dz, solid_capstyle="butt"); l.set_clip_path(PathPatch(clip, transform=ax.transData))
+            l, = ax.plot(xs, ys, color="k", lw=lw, zorder=self.z + dz, solid_capstyle="butt"); l._deco = True; l.set_clip_path(PathPatch(clip, transform=ax.transData))
         r = ax.fill_between([x0, x1], y0, level, color="#eef1f4", lw=0, zorder=self.z + dz - .002); r.set_clip_path(PathPatch(clip, transform=ax.transData))
         add([x0, x1], [level, level], .8); k = 0; y = level - 3.6
         while y > y0:
@@ -118,7 +120,7 @@ def conical_flask(cv, it, x, y):
 
 
 def gas_bottle(cv, it, x, y):
-    it = {"tubes": {"in": "long", "out": "short"}, "liquid": .45, **it}; p = Pen(cv, x, y); W, H, nw = 18, 40, 10; ports = {}
+    it = it.merged(tubes={"in": "long", "out": "short"}, liquid=.45); p = Pen(cv, x, y); W, H, nw = 18, 40, 10; ports = {}
     V, C = smooth([(-nw, H + 14), (-nw, H + 4), (-W, H + 2), (-W, 0), (W, 0), (W, H + 2), (nw, H + 4), (nw, H + 14)], 4); clip = p.shape(V, codes=C, open_top=True)
     if it.get("solid"): p.dots(clip, (-W, 1, W, H * .75), 170, r=1.4, fill="white")
     elif it["liquid"]: p.liquid(clip, y + H * it["liquid"], x - W, x + W, y)
@@ -271,8 +273,51 @@ def trough(cv, it, x, y):
     return {"in": (p.g((-30, 48)), p.d((0, 1)))}, 41
 
 
-KINDS = {k: v for k, v in globals().items() if callable(v) and k in ("round_flask conical_flask gas_bottle beaker test_tube sep_funnel condenser burner stirrer mantle drying_tube u_tube hard_tube buchner thermometer burette stand dish trough".split())}
-HALF = dict(round_flask=26, conical_flask=25, gas_bottle=18, beaker=27, test_tube=8, burner=15, drying_tube=40, u_tube=32, hard_tube=62, burette=8, stand=10, dish=26, trough=41, stirrer=30)
+def funnel(cv, it, x, y):
+    """普通漏斗过滤：漏斗 + 滤纸 + 玻璃棒 + 承接烧杯（漏斗颈紧靠杯壁）。原点为烧杯底中心。"""
+    pr, _ = beaker(cv, guard.Spec({"liquid": it.get("filtrate", .3), "W": 23, "H": 42}), x, y); p = Pen(cv, x - 20, y + 60, z=5)
+    p.shape([(-24, 22), (-2.2, 0), (-2.2, -30), (2.2, -24), (2.2, 0), (24, 22)], open_top=True, fill="white"); clip = p.shape([(-19, 18.5), (0, -.5), (19, 18.5)], fill="#f7f7f7", lw=.7, dz=.1)
+    p.liquid(clip, y + 60 + 11, x - 47, x + 7, y + 58, dz=.15)
+    if it.get("rod", True): p.line([(7, 9), (30, 47)], lw=2.6, dz=.4); p.line([(7, 9), (30, 47)], lw=1.2, color="white", dz=.41)
+    if it.get("ring", True): q = Pen(cv, x - 20, y + 60, z=4.5); q.line([(-52, 8), (-10.5, 8)], lw=1.8); q.line([(10.5, 8), (13, 8)], lw=1.8); stand(cv, guard.Spec({"H": 108, "base": 74, "clamps": [[68, 6]]}), x - 72, y)
+    return {"top": (p.g((0, 22)), p.d((0, 1)))}, 34
+
+
+def volumetric_flask(cv, it, x, y):
+    """容量瓶：刻度线在瓶颈，mL 写容积。"""
+    p = Pen(cv, x, y); R, nh, nw = 21, 46, 4.2; a = math.asin(nw / R); arc = [(R * math.sin(t), (R - R * math.cos(t)) * .98) for t in np.linspace(-(math.pi - a), math.pi - a, 80)]; top = arc[0][1]
+    clip = p.shape([(-nw, top + nh)] + [(q[0], max(q[1], 1.2)) for q in arc] + [(nw, top + nh)], open_top=True); p.liquid(clip, y + top + it.get("level", 24), x - R, x + R, y)
+    p.line([(-nw - 2, top + 24), (nw + 2, top + 24)], lw=1.1, dz=.3); p.shape([(-nw + .6, top + nh - 3), (-nw - .8, top + nh + 5), (nw + .8, top + nh + 5), (nw - .6, top + nh - 3)], fill="#8c8c8c", dz=.8)
+    if it.get("mL"): cv.text(x, y + R * .92, f"{it['mL']} mL", 7.5, over=True, bg="white", zorder=9)
+    return {"top": (p.g((0, top + nh)), p.d((0, 1))), "mark": (p.g((nw + 2, top + 24)), p.d((1, 0)))}, R
+
+
+def cylinder(cv, it, x, y):
+    """量筒。"""
+    p = Pen(cv, x, y); H, w = it.get("H", 74), 8; p.shape([(-14, 0), (-14, 3.5), (14, 3.5), (14, 0)]); clip = p.shape([(-w - 2.5, H + 3), (-w, H - 1), (-w, 3.5), (w, 3.5), (w, H)], open_top=True); p.liquid(clip, y + 4 + (H - 8) * it.get("liquid", .6), x - w, x + w, y + 3.5)
+    for k in range(13): p.line([(w - (6 if k % 4 == 0 else 3.5), 12 + k * (H - 20) / 12), (w, 12 + k * (H - 20) / 12)], lw=.55, dz=.2)
+    return {"top": (p.g((0, H)), p.d((0, 1)))}, 14
+
+
+def crucible(cv, it, x, y):
+    """坩埚（带盖），配泥三角；heat 写 burner 时自动架高。"""
+    p = Pen(cv, x, y); V, C = smooth([(-14, 24), (-8, 0), (8, 0), (14, 24)], 4); clip = p.shape(V, codes=C, open_top=True)
+    if it.get("solid", True): p.dots(clip, (-12, 1, 12, 8), 60, r=1.1)
+    if it.get("lid", True): p.shape([(-16, 24), (-12, 28), (12, 28), (16, 24)], dz=.3); p.circle((0, 30), 2.2, dz=.3)
+    return {"top": (p.g((0, 28)), p.d((0, 1)))}, 16
+
+
+def separation(cv, it, x, y):
+    """分液：分液漏斗架在铁圈上，下接烧杯。upper / lower 写两层液体名称。"""
+    stand(cv, guard.Spec({"H": 138, "base": 82, "clamps": [[86, 42]]}), x - 42, y); beaker(cv, guard.Spec({"liquid": .28, "W": 20, "H": 36}), x + 17, y); f = guard.Spec({"stem": 27, "liquid": .7}); sep_funnel(cv, f, x, y + 50)
+    p = Pen(cv, x, y + 50, z=4.3); yy = 24 + 26; p.line([(-13.6, yy - 6), (13.6, yy - 6)], lw=1.1, dz=.2); ports = {"upper": (p.g((11, yy + 5)), p.d((1, 0))), "lower": (p.g((9, yy - 14)), p.d((1, 0))), "top": (p.g((0, 74)), p.d((0, 1)))}
+    for k in ("upper", "lower"):
+        if it.get(k): a = ports[k][0]; cv.line([a[0], a[0] + 24], [a[1], a[1] + (4 if k == "upper" else -4)], lw=.7, zorder=12, deco=True); cv.text(a[0] + 26, a[1] + (4 if k == "upper" else -4), it[k], 9.5, ha="left")
+    return ports, 46
+
+
+KINDS = {k: v for k, v in globals().items() if callable(v) and k in ("round_flask conical_flask gas_bottle beaker test_tube sep_funnel condenser burner stirrer mantle drying_tube u_tube hard_tube buchner thermometer burette stand dish trough funnel volumetric_flask cylinder crucible separation".split())}
+HALF = dict(round_flask=26, conical_flask=25, gas_bottle=18, beaker=27, test_tube=8, burner=15, drying_tube=40, u_tube=32, hard_tube=62, burette=8, stand=10, dish=26, trough=41, stirrer=30, funnel=72, volumetric_flask=22, cylinder=15, crucible=17, separation=52)
 
 
 def route(p, dp, q, dq, H):
@@ -289,12 +334,117 @@ def route(p, dp, q, dq, H):
     P.append(q); return np.array([tuple(t) for t in P], float)
 
 
+# ---------- 成套装置：只写药品和目的，仪器与导管自动配好 ----------
+def _need(s, *ks):
+    for k in ks:
+        if not s.get(k): raise ValueError(f"成套装置“{s['成套']}”要写“{k}”")
+
+
+def _lab(L, spec):
+    """给一串仪器编 A、B、C…；编号写 false 则不编。"""
+    if spec.get("编号", True):
+        for k, i in enumerate(L): i["label"] = spec["编号"][k] if isinstance(spec.get("编号"), (list, str)) else chr(65 + k)
+    return L
+
+
+def setup_gas(s):
+    """制气：{"成套":"制气","固体":"MnO2","液体":"浓盐酸","加热":true,"净化":["饱和食盐水","浓硫酸"],"反应":"铁粉","反应加热":true,"收集":"向上排空气","尾气":"NaOH溶液"}；写上"气体":"Cl2"会核对干燥剂、收集法和尾气"""
+    solid, liq, dry, react, col, tail = s.get("固体"), s.get("液体"), [d for d in ([s["净化"]] if isinstance(s.get("净化"), str) else s.get("净化") or [])], s.get("反应"), s.get("收集"), s.get("尾气")
+    if not solid: raise ValueError("制气要写“固体”；有液体再写“液体”")
+    I, T = [], []
+    s.get("加热")                                      # 只有固体时本来就要加热，写不写都一样
+    if liq: I += [{"kind": "round_flask" if s.get("加热") else "conical_flask", "id": "g", "liquid": .3, "solid": True, "tubes": {"fun": "hole", "out": "short"}, **({"heat": "burner"} if s.get("加热") else {}), "content": f"{liq}\n{solid}" if s.get("标药品", True) else None}]; last = "g.out"
+    else: I += [{"kind": "test_tube", "id": "g", "angle": 97, "solid": True, "tubes": {"out": "short"}, "heat": "burner", "content": solid if s.get("标药品", True) else None}]; last = "g.out"
+    solidDry = ("碱石灰", "无水CaCl2", "无水氯化钙", "P2O5", "五氧化二磷", "无水CuSO4", "无水硫酸铜")
+    for k, d in enumerate(dry):
+        if any(q in guard.autofmt(d).replace("_{", "").replace("}", "") for q in solidDry): I.append({"kind": "u_tube", "id": f"d{k}", "content": d}); T.append([last, f"d{k}.left"]); last = f"d{k}.right"
+        else: I.append({"kind": "gas_bottle", "id": f"d{k}", "content": d}); T.append([last, f"d{k}.in"]); last = f"d{k}.out"
+    if react: I.append({"kind": "hard_tube", "id": "r", **({"heat": "burner"} if s.get("反应加热", True) else {}), "content": react}); T.append([last, "r.left"]); last = "r.right"
+    if col:
+        if "向上" in col: I.append({"kind": "gas_bottle", "id": "c", "liquid": 0}); T.append([last, "c.in"]); last = "c.out"
+        elif "向下" in col: I.append({"kind": "gas_bottle", "id": "c", "liquid": 0, "tubes": {"in": "short", "out": "long"}}); T.append([last, "c.in"]); last = "c.out"
+        elif "排水" in col: I.append({"kind": "trough", "id": "c"}); T.append([last, "c.in"]); last = None
+        else: raise ValueError("“收集”可写：向上排空气、向下排空气、排水")
+    if tail:
+        if not last: raise ValueError("排水法收集后不再接尾气吸收")
+        if s.get("防倒吸", True): I.append({"kind": "beaker", "id": "t", "funnel": True, "liquid": .5, "content": tail})
+        else: I.append({"kind": "beaker", "id": "t", "tube_in": True, "liquid": .5, "content": tail})
+        T.append([last, "t.in"]); last = None
+    if last: T.append({"from": last, "open": "right", "text": s.get("去向", "")})
+    _lab(I, s)
+    if liq: I.insert(1, {"kind": "sep_funnel", "on": "g.fun", "stem": 36 if s.get("加热") else 30, "joint": False})
+    txt = guard.autofmt(" ".join(map(str, dry))); gas = str(s.get("气体", ""))
+    if gas:
+        g = re.sub(r"[_{}]", "", guard.autofmt(gas)); D = " ".join(dry)
+        for bad, why in (({"NH3"}, ("浓硫酸", "P2O5", "五氧化二磷", "氯化钙", "CaCl2")), ({"Cl2", "SO2", "CO2", "HCl", "H2S", "NO2"}, ("碱石灰", "NaOH", "CaO", "生石灰"))):
+            if g in bad and any(w in D for w in why): guard.issue(f"{g} 会与净化试剂反应，换干燥剂或除杂试剂（现为 {D}）")
+        if g in ("NO", "C2H4", "CO", "N2") and col and "空气" in col: guard.issue(f"{g} 不宜用排空气法收集")
+        if g in ("NH3", "HCl", "SO2", "NO2") and col and "排水" in col: guard.issue(f"{g} 不能用排水法收集")
+        if g in ("NH3", "H2", "CH4") and col and "向上" in col: guard.issue(f"{g} 密度比空气小，应向下排空气")
+        if g in ("Cl2", "SO2", "CO2", "HCl", "NO2", "O2") and col and "向下" in col: guard.issue(f"{g} 密度比空气大，应向上排空气")
+        if g in ("Cl2", "SO2", "H2S", "NO2", "NO", "CO") and not tail: guard.issue(f"{g} 有毒，要写“尾气”处理")
+    return I, T, []
+
+
+def setup_reflux(s):
+    """回流：{"成套":"回流","瓶内":"反应物","加热":"水浴","搅拌":true,"滴加":"溴乙烷","温度计":true,"通入":"N2","尾气":"NaOH溶液"}"""
+    ext = [k for k in ("滴加", "温度计", "通入") if s.get(k)]
+    if len(ext) > 2: raise ValueError("三颈烧瓶除冷凝管外只剩两个口，“滴加”“温度计”“通入”最多写两个")
+    heat = {"水浴": "bath", "油浴": "bath", "热水浴": "bath", "冰水浴": "bath", "酒精灯": "burner", "电热套": "mantle", "磁力搅拌": "stirrer", True: "bath"}.get(s.get("加热", "水浴"))
+    if not heat: raise ValueError("“加热”可写：水浴、油浴、冰水浴、酒精灯、电热套、磁力搅拌")
+    I = [{"kind": "round_flask", "id": "f", "necks": 1 + len(ext), "R": 27, "liquid": .42, "heat": heat, "content": s.get("瓶内"), **({"stir": True} if s.get("搅拌") else {})}, {"kind": "condenser", "id": "k", "on": "f.top", "style": "ball", "water_side": 1, **({"cap": True} if s.get("尾气") else {})}]; side = ["right", "left"]; T, N = [], []
+    for k, e in enumerate(ext):
+        o = f"f.{side[k]}"
+        if e == "滴加": I.append({"kind": "sep_funnel", "id": "l", "on": o, "pressure": True, "stem": 20})
+        elif e == "温度计": I.append({"kind": "thermometer", "id": "h", "on": o, "stem": 51})
+        else: I.append({"kind": "gas_in", "id": "n", "on": o, "text": s["通入"]})
+    if s.get("滴加"): N.append({"at": "l.top", "text": s["滴加"], "to": [16, 8]})
+    if s.get("尾气"): I.append({"kind": "beaker", "id": "t", "funnel": True, "content": s["尾气"], "dx": 34 if s.get("滴加") else 0}); T.append(["k.end", "t.in"])
+    return I, T, N
+
+
+def setup_distill(s):
+    """蒸馏：{"成套":"蒸馏","瓶内":"粗产品","加热":"酒精灯","接收":"锥形瓶"}"""
+    return [{"kind": "stand", "id": "s", "x": -58, "H": 160, "base": 82, "clamps": [[119, 52]]}, {"kind": "round_flask", "id": "f", "x": 0, "liquid": .4, "solid": True, "side_arm": True, "neck": 30, "stopper": True, "heat": "burner", "content": s.get("瓶内")},
+            {"kind": "thermometer", "id": "h", "on": "f.top", "stem": 17, "up": 32, "joint": False}, {"kind": "condenser", "id": "k", "on": "f.arm", "angle": -20, "L": 84}, {"kind": "conical_flask", "id": "r", "x": 192, "liquid": .16, "content": s.get("接收")}], [["k.end", "r.top"]], []
+
+
+def setup_titrate(s):
+    """滴定：{"成套":"滴定","滴定管":"0.1000 mol/L NaOH标准溶液","锥形瓶":"待测液、酚酞","碱式":true}"""
+    _need(s, "滴定管", "锥形瓶")
+    return [{"kind": "stand", "id": "s", "x": -34, "H": 196, "base": 70, "clamps": [[172, 30], [128, 30]]}, {"kind": "conical_flask", "id": "f", "x": 0, "y": 4.5, "liquid": .3}, {"kind": "burette", "id": "b", "x": 0, "y": 68, "style": "base" if s.get("碱式") else "acid"}], [], [
+        {"at": [3.5, 165], "text": s["滴定管"], "to": [22, 6]}, {"at": [14, 12], "text": s["锥形瓶"], "to": [24, 8]}]
+
+
+def setup_suction(s):
+    """抽滤：{"成套":"抽滤","滤饼":"粗产品"}"""
+    return [{"kind": "conical_flask", "id": "f", "W": 28, "H": 50, "side_arm": True, "liquid": .22, "content": "吸滤瓶" if s.get("标仪器", True) else None}, {"kind": "buchner", "id": "b", "on": "f.top"}, {"kind": "gas_bottle", "id": "s", "liquid": 0, "tubes": {"in": "short", "out": "short"}, "dx": 14, "content": "安全瓶" if s.get("标仪器", True) else None}], [["f.arm", "s.in"], {"from": "s.out", "open": "right", "text": "接抽气泵"}], ([{"at": [15, 92], "text": s["滤饼"], "to": [26, 6]}] if s.get("滤饼") else [])
+
+
+def gas_in(cv, it, x, y):
+    """插入侧口的通气管，外端画进气箭头。"""
+    p = Pen(cv, x, y, ang=it.get("_ang", 0), z=5); p.stopper(0, 5.5, 7, dz=.4); p.tube([(0, -34), (0, 20)], w=4, dz=.6); e = p.g((0, 20)); d = p.d((0, 1)); a = e + d * 24; cv.arrow(tuple(a), tuple(e + d * 3)); w = text_size(str(it.get("text", "")), 10)[0]
+    cv.text(a[0] + (d[0] > 0 and 1 or -1) * (w / 2 + 2), a[1] + 6, it.get("text", ""), 10); return {"end": (e, d)}, 6
+
+
+SETUPS = {"制气": setup_gas, "回流": setup_reflux, "蒸馏": setup_distill, "滴定": setup_titrate, "抽滤": setup_suction}
+KINDS["gas_in"] = gas_in
+
+
+def expand(spec):
+    """把“成套”说明书换成元件清单；items、tubes、notes 里另写的内容会追加上去。"""
+    if not spec.get("成套"): return spec
+    if spec["成套"] not in SETUPS: raise ValueError(f"“成套”可写：{'、'.join(SETUPS)}。其他装置用 items 拼装。")
+    I, T, N = SETUPS[spec["成套"]](spec); clean = lambda d: {k: v for k, v in d.items() if v is not None}
+    spec["items"] = [guard.Spec(clean(i)) for i in I] + list(spec.get("items", [])); spec["tubes"] = T + list(spec.get("tubes", [])); spec["notes"] = [guard.Spec(n) for n in N] + list(spec.get("notes", [])); return spec
+
+
 def draw_apparatus(spec, out):
     """{"items":[{"id","kind",...,"label":"A","content":"饱和食盐水","heat":"burner|bath|mantle|stirrer"}],
       "tubes":[["a.out","b.in"], {"from":"b.out","to":"c.in","h":高度}, {"from":"c.out","open":"right","text":"尾气处理"}],
       "notes":[{"at":[x,y]|"a.top","text":"…","to":[dx,dy]}]}
     位置：给 "on":"a.top" 则接在该端口上；给 "x"/"y" 则用绝对坐标；都不给则从左到右自动排列。"""
-    cv = Canvas(); ports, X, info = {}, None, []; gap = spec.get("gap", 22); fs = spec.get("fontsize", 10); foot = []
+    spec = expand(spec); cv = Canvas(); ports, X, info = {}, None, []; gap = spec.get("gap", 22); fs = spec.get("fontsize", 10); foot = []
     def port(s):
         i, _, n = s.partition(".")
         if i not in ports or n not in ports[i]: raise ValueError(f"找不到端口 {s}；可用：" + "; ".join(f"{a}: {list(b)}" for a, b in ports.items()))
@@ -304,7 +454,7 @@ def draw_apparatus(spec, out):
         if kind not in KINDS: raise ValueError(f"kind 可用：{list(KINDS)}")
         if "on" in it:
             (x, y), d = port(it["on"]); x += it.get("dx", 0); y += it.get("dy", 0); tilt = math.degrees(math.atan2(d[1], d[0])) - 90
-            it = dict(it); it.setdefault("_ang", tilt if abs(tilt) < 60 else 0)        # 随侧口倾斜
+            it.setdefault("_ang", tilt if abs(tilt) < 60 else 0)        # 随侧口倾斜
             it.setdefault("joint", abs(tilt) < 60 and it["on"].split(".")[1] in ("top", "left", "right"))
             if kind == "condenser" and "angle" not in it: it["angle"] = 90 + it["_ang"]
         else:
@@ -320,6 +470,8 @@ def draw_apparatus(spec, out):
                 burner(cv, {}, x + it.get("heat_dx", 14 if kind == "test_tube" and it.get("angle", 0) > 45 else 0), y); y += 47
                 if kind in ("round_flask", "conical_flask", "beaker"): ring_gauze(cv, x, y - 1)
                 if kind == "test_tube" and it.get("angle", 0) > 45: y += 8
+                if kind == "crucible":                                   # 泥三角 + 三脚架
+                    y -= 5; t = Pen(cv, x, y); t.line([(-27, 9), (27, 9)], lw=1.5); [t.line([(s * 11, 9), (s * 19, 9)], lw=3.6) for s in (-1, 1)]; [t.line([(s * 27, 9), (s * 30, -42)], lw=1.4) for s in (-1, 1)]
                 if kind == "dish":                                       # 三脚架托住蒸发皿
                     t = Pen(cv, x, y); [t.line([(s * 18.5, 8.5), (s * 27, 8.5), (s * 30, -47)], lw=1.4) for s in (-1, 1)]
             elif ht == "bath": bath(cv, {}, x, y); y += 6
@@ -346,7 +498,7 @@ def draw_apparatus(spec, out):
         if it.get("label"): cv.text(x, yy, it["label"], fs, va="top"); yy -= fs * 1.4
         if it.get("content"): cv.text(x, yy, it["content"], fs - 1, va="top")
     for n in spec.get("notes", []):
-        a = np.array(port(n["at"])[0] if isinstance(n["at"], str) else n["at"], float) + np.array(n.get("off", [0, 0])); b = a + np.array(n.get("to", [28, 14])); cv.line([a[0], b[0]], [a[1], b[1]], lw=.7, zorder=12); s = 1 if b[0] >= a[0] else -1
+        a = np.array(port(n["at"])[0] if isinstance(n["at"], str) else n["at"], float) + np.array(n.get("off", [0, 0])); b = a + np.array(n.get("to", [28, 14])); cv.line([a[0], b[0]], [a[1], b[1]], lw=.7, zorder=12, deco=True); s = 1 if b[0] >= a[0] else -1
         cv.text(b[0] + s * 2, b[1], n["text"], n.get("size", fs - .5), ha="left" if s > 0 else "right")
     if spec.get("caption"): cv.text((cv.b[0] + cv.b[2]) / 2, cv.b[1] - 6, spec["caption"], fs, va="top")
     if spec.get("show_ports"): info = [f"{a}: " + ", ".join(f"{k}({v[0][0]:.0f},{v[0][1]:.0f})" for k, v in b.items()) for a, b in ports.items()]

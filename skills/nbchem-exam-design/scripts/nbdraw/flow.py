@@ -16,7 +16,7 @@ def draw_flow(spec, out):
     for s in spec["steps"]:
         if "arrow" in s:
             pend = s; continue
-        s = dict(s); s["pre"] = pend; pend = None; nodes.append(s)
+        s["pre"] = pend; pend = None; nodes.append(s)
     wrap = spec.get("wrap", 99); padx, pady = 7, 5.5
     for n in nodes:
         w, h = text_size(n["text"], fs); n["w"], n["h"] = (w + 2 * padx, h + 2 * pady) if n.get("box") else (w + 4, h + 2)
@@ -62,7 +62,7 @@ def draw_flow(spec, out):
         xa, xb = a["x"] + lp.get("dxa", 0), b["x"] + lp.get("dxb", 0)
         cv.line([xa, xa, xb], [a["y"] + sg * (a["h"] / 2 + 1), yy, yy], lw=1.0)
         cv.arrow((xb, yy), (xb, b["y"] + sg * (b["h"] / 2 + 1.5)))
-        cv.text((xa + xb) / 2, yy, lp.get("text", ""), fs - .5, bg="white")
+        lp.get("text") and cv.text((xa + xb) / 2, yy, lp["text"], fs - .5, bg="white", over=True)
     return cv.save(out, spec.get("dpi", 400)), None
 
 

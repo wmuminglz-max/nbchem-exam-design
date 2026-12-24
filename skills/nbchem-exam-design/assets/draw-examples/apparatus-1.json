@@ -1,8 +1,4 @@
-{"type":"apparatus","items":[
- {"id":"a","kind":"round_flask","liquid":0.42,"solid":true,"heat":"burner","tubes":{"f":"hole","out":"short"},"label":"A"},
- {"id":"f","kind":"sep_funnel","on":"a.f","stem":26},
- {"id":"b","kind":"gas_bottle","label":"B","content":"饱和食盐水"},
- {"id":"c","kind":"gas_bottle","label":"C","content":"浓硫酸"},
- {"id":"d","kind":"hard_tube","heat":"burner","label":"D","content":"铁粉"},
- {"id":"e","kind":"beaker","tube_in":true,"funnel":true,"label":"E","content":"NaOH溶液"}],
- "tubes":[["a.out","b.in"],["b.out","c.in"],["c.out","d.left"],["d.right","e.in"]]}
+{"type":"apparatus",
+ "说明":"成套模板：制气、回流、蒸馏、滴定、抽滤；写上气体，程序会核对干燥剂、收集法和尾气",
+ "成套":"制气","气体":"CO2","固体":"石灰石","液体":"稀盐酸",
+ "净化":["饱和NaHCO3溶液"],"反应":"Na2O2","反应加热":false,"收集":"排水法"}

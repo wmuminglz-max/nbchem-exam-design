@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: topic-with-figures
+expected_outcome: |
+  有核心问题、母题、模型、逐级变式和陌生情境迁移的专题；分布系数或滴定图由脚本按给定常数计算；
+  教师版含答案、用时、常见错误和追问；学生版不含答案。
