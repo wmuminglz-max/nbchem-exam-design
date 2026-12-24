@@ -1,86 +1,130 @@
-![NBchem 高中化学命题 Skill · 把时间还给好题](docs/images/banner.png)
+![命好一道化学题。NBchem 团队的命题智慧，交给每一位老师。](docs/images/banner.png)
 
 <p align="center">
   <a href="https://github.com/wmuminglz-max/nbchem-exam-design/raw/refs/heads/main/dist/nbchem-exam-design.skill"><strong>下载 .skill</strong></a>　·　
   <a href="https://github.com/wmuminglz-max/nbchem-exam-design/raw/refs/heads/main/dist/nbchem-exam-design.zip"><strong>下载 ZIP</strong></a>　·　
   <a href="docs/teacher-guide.pdf">教师手册</a>　·　
-  <a href="docs/examples/NBchem-student.pdf">学生卷</a>　·　
-  <a href="docs/examples/NBchem-teacher.pdf">答案与评分细则</a>
+  <a href="#直接命好一道题">看一道成品题</a>　·　
+  <a href="#三步用起来">三步用起来</a>
 </p>
 
 # NBchem 高中化学命题 Skill
 
-**遮住图表，学生还能选出正确答案吗？**
+**好题是磨出来的。磨题的功夫，现在可以直接拿走。**
 
-这是我们审题时常问的一句话。若学生凭一个熟悉的结论就能作答，花了半晚画的图，很可能没有考到我们想考的能力。
+NBchem 化学团队办了三届联考。一道题从哪里立意，在哪里设问，错误选项怎样布，哪句话该给分，都在一轮轮命题、审校和阅卷里反复推敲过。我们把这些命题智慧整理成一个 Skill，装进 AI 助手就能用。
 
-我们把三届 NBchem 联考中反复用到的命题、审校和评分方法，连同课标索引、人教版五册教材要点和绘图工具，整理成了一套 AI 助手可以读取的工作规范。老师可以用它改一道题、出一份卷，也可以只让它检查一个选项。**希望下一位老师能直接拿走的，还有一道题是怎样被磨好的。**
+老师说出年级、教材和想考的内容，AI 按 NBchem 的方法，从立意一路做到成卷，和老师一起命好一道题。
 
-## 先试一道题
+![把三届联考的命题智慧，蒸馏成一个 Skill。原料是联考经验、课程标准和五册教材，产物是一套能反复使用的命题方法。](docs/images/distill.png)
 
-二氧化硫分别通入三组等浓度的钡盐溶液。实验②和③中都出现了白色沉淀。要判断硝酸根离子是否参与了实验③中沉淀的形成，你会选哪一组作对照？
+## NBchem 怎样命题
 
-<p align="center">
-  <img src="docs/images/evidence.png" width="690" alt="① 氯化钡排氧，无明显现象。② 氯化钡未排氧，有白色沉淀。③ 硝酸钡排氧，有白色沉淀。">
-</p>
+方法讲得再多，不如看题。下面五条，条条出自联考试题。
+
+| 我们的做法 | 联考里的一道题 |
+| --- | --- |
+| **给证据，不急着给结论** | 铜与浓硝酸反应，溶液为什么是绿色？题目给出三则材料，让学生自己分辨两种成因。 |
+| **数据压在临界点上** | 血浆里的 Ca<sup>2+</sup> 会不会沉淀？算出的离子积 2.88×10<sup>−9</sup> 刚好略小于 <i>K</i><sub>sp</sub>，真算过的学生才敢下结论。 |
+| **学了马上用** | 前一问刚弄懂 EDTA 的作用，后一问检验 Fe<sup>2+</sup> 时就要用它排除 Fe<sup>3+</sup> 的干扰。 |
+| **让教材习题长成新题** | 铜氨液吸收 CO 本是课后习题，放进高温区和低温区组成的循环装置，考的就成了稳态与平衡的区别。 |
+| **说不准的地方不设分** | 加画一条曲线，只评低温段的高低和变平的早晚，高温区不作要求，把容易争议的部分提前排除。 |
+
+这样的案例，[案例库](skills/nbchem-exam-design/references/casebook.md)里有 22 个，连当年哪里考虑不周也写了进去。AI 命题时学的是取舍的道理，题目要重新设计，不照着旧题改。
+
+## 直接命好一道题
+
+先看一道题。工业上可用天然气制氢：CH<sub>4</sub> + 2H<sub>2</sub>O = CO<sub>2</sub> + 4H<sub>2</sub>。某同学认为：
+
+> 每排放 1 mol CO<sub>2</sub>，直接燃烧 CH<sub>4</sub> 放热 890.3 kJ，先制氢再燃烧 H<sub>2</sub> 却能放热 1143.2 kJ。所以放出相同的热量，先制氢再燃烧排放的 CO<sub>2</sub> 更少。
+
+**数据都对，结论却站不住。这位同学漏掉了什么？**
 
 <details>
-<summary><strong>展开看答案，也看看这道题为什么值得问</strong></summary>
+<summary><strong>展开看答案</strong></summary>
 
-**选①。** ①与③都排除了氧气，钡盐的阴离子不同。若选②，氧气条件和阴离子种类同时改变，就无法单独判断硝酸根的作用。
+漏掉了制氢吸收的热量。由盖斯定律，1 mol CH<sub>4</sub> 参加制氢反应要吸热 252.9 kJ。如果这部分热量也靠燃烧 CH<sub>4</sub> 提供，就要多排放 CO<sub>2</sub>。假设热量全部得到利用，两条路线放出相同热量时，排放的 CO<sub>2</sub> 相等。
 
-把问题写成“哪两组出现了白色沉淀”，学生读表就能答。改成“哪两组可以比较”，学生必须自己找出要控制的变量。图表里的信息从这一刻开始参与推理。
-
-这是对[示例卷第 2 题](docs/examples/NBchem-student.pdf)的课堂追问。完整题面还给出了装置和检验条件，[教师版](docs/examples/NBchem-teacher.pdf)逐项解释了理由。
+氢能绿不绿，要看氢气从哪里来。
 
 </details>
 
-## 第一次用，先让它审一道旧题
+这道《氢能究竟“绿”在哪里》由 AI 按本 Skill 的流程命制。它从选择性必修 1 的一道课后习题出发，先列三个方案，再选定“找出漏算的能量”这条推理，最后交出三份材料：
 
-1. **取安装包。** [Skill 文件](https://github.com/wmuminglz-max/nbchem-exam-design/raw/refs/heads/main/dist/nbchem-exam-design.skill)和 [ZIP 文件](https://github.com/wmuminglz-max/nbchem-exam-design/raw/refs/heads/main/dist/nbchem-exam-design.zip)内容相同，选一个即可。请使用这里的安装包，仓库顶部的 **Code → Download ZIP** 包含整个项目。
-2. **装入支持自定义 Skill 的助手。** 有上传入口时，按平台要求选择对应文件。本地安装时，解压并把整个 `nbchem-exam-design` 目录放进助手的技能目录，再新建会话。具体操作见[教师手册第 11 页](docs/teacher-guide.pdf#page=11)。
-3. **附上可以公开的练习题，复制下面这段话。** 也可以直接用本项目的[示例卷](docs/examples/NBchem-student.pdf)。
+![一道题，三份材料，一次交齐：学生卷、教师版、命题档案。](docs/images/one-question.png)
 
-> 请用 NBchem 命题 Skill 审第 2 题。先不看答案，独立作答。再遮住实验表，指出哪些选项仍能判断。试着替每个错误选项辩护，找出可能造成歧义的条件。最后给一份最小修改稿，说明每处修改解决了什么问题。
+[学生卷](docs/examples/hydrogen-student.pdf) · [教师版与命题档案](docs/examples/hydrogen-teacher.pdf) · 另有[五题小卷](docs/examples/NBchem-student.pdf)和[答案与评分细则](docs/examples/NBchem-teacher.pdf)
 
-**想换一种任务？** 把年级、教材版本和本班最容易错的那一步说出来。
+## 从立意到讲评，一个 Skill 管到底
 
-| 备课场景 | 可以直接发给助手的话 |
+| 能力 | 能替老师做的事 |
 | --- | --- |
-| 明天讲评 | 学生会背“控制变量”，一到实验题就选错对照组。请给我三个递进追问，每问写出最可能的错答和下一句提示。 |
-| 周练命题 | 面向高二，用磷酸盐分布图考查平衡移动。先给三种推理路径，选定后再写一道单选题。每个干扰项对应一个不同误区。 |
-| 集体备课 | 围绕“溶液里谁先沉淀”设计 40 分钟专题。学生版留作答空间，教师版列出关键比较、给分点和可接受的其他说法。 |
+| **命题** | 命新题、改旧题、出变式，把文献和时事改成高中生能做的题。命新题先列三种推理方案，再动笔 |
+| **绘图** | 实验装置、有机结构式、合成路线、晶胞、电子式、滴定曲线、工艺流程等 16 类化学图 |
+| **核查** | 核对配平和电荷守恒，复算 pH 与离子分布，查有效数字、分值合计，与旧卷比对防止撞题 |
+| **组卷** | 编双向细目表，按浙江选考卷的版式排出 Word 和 PDF，学生版、教师版同源生成 |
+| **评分** | 写答案、解析和评分细则，列出其他可以得分的说法和常见错答 |
+| **讲评** | 导入成绩表，算难度、区分度和各选项的选择情况，指出哪道题该重点讲 |
+| **查据** | 课标条目、人教版五册要点、大学教材参考、常数表随时可查，出处写到册、章、节、栏目 |
 
-## 一道题，从哪里开始改
+![题目要的图，直接画出来：实验装置、晶胞、电化学装置、滴定曲线、有机合成路线、反应历程、催化循环。](docs/images/gallery.png)
 
-![命题流程。确定目标、比较三案、写题与评分、独立重做。](docs/images/process.png)
+## 三步用起来
 
-| 教师要做的判断 | 打开这份材料 |
-| --- | --- |
-| 学生用教材里的哪一步知识就能起步？ | [课标索引](skills/nbchem-exam-design/references/curriculum.md) · [人教版要点](skills/nbchem-exam-design/references/textbook/textbook-core.md) |
-| 同一个素材还能怎样问？ | [三案取舍](skills/nbchem-exam-design/references/innovation.md) · [命题档案卡](skills/nbchem-exam-design/assets/item-card.md) |
-| 哪些表达可以给分，哪些只说对了一半？ | [解析和评分](skills/nbchem-exam-design/references/explain-scoring.md) · [审校清单](skills/nbchem-exam-design/references/review-checklist.md) |
-| 整张卷的考点分布合适吗？ | [双向细目表](skills/nbchem-exam-design/assets/spec-table.md) · [组卷方法](skills/nbchem-exam-design/references/blueprint.md) |
+**1. 下载。** [.skill](https://github.com/wmuminglz-max/nbchem-exam-design/raw/refs/heads/main/dist/nbchem-exam-design.skill) 和 [ZIP](https://github.com/wmuminglz-max/nbchem-exam-design/raw/refs/heads/main/dist/nbchem-exam-design.zip) 内容相同，选一个即可。
 
-## 让图承担信息
+**2. 装入。** 在支持自定义 Skill 的 AI 助手里上传，或者解压后把整个 `nbchem-exam-design` 文件夹放进助手的技能目录，再新建会话。图文步骤见[教师手册](docs/teacher-guide.pdf#page=11)。
 
-<table>
-  <tr>
-    <td width="50%" align="center"><img src="skills/nbchem-exam-design/assets/sample-set/figs/t2-so2.png" width="290" alt="二氧化硫实验装置"><br><strong>实验装置</strong> · 通氮气改变了什么？</td>
-    <td width="50%" align="center"><img src="skills/nbchem-exam-design/assets/sample-set/figs/t4-phosphate.png" width="305" alt="磷酸盐体系分布系数曲线"><br><strong>分布曲线</strong> · 交点告诉了我们什么？</td>
-  </tr>
-  <tr>
-    <td align="center"><img src="skills/nbchem-exam-design/assets/sample-set/figs/t5-curve.png" width="305" alt="100 kPa 下氨的平衡转化率"><br><strong>学生卷</strong> · 加压后，曲线应画在哪里？</td>
-    <td align="center"><img src="skills/nbchem-exam-design/assets/sample-set/figs/t5-curve-ans.png" width="305" alt="100 和 500 kPa 下氨的平衡转化率"><br><strong>教师卷</strong> · 相对位置与变化趋势各 1 分</td>
-  </tr>
-</table>
+**3. 说出想考什么。** 下面四句可以直接复制。
 
-图取自[五题示例卷](skills/nbchem-exam-design/assets/sample-set)。氨分解曲线按题设计算，供定性作图和评分使用。另有[沉淀专题](skills/nbchem-exam-design/assets/sample-topic)和 [16 类绘图示例](skills/nbchem-exam-design/assets/draw-examples)，可直接查看绘图参数。
+命一道新题：
+
+```text
+用 NBchem 命题 Skill，面向高二，从选择性必修 1“化学反应的热效应”命一道新题。
+先给我三个推理不同的方案，我选定后再写成题，附评分细则和命题档案。
+```
+
+审一道旧题：
+
+```text
+用 NBchem 命题 Skill 审这道题。先独立作答，再遮住图表重做一遍，看哪些选项仍能选对，最后给出改动最少的修改稿。
+```
+
+出一套练习：
+
+```text
+用 NBchem 命题 Skill，围绕选择性必修 2 第二章出一份说理题小练，难度适合高二新课。
+学生版留作答空间，教师版写明给分点。
+```
+
+讲评一次考试：
+
+```text
+用 NBchem 命题 Skill 分析这份成绩表，找出最该讲的三道题，说明学生错在哪里，并为每道题配一道变式。
+```
+
+## 老师掌舵，AI 出力
+
+2025 年 12 月，北京大学团队发布化学推理评测 [SUPERChem](https://arxiv.org/abs/2512.01274)。北大化学专业低年级本科生闭卷作答，正确率为 40.3%；参测模型中成绩最好的是 38.5%。北大的[结论](https://www.chem.pku.edu.cn/xyxw/9hxyzww171237.htm)是两者水平相当，模型尚未超越。
+
+AI 已经有了做题的底子。命题还需要懂课标、懂教材、懂学生，这正是老师的长处，也是我们把团队经验写进 Skill 的原因。查资料、画图、核算、排版，交给 AI；考什么、选哪个方案、最后定不定稿，由老师说了算。
+
+定稿之前，请老师放下答案，独立做一遍。没有学生实测时，难度系数只是估计。未公开的试卷、学生姓名、考号和原始成绩，请不要上传到公开平台。
+
+## 写给化学同行
+
+命题的功夫，过去多靠师傅带徒弟，一道题一道题地传。人工智能来了，这份功夫可以传得更快、更远。
+
+这个 Skill 是 NBchem 对 AI 时代化学教育的一次探索。我们把自己的命题智慧和创新做成一个可以反复使用的样本，**请拿去用，拿去改，做出更适合自己学生的好题。** 愿它为高考备考省下一些时间，也让更多学生遇到值得想一想的题。
+
+用着顺手，欢迎点一颗 Star，转给教研组的同事。发现哪道题、哪句话有问题，请写进 [Issues](https://github.com/wmuminglz-max/nbchem-exam-design/issues)，我们一起把它磨好。
 
 <details>
-<summary><strong>在本地运行绘图、检查守恒、导出 Word 和 PDF</strong></summary>
+<summary><strong>想看方法原文，或在本地运行绘图、核查和排版工具</strong></summary>
 
-从仓库根目录开始。只阅读命题方法和样卷，无需搭建 Python 环境。
+**方法原文**：[Skill 入口](skills/nbchem-exam-design/SKILL.md) · [创新设计](skills/nbchem-exam-design/references/innovation.md) · [审校清单](skills/nbchem-exam-design/references/review-checklist.md) · [解析与评分](skills/nbchem-exam-design/references/explain-scoring.md) · [组卷方法](skills/nbchem-exam-design/references/blueprint.md) · [课标索引](skills/nbchem-exam-design/references/curriculum.md) · [人教版要点](skills/nbchem-exam-design/references/textbook/textbook-core.md) · [绘图说明](skills/nbchem-exam-design/references/drawing.md) · [排版标记](skills/nbchem-exam-design/references/typography.md)
+
+只看方法和样卷，不需要安装 Python。要在本地运行工具，从仓库根目录开始：
 
 ```bash
 cd skills/nbchem-exam-design
@@ -96,21 +140,12 @@ python3 scripts/build_paper.py assets/sample-set/answers.md -o teacher.docx teac
 python3 scripts/lint_paper.py student.docx --key teacher.docx
 ```
 
-绘图需要可用的中文字体。PDF 通过本机 Chrome 或 Edge 打印，找不到浏览器时会生成 HTML。示例 PDF 为便于印刷另调了分页与图宽，本地默认版式会有差异。曲线配置可以包含计算表达式，请只运行可信文件。
+绘图需要可用的中文字体。PDF 通过本机 Chrome 或 Edge 打印，找不到浏览器时会生成 HTML。曲线配置可以包含计算表达式，请只运行可信文件。
 
-[完整 Skill 入口](skills/nbchem-exam-design/SKILL.md) · [绘图字段](skills/nbchem-exam-design/references/drawing.md) · [排版标记](skills/nbchem-exam-design/references/typography.md) · [安装包校验值](dist/SHA256SUMS)
-
-在仓库根目录执行 `python3 tools/package_skill.py` 可重新生成两种安装包。原始 Skill 目录中的文件和两份许可会一同打包。
+执行 `python3 tools/package_skill.py` 可重新生成两种安装包，校验值见 [SHA256SUMS](dist/SHA256SUMS)。
 
 </details>
-
-## 最后一道关，留给老师
-
-不用参考答案，独立做完一遍。核对原始数据、实验条件和给分边界，尤其留意教材版本差异。没有实测数据时，难度系数只是估计。请勿提交未公开的试卷、学生姓名、考号或原始成绩表。
-
-欢迎把**哪道题、哪句话、学生可能怎样理解**写进 [Issues](https://github.com/wmuminglz-max/nbchem-exam-design/issues)，附上可公开的最小例子和建议改法。
 
 ---
 
 **NBchem 化学团队**　·　代码 [MIT](LICENSES/MIT.txt)　·　原创文档、插图与示例 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.zh-hans)　·　[授权范围及署名示例](LICENSE)
-
