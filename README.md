@@ -2,9 +2,9 @@
 
 <p align="center">
   <a href="https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/dist/nbchem-exam-design.zip"><strong>国内下载 ZIP</strong></a>　·　
-  <a href="https://github.com/wmuminglz-max/nbchem-exam-design/raw/refs/heads/main/dist/nbchem-exam-design.zip"><strong>GitHub 下载 ZIP</strong></a>　·　
+  <a href="https://github.com/wmuminglz-max/nbchem-exam-design/releases/latest/download/nbchem-exam-design.zip"><strong>GitHub 下载 ZIP</strong></a>　·　
   <a href="https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/docs/workbuddy-guide.pdf"><strong>WorkBuddy 五页图解</strong></a>　·　
-  <a href="skills/nbchem-exam-design/references/Skills强化与优化说明.md">三端安装与更新</a>　·　
+  <a href="docs/workbuddy.md">跟做一道题</a>　·　
   <a href="docs/teacher-guide.pdf">教师手册</a>　·　
   <a href="CHANGELOG.md">更新记录</a>　·　
   <a href="docs/images/nbchem-download.png">扫码下载</a>
@@ -21,6 +21,8 @@ NBchem 化学团队办了三届联考。一道题从哪里立意，在哪里设�
 ![把三届联考的命题智慧，蒸馏成一个 Skill。原料是联考经验、课程标准和五册教材，产物是一套能反复使用的命题方法。](docs/images/distill.png)
 
 ## 2.1.2 更新了什么
+
+**想跟着做一遍？** [WorkBuddy 图文教程](docs/workbuddy.md) · [下载改题练习包](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/docs/examples/workbuddy-practice.zip)。练习包里有可改的 Word 底稿、提示词和参考稿。安装技能请用页顶的通用 ZIP。
 
 **学生要推断的是 B，就只留 B。** 这道随包练习把对甲酚转化为对羟基苯甲酸乙酯。请顺着箭头读到第二行，看看学生能否从 A 和 C 判断 B 的结构。教师卷在相同的位置补全结构，便于逐步核对。
 
@@ -87,13 +89,13 @@ NBchem 化学团队办了三届联考。一道题从哪里立意，在哪里设�
 
 ## 三步用起来
 
-**1. 下载通用安装包。** [国内镜像](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/dist/nbchem-exam-design.zip) 和 [GitHub](https://github.com/wmuminglz-max/nbchem-exam-design/raw/refs/heads/main/dist/nbchem-exam-design.zip) 提供同一个 ZIP。需要 `.skill` 扩展名时可用[兼容下载](https://github.com/wmuminglz-max/nbchem-exam-design/raw/refs/heads/main/dist/nbchem-exam-design.skill)，内容相同。留存某个版本请用 [Releases](https://github.com/wmuminglz-max/nbchem-exam-design/releases)。
+**1. 下载通用安装包。** [国内镜像](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/dist/nbchem-exam-design.zip) 和 [GitHub](https://github.com/wmuminglz-max/nbchem-exam-design/releases/latest/download/nbchem-exam-design.zip) 提供同一个 ZIP。需要 `.skill` 扩展名时可用[兼容下载](https://github.com/wmuminglz-max/nbchem-exam-design/releases/latest/download/nbchem-exam-design.skill)，内容相同。留存某个版本请用 [Releases](https://github.com/wmuminglz-max/nbchem-exam-design/releases)。
 
 <a href="docs/images/nbchem-download.png"><img src="docs/images/nbchem-download.png" width="500" alt="上方是 GitHub 项目，下方依次是国内通用 ZIP 和教师手册 PDF。三个入口均跟随项目更新。"></a>
 
 [保存高清三码图](docs/images/nbchem-download.png)　·　[国内安装包](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/dist/nbchem-exam-design.zip)　·　[国内教师手册](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/docs/teacher-guide.pdf)　·　[校验值](dist/SHA256SUMS)
 
-微信内打不开时，请复制相应链接到浏览器。上图的两个国内地址跟随主分支更新，镜像缓存可能稍有延迟。旧版带 `@e046077e` 的二维码固定在 1.1.0，请改用上图。
+微信内打不开时，请复制相应链接到浏览器。上图的两个国内地址跟随主分支更新，如镜像仍显示旧版本，可用 [GitHub 最新版](https://github.com/wmuminglz-max/nbchem-exam-design/releases/latest/download/nbchem-exam-design.zip) 或[国内 v2.1.2 备用下载](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@v2.1.2/dist/nbchem-exam-design.zip)。旧版带 `@e046077e` 的二维码固定在 1.1.0，请改用上图。
 
 **2. 安装并新建会话。** 一个 ZIP 适用于 WorkBuddy、Claude Code 和 Codex。
 
