@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["python-docx", "numpy", "matplotlib", "pillow", "rdkit"]
+# ///
 """把标记文本排成试卷，同一份源文件同时输出 Word 和 PDF。版式按浙江选考真卷实测网格制作。
   python build_paper.py 试卷.md -o 试卷.docx 试卷.pdf [--style zhejiang|nbchem] [--footer "化学(选考)试题"]
   zhejiang（默认）：10 磅字、行距 19.5 磅、版心 415 磅；nbchem：五号字、左右边距 1.7 cm 的宽版心，其余相同。
@@ -18,7 +22,10 @@
         %t 内容（一行）或 %t{ 到 %t}（多行）只进教师版；%s 内容 或 %s{ 到 %s} 只进学生版；%space 5 学生版留 5 行空白
         文件名含“教师”“答案”“teacher”的输出教师版，其余一律学生版；也可用 --edition student|teacher 指定"""
 import argparse, base64, html, os, re, shutil, struct, subprocess, sys, tempfile
+from pathlib import Path
+import nbenv, stamp
 
+TEACHER = False          # 正在排的是不是教师版
 STYLES = {"zhejiang": dict(size=10, pitch=19.5, lr=90, top=72, bottom=74), "nbchem": dict(size=10.5, pitch=20.5, lr=48, top=62, bottom=62)}
 IMG = re.compile(r"!\[([^\]]*)\]\(([^)]+)\)(?:\{cm=([\d.]+)\})?")
 TOK = re.compile(r"(!\[[^\]]*\]\([^)]+\)(?:\{cm=[\d.]+\})?|_\{[^}]*\}|\^\{[^}]*\}|</?(?:i|b|k|em|u|h)>|=\[[^\]]*\]=|→\[[^\]]*\]→|⇌\[[^\]]*\]⇌|⇌|══|▲|⟦\d+⟧)")
@@ -29,6 +36,21 @@ FM = r"(?:ce\{(?:[^{}]|\{[^}]*\})*\}|\d*[A-Z][A-Za-z]{0,3})"
 
 
 # ---------------------------------------------------------------- 行内标记
+def cells(line):
+    """表格一行拆成单元格。方括号里的“|”（=[浓硫酸|△]=、[[答案||20]]）和写成 \\| 的不算分隔。"""
+    s = re.sub(r"^\||\|$", "", line.strip()); out, cur, depth, i = [], "", 0, 0
+    while i < len(s):
+        c = s[i]
+        if c == "\\" and s[i + 1:i + 2] == "|": cur += "|"; i += 2; continue
+        if c == "[": depth += 1
+        elif c == "]": depth = max(0, depth - 1)
+        if c == "|" and depth == 0: out.append(cur.strip()); cur = ""
+        else: cur += c
+        i += 1
+    return out + [cur.strip()]
+
+
+
 def longcols(R):
     """需要左对齐的列：表头以外有一格较长，就整列左对齐，避免同列忽左忽中。"""
     return {j for r in R[1:] for j, c in enumerate(r) if width(c) > 16 and "![" not in c}
@@ -104,6 +126,7 @@ def edition(src, teacher):
         if teacher and re.match(r"%space\s", s): continue
         def f(m):
             a, n = m.group(1), m.group(2)
+            if teacher and IMG.fullmatch(a): return a
             if teacher: return f"<b>{a}</b>" if width(a) > 14 else f"<u>\u2002<b>{a}</b>\u2002</u>"
             return f"⟦{n}⟧" if n else "▲"
         out.append(re.sub(r"\[\[(.+?)(?:\|\|(\d+))?\]\](?!\])", f, l))
@@ -128,7 +151,7 @@ def parse(L, W):
             w = float(m.group(3) or 4.5); sub, _ = parse(L[i + 1:j], W - w * 2.835 - 1.5); B.append(dict(t="side", img=m.groups(), w=w, body=sub)); i = j + 1; continue
         if s[0] == "|" and i + 1 < len(L) and re.match(r"^\s*\|[\s:|-]+\|\s*$", L[i + 1]):
             R = []
-            while i < len(L) and L[i].lstrip().startswith("|"): R.append([c.strip().replace("\\|", "|") for c in re.split(r"(?<!\\)\|", re.sub(r"^\||\|$", "", L[i].strip()))]); i += 1
+            while i < len(L) and L[i].lstrip().startswith("|"): R.append(cells(L[i])); i += 1
             R.pop(1); B.append(dict(t="table", rows=R[1:] if not any(R[0]) else R)); continue
         O = [OPT.match(L[i + k]) if i + k < len(L) else None for k in range(4)]; n = 4 if all(O) and [m.group(1) for m in O] == list("ABCD") else 3 if all(O[:3]) and [m.group(1) for m in O[:3]] == list("ABC") else 0
         if n:
@@ -168,12 +191,14 @@ def parse(L, W):
 def find(f, base):
     f = f if os.path.isabs(f) else os.path.join(base, f)
     if not os.path.exists(f): sys.exit(f"找不到图片：{f}")
+    if re.search(r"\.(?:待改|旧图|tmp)\.\w+$", f): sys.exit(f"{os.path.basename(f)} 不是正式图：“待改”说明画图时有 ⚠ 没处理，“旧图”说明说明书改过没重画。改好说明书重新画图，再排版。")
+    if TEACHER is None and f.lower().endswith(".png") and (stamp.read(f) or {}).get("版本") == "教师版": sys.exit(f"学生版里放了教师版的图 {os.path.basename(f)}，会泄露答案。源文件里分两行写：%s ![题图](学生图.png) 与 %t ![答案图](教师图.png)。")
     return f
 
 
 def png_cm(f):
     """图片自身的物理宽度(cm)；读不到 dpi 时返回 None。"""
-    b = open(f, "rb").read(4096)
+    with open(f,"rb") as img: b=img.read(4096)
     if b[:8] != b"\x89PNG\r\n\x1a\n": return None
     w = struct.unpack(">I", b[16:20])[0]; k = b.find(b"pHYs"); return w / struct.unpack(">I", b[k + 4:k + 8])[0] * 100 if k > 0 else None
 
@@ -268,7 +293,7 @@ def to_pdf(doc, out):
     if not b: h = os.path.splitext(out)[0] + ".html"; open(h, "w", encoding="utf-8").write(doc); print(f"未找到 Chrome/Edge，已改为生成 {h}，请用浏览器打开后打印为 PDF（边距选“默认”，关闭页眉页脚）"); return
     with tempfile.TemporaryDirectory() as d:
         h = os.path.join(d, "p.html"); open(h, "w", encoding="utf-8").write(doc)
-        r = subprocess.run([b, "--headless=new", "--disable-gpu", "--no-first-run", "--no-pdf-header-footer", f"--user-data-dir={d}/u", f"--print-to-pdf={os.path.abspath(out)}", "file://" + h], capture_output=True, text=True, timeout=120)
+        r = subprocess.run([b, "--headless=new", "--disable-gpu", "--no-first-run", "--no-pdf-header-footer", f"--user-data-dir={d}/u", f"--print-to-pdf={os.path.abspath(out)}", Path(h).resolve().as_uri()], capture_output=True, text=True, timeout=120)
     print(f"已生成 {out}") if os.path.exists(out) else sys.exit("PDF 生成失败：" + r.stderr[-400:])
 
 
@@ -281,7 +306,7 @@ def to_docx(B, out, st, base, footer):
         from docx.oxml import OxmlElement as OE
         from docx.oxml.ns import qn
         from docx.shared import Cm, Pt
-    except ImportError: sys.exit("需要 python-docx：pip install python-docx")
+    except ImportError: nbenv.need("docx"); raise
     z, pitch = st["size"], st["pitch"]; FW = 595.3 - 2 * st["lr"]
 
     def el(tag, **k):
@@ -321,7 +346,17 @@ def to_docx(B, out, st, base, footer):
             if k == "text": run(p, v, s, size)
             elif k == "sub": run(p, v, {**s, "i": s.get("si", False)}, size).font.subscript = True
             elif k == "sup": run(p, v, {**s, "i": s.get("si", False)}, size).font.superscript = True
-            elif k == "blank": [run(p, x, {**s, "u": True}, size) for x in (("\u3000" * v,) if v else ("\u00a0" * 6, "▲", "\u00a0" * 6))]; p.alignment = AL.LEFT if v else p.alignment
+            elif k=="blank":
+                if v:
+                    run(p, "\u3000"*v, {**s,"u":True},size)
+                    # 末尾仅有全角空格的答题线会被部分排版器折叠。分开写入零宽分隔符，
+                    # 使打印时保留全长，读回 Word 时仍能用单个带下划线的 run 计空。
+                    run(p, "\u200b",s,size)
+                    p.alignment=AL.LEFT
+                else:
+                    for x in ("\u00a0"*6,"▲","\u00a0"*6): run(p,x,{**s,"u":True},size)
+
+
             elif k == "img": pic(p, v, maxcm); tall = True
             else: conn(p, k, *v, s); up = up or bool(v[0] or v[1])
         if tall: p.paragraph_format.line_spacing_rule = LS.AT_LEAST; p.paragraph_format.line_spacing = Pt(pitch)
@@ -409,6 +444,7 @@ def main():
     two = bool(re.search(r"(?m)^\s*%[ts](?:\{|\s)|\[\[.+?\]\]", src))
     for o in a.out:
         t = a.edition == "teacher" if a.edition else bool(re.search(r"教师|答案|teacher", os.path.basename(o), re.I)); foot = a.footer + ("" if not two or re.search(r"[学教][生师]版", a.footer) else "　教师版" if t else "　学生版")
+        global TEACHER; TEACHER = True if t or not two and not a.edition else None          # None：学生版，不许出现教师版的图
         B, _ = parse((edition(src, t) if two else src).split("\n"), (595.3 - 2 * st["lr"]) / st["size"])
         if two: print("教师版（含答案）：" if t else "学生版（不含答案）：", end="")
         if o.lower().endswith(".pdf"): to_pdf(Html(st, base, foot).page(B), o)

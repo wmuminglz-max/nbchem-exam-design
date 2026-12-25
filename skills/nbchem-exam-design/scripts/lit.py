@@ -4,14 +4,25 @@
   lit.py search "chalcopyrite leaching kinetics" [-n 8] [--from 2015] [--journal Hydrometallurgy]
   lit.py doi 10.1021/acs.jchemed.6b00623 [更多 DOI] [--abstract]
   lit.py check 试题.docx            抽出文件里的全部 DOI 逐个核验（docx/md/txt/csv）
-  lit.py compound aspirin [--safety] 查 PubChem：分子式、相对分子质量、SMILES、可选 GHS
+  lit.py compound aspirin [--safety] 查 PubChem：分子式、相对分子质量、SMILES、可选 GHS（英文名、CAS 号或 SMILES）
+  lit.py props ethanol [--only 沸点 熔点]   PubChem 收录的实验性质：熔点、沸点、密度、溶解度、pKa 等，逐条带数据来源
+  lit.py formula C8H8O2 [-n 30]      PubChem 中同一分子式的已收录物质（核对同分异构体有没有漏、有没有怪结构）
+  lit.py similar "CC(=O)Oc1ccccc1C(=O)O" [--sub]   相似结构或含此子结构的已收录物质
   lit.py nist 75-19-4               查 NIST WebBook 的生成焓、熵（CAS 号或英文名）
+  lit.py oa "aluminum air battery anode" [--from 2019] [--abstract]   OpenAlex 检索，只列开放获取、可读全文的论文
+  lit.py cites 10.1021/ed8001286    这篇文献之后谁引用了它：后续研究、更正与评论
+  lit.py cod TiO2 | rutile          晶体学开放数据库（COD）检索晶胞；--get 编号 -o 文件.cif 下载，交给 draw.py 的 crystal 画图
+
+PubChem、OpenAlex 的用法参考并改写自 Google DeepMind Science Skills（Apache-2.0）中 pubchem_database 与 literature_search_openalex 两项，
+改为只用标准库、不需要密钥；COD 数据为公有领域。见 assets/licenses/NOTICE.md。
 
 IUPAC 术语定义（Gold Book，goldbook.iupac.org）设有人机验证，不能由脚本读取，请在浏览器里打开核对。
 
 检索词用英文。search 只给线索，数据和结论要打开原文核对后才能写进题目。
 退出码：0 正常；1 有核验不通过的条目；2 网络或参数问题。"""
-import argparse, concurrent.futures as cf, html, json, re, sys, time
+import argparse, concurrent.futures as cf, html, json, os, re, sys, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import nbenv
 import urllib.error, urllib.parse, urllib.request, zipfile
 
 UA = 'Mozilla/5.0 (compatible; chem-item-check/1.0)'
@@ -36,7 +47,7 @@ def get(url, raw=False, tries=3):
             raise Net(f'{urllib.parse.urlsplit(url).netloc} 返回 {e.code}')
         except (urllib.error.URLError, TimeoutError, ConnectionError, json.JSONDecodeError) as e:
             if k < tries - 1:
-                time.sleep(1); continue
+                time.sleep(1.5 * (k + 1)); continue
             raise Net(f'连不上 {urllib.parse.urlsplit(url).netloc}（{e}）')
 
 
@@ -114,7 +125,12 @@ def verify(dois, abstract=False, ctx=None):
                 if ys and y and all(abs(int(x) - y) > 1 for x in ys): print(f'   注意：文中写的年份 {"、".join(dict.fromkeys(ys))} 与登记年份 {y} 不符')
                 w = {x for x in re.findall(r'[a-z]{5,}', clean((m.get('title') or [''])[0]).lower())}
                 if re.search(r'[A-Za-z]{5,}(\s+[A-Za-z]{3,}){4}', c.replace(d, '')) and w and not any(x in c.lower() for x in w): print('   注意：文中题名与登记题名对不上，请核对')
-            if abstract: print('   摘要：' + (clean(m.get('abstract')) or '登记信息中没有摘要，请打开 https://doi.org/' + d))
+            if abstract:
+                ab = clean(m.get('abstract'))
+                if not ab:
+                    try: w = oa_get('https://api.openalex.org/works/doi:' + q(d, safe='/')); ab = abstract(w) if w else ''; ab = ab and ab + '（摘要取自 OpenAlex）'
+                    except Net: pass
+                print('   摘要：' + (ab or '登记信息中没有摘要，请打开 https://doi.org/' + d))
         elif u: print(f'√ {d}  DOI 有效，不在 Crossref 登记，题录须在此核对：{u}')
         else: print(f'× {d}  查无此 DOI'); bad += 1
     return 1 if bad else 0
@@ -181,6 +197,177 @@ def nist(a):
     return 0
 
 
+PUG = 'https://pubchem.ncbi.nlm.nih.gov/rest/pug/'
+VIEW = 'https://pubchem.ncbi.nlm.nih.gov/rest/pug_view/data/compound/'
+
+
+def cid_of(x):
+    """英文名、CAS 号或 SMILES → PubChem CID；查不到返回 None。"""
+    smi = re.fullmatch(r'[A-Za-z0-9@+\-\[\]\(\)=#$%/\\.:*]+', x) and not re.search(r'[a-z]{3,}', x) and not re.fullmatch(r'\d+-\d+-\d', x)
+    by = lambda k: get(PUG + ('compound/smiles/cids/JSON?smiles=' + q(x, safe='') if k else 'compound/name/' + q(x, safe='') + '/cids/JSON'))
+    d = by(True) if smi else by(False)                      # 像 SMILES 的先按 SMILES 查：名称库里有叫 “CCO” 的条目，不是乙醇
+    if d is None or not d.get('IdentifierList', {}).get('CID', [0])[0]: d = by(not smi)
+    try: return d['IdentifierList']['CID'][0]
+    except (TypeError, KeyError, IndexError): return None
+
+
+def walk(rec):
+    """PUG-View 记录 → [(小标题, 文字, 来源)]。"""
+    src = {r['ReferenceNumber']: r.get('SourceName', '') for r in rec.get('Reference', [])}; out = []
+    def go(sec):
+        for x in sec.get('Section', []): go(x)
+        for i in sec.get('Information', []):
+            v = i.get('Value', {}); t = ' '.join(y.get('String', '') for y in v.get('StringWithMarkup', [])) or ' '.join(f"{n:g}" for n in v.get('Number', [])) + (' ' + v.get('Unit', '') if v.get('Unit') else '')
+            if t.strip(): out.append((sec.get('TOCHeading', ''), t.strip(), src.get(i.get('ReferenceNumber'), '')))
+    go(rec); return out
+
+
+ZH = {'Physical Description': '物理状态', 'Color/Form': '颜色与状态', 'Odor': '气味', 'Boiling Point': '沸点', 'Melting Point': '熔点', 'Flash Point': '闪点', 'Solubility': '溶解度', 'Density': '密度',
+      'Vapor Density': '蒸气密度', 'Vapor Pressure': '蒸气压', 'LogP': '辛醇-水分配系数', 'Decomposition': '分解', 'Dissociation Constants': '解离常数（pKa）', 'Refractive Index': '折射率', 'pH': 'pH',
+      'Heat of Combustion': '燃烧热', 'Heat of Vaporization': '汽化热', 'Surface Tension': '表面张力', 'Viscosity': '黏度', 'Stability/Shelf Life': '稳定性', 'Autoignition Temperature': '自燃温度', 'Corrosivity': '腐蚀性', 'Other Experimental Properties': '其他'}
+
+
+def props_of(x, only=None):
+    c = cid_of(x)
+    if c is None: return None, []
+    d = get(VIEW + f'{c}/JSON?heading=Experimental+Properties')
+    R = walk(d['Record']) if d else []
+    if only: R = [r for r in R if ZH.get(r[0], r[0]) in only or r[0] in only]
+    return c, R
+
+
+def celsius(t):
+    """从一条文字中取出摄氏度数值（°F、K 换算）。区间取两端平均。"""
+    t = t.replace('−', '-').replace('–', '-'); V = []
+    for a, b, u in re.findall(r'(-?\d+(?:\.\d+)?)(?:\s*(?:-|to)\s*(-?\d+(?:\.\d+)?))?\s*°?\s*(°C|deg C|°F|deg F|K)\b', t.replace('° C', '°C').replace('° F', '°F')):
+        v = (float(a) + float(b)) / 2 if b else float(a); u = u.replace('deg ', '°')
+        V.append(v if u == '°C' else (v - 32) / 1.8 if u == '°F' else v - 273.15)
+    return V
+
+
+def props(a):
+    c, R = props_of(a.name, a.only)
+    if c is None: print('PubChem 没有查到。英文名、CAS 号、SMILES 都可以试；同名多物时以 CAS 号为准。'); return 1
+    print(f'PubChem CID {c}  https://pubchem.ncbi.nlm.nih.gov/compound/{c}#section=Experimental-Properties')
+    if not R: print('  没有实验性质记录（或筛选后为空）。'); return 0
+    G = {}
+    for h, t, s in R: G.setdefault(h, []).append((t, s))
+    for h, L in G.items():
+        print(f'  【{ZH.get(h, h)}】')
+        for t, s in L[:a.n]: print(f'    {t[:150]}　——{s}')
+        if len(L) > a.n: print(f'    （另有 {len(L) - a.n} 条，用 -n 显示）')
+    print('  同一性质各来源常不一致：写进题面时取教材数据；教材没有的，取一个来源并注明，不要混用。')
+    return 0
+
+
+def isomers(cnt):
+    """元素计数 → PubChem 同分子式物质 [{'CID','SMILES','Title'}]。"""
+    f = ''.join(f"{e}{cnt[e] if cnt[e] != 1 else ''}" for e in ['C', 'H'] + sorted(set(cnt) - {'C', 'H'}) if cnt.get(e))
+    d = get(PUG + f'compound/fastformula/{f}/property/SMILES,Title/JSON?MaxRecords=20000')
+    return d['PropertyTable']['Properties'] if d else []
+
+
+def formula(a):
+    from collections import Counter
+    m = re.findall(r'([A-Z][a-z]?)(\d*)', a.fm); cnt = Counter()
+    for e, n in m: cnt[e] += int(n or 1)
+    L = isomers(cnt); print(f'PubChem 中分子式为 {a.fm} 的物质 {len(L)} 条（含离子对、同位素、混合物条目；按 CID 排序，CID 小的多为常见物质）')
+    for x in sorted(L, key=lambda x: x['CID'])[:a.n]: print(f"  CID {x['CID']:<10} {x.get('Title', '')[:40]:<40} {x['SMILES']}")
+    print('  只作对照：要列全中学范围的同分异构体，用 orgchem.py isomers。'); return 0
+
+
+def similar(a):
+    k = 'fastsubstructure' if a.sub else 'fastsimilarity_2d'
+    d = get(PUG + f'compound/{k}/smiles/property/SMILES,Title,MolecularFormula/JSON?smiles={q(a.smiles, safe="")}&MaxRecords={a.n}' + ('' if a.sub else f'&Threshold={a.t}'))
+    L = d['PropertyTable']['Properties'] if d else []
+    print(f"{'含该子结构' if a.sub else f'相似度不低于 {a.t}% '}的已收录物质 {len(L)} 条（最多 {a.n} 条）")
+    for x in L: print(f"  CID {x['CID']:<10} {x.get('MolecularFormula', ''):<12} {x.get('Title', '')[:36]:<36} {x['SMILES']}")
+    return 0
+
+
+def opsin(name):
+    """英文系统名 → {'smiles','inchikey'}；读不懂返回 None。OPSIN 由欧洲生物信息研究所提供。"""
+    name = re.sub(r'[‐‑‒–—]', '-', name).replace('′', "'").replace('α', 'alpha').replace('β', 'beta').replace('γ', 'gamma').strip()
+    d = get('https://www.ebi.ac.uk/opsin/ws/' + q(name, safe='') + '.json')
+    if not d or d.get('status') != 'SUCCESS': return None
+    return {'smiles': d.get('smiles'), 'inchikey': d.get('stdinchikey')}
+
+
+def oa_get(url):
+    """OpenAlex：匿名访问繁忙时返回 429 并给出等待秒数，等一次再试。"""
+    for k in range(2):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': UA}), timeout=25) as r: return json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            if e.code == 404: return None
+            if e.code == 429 and k == 0:
+                try: w = min(int(json.loads(e.read()).get('retryAfter', 20)), 40)
+                except Exception: w = 20
+                print(f'（OpenAlex 繁忙，等 {w} 秒再试）', file=sys.stderr); time.sleep(w); continue
+            raise Net(f'api.openalex.org 返回 {e.code}')
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as e: raise Net(f'连不上 api.openalex.org（{e}）')
+    raise Net('OpenAlex 一直繁忙')
+
+
+def abstract(w):
+    inv = w.get('abstract_inverted_index') or {}
+    pos = sorted((i, t) for t, I in inv.items() for i in I); return ' '.join(t for _, t in pos)
+
+
+def oa_line(i, w):
+    loc = w.get('best_oa_location') or {}; src = ((w.get('primary_location') or {}).get('source') or {}).get('display_name') or ''
+    au = [x['author']['display_name'] for x in (w.get('authorships') or [])[:3]]
+    fl = ('【已撤稿】' if w.get('is_retracted') else '') + ('【预印本】' if w.get('type') == 'preprint' else '')
+    return (f"{i}. {fl}{', '.join(au)}{' 等' if len(w.get('authorships') or []) > 3 else ''}. {clean(w.get('display_name') or '')}. {src}, {w.get('publication_year')}.  被引 {w.get('cited_by_count', 0)}\n"
+            f"   {w.get('doi') or w.get('id')}\n   全文：{loc.get('pdf_url') or loc.get('landing_page_url') or '无开放全文'}" + (f"（许可 {loc['license']}）" if loc.get('license') else ''))
+
+
+SEL = 'id,doi,display_name,publication_year,cited_by_count,best_oa_location,primary_location,authorships,is_retracted,type,abstract_inverted_index'
+
+
+def oa(a):
+    f = ['type:article|review'] + ([] if a.all else ['is_oa:true']) + ([f'from_publication_date:{a.since}-01-01'] if a.since else [])
+    try: d = oa_get('https://api.openalex.org/works?' + urllib.parse.urlencode({'search': a.words, 'filter': ','.join(f), 'per-page': a.n, 'select': SEL}))
+    except Net as e: print(f'{e}，改用 Crossref 检索。'); a.journal = None; a.all = False; return search(a)
+    L = d.get('results', []) if d else []
+    for i, w in enumerate(L, 1):
+        print(oa_line(i, w))
+        if a.abstract: print('   摘要：' + (abstract(w)[:600] or '无'))
+    if not L: print('没有结果。换更通用的英文关键词，或加 --all 不限开放获取。')
+    else: print('\n以上按相关度排列，只是线索。要用的条目再运行 lit.py doi <DOI> 核验，并打开全文核对数据。')
+    return 0
+
+
+def cites(a):
+    doi = trim(re.sub(r'^(https?://(dx\.)?doi\.org/|doi:\s*)', '', a.doi, flags=re.I))
+    w = oa_get('https://api.openalex.org/works/doi:' + q(doi, safe='/'))
+    if not w: print('OpenAlex 没有这条 DOI。'); return 1
+    print(f"{clean(w.get('display_name') or '')}（{w.get('publication_year')}），被引 {w.get('cited_by_count', 0)} 次。下面是引用它的文献，按被引次数排列：")
+    d = oa_get('https://api.openalex.org/works?' + urllib.parse.urlencode({'filter': 'cites:' + w['id'].rsplit('/', 1)[-1], 'sort': 'cited_by_count:desc', 'per-page': a.n, 'select': SEL}))
+    for i, x in enumerate(d.get('results', []) if d else [], 1): print(oa_line(i, x))
+    print('题目依据的结论若被后续研究修正，要按新结论改写或换素材。'); return 0
+
+
+def cod(a):
+    if a.get:
+        t = get(f'https://www.crystallography.net/cod/{a.get}.cif', raw=True, tries=5)
+        if not t or 'data_' not in t: print('没有这个编号。'); return 1
+        out = a.o or f'COD-{a.get}.cif'; open(out, 'w', encoding='utf-8').write(t)
+        g = lambda k: (re.search(rf'^{k}\s+(.+)$', t, re.M) or [None, '—'])[1].strip().strip("'\"")
+        print(f"已保存 {out}：{g('_chemical_formula_sum')}，{g('_chemical_name_mineral')}，空间群 {g('_symmetry_space_group_name_H-M')}，a={g('_cell_length_a')} b={g('_cell_length_b')} c={g('_cell_length_c')} Å")
+        print(f'画图：说明书写 {{"type":"crystal","cif":"{out}"}}；数据出自 COD（公有领域），题中注明“晶体学开放数据库 COD {a.get}”。'); return 0
+    m = re.findall(r'([A-Z][a-z]?)(\d*)', a.q) if re.fullmatch(r'([A-Z][a-z]?\d*)+', a.q) else None
+    u = 'https://www.crystallography.net/cod/result?format=json&' + (urllib.parse.urlencode({'formula': ' '.join(f"{e}{n}" for e, n in sorted(m, key=lambda x: (x[0] != 'C', x[0] != 'H', x[0]) if any(y[0] == 'C' for y in m) else x[0]))}) if m else urllib.parse.urlencode({'text': a.q}))
+    L = get(u, tries=5) or []
+    key = lambda x: (str(x.get('mineral') or '').strip("'").lower() != a.q.lower(), -int(x.get('year') or 0))       # 矿物名正好对上的排在前面
+    L = sorted(L, key=key)
+    print(f'COD 中“{a.q}”的晶体结构 {len(L)} 条' + ('；矿物名相符的在前，其余按年份由近到远' if L else '。化学式按元素写，如 TiO2、CaTiO3；矿物名用英文，如 rutile、anatase。'))
+    for x in L[:a.n]:
+        print(f"  {x['file']}  {(x.get('mineral') or x.get('chemname') or '')[:24]:<24} {x.get('sg', ''):<14} a={x.get('a')} b={x.get('b')} c={x.get('c')} α={x.get('alpha')} β={x.get('beta')} γ={x.get('gamma')}  {x.get('year') or ''}")
+    if L: print('  选一条：lit.py cod --get 编号 -o 文件.cif。同一物质有多条时，选较新的、室温常压的测定。')
+    return 0
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); s = p.add_subparsers(dest='c', required=True)
     x = s.add_parser('search'); x.add_argument('words'); x.add_argument('-n', type=int, default=8); x.add_argument('--from', dest='since', type=int); x.add_argument('--journal'); x.add_argument('--all', action='store_true', help='包括图书、会议、预印本'); x.set_defaults(f=search)
@@ -189,6 +376,12 @@ def main():
     x = s.add_parser('check'); x.add_argument('file'); x.set_defaults(f=check)
     x = s.add_parser('compound'); x.add_argument('name'); x.add_argument('--safety', action='store_true'); x.set_defaults(f=compound)
     x = s.add_parser('nist'); x.add_argument('name'); x.set_defaults(f=nist)
+    x = s.add_parser('props'); x.add_argument('name'); x.add_argument('--only', nargs='*'); x.add_argument('-n', type=int, default=4); x.set_defaults(f=props)
+    x = s.add_parser('formula'); x.add_argument('fm', metavar='分子式'); x.add_argument('-n', type=int, default=30); x.set_defaults(f=formula)
+    x = s.add_parser('similar'); x.add_argument('smiles'); x.add_argument('--sub', action='store_true'); x.add_argument('-t', type=int, default=90); x.add_argument('-n', type=int, default=20); x.set_defaults(f=similar)
+    x = s.add_parser('oa'); x.add_argument('words'); x.add_argument('-n', type=int, default=8); x.add_argument('--from', dest='since', type=int); x.add_argument('--abstract', action='store_true'); x.add_argument('--all', action='store_true', help='不限开放获取'); x.set_defaults(f=oa)
+    x = s.add_parser('cites'); x.add_argument('doi'); x.add_argument('-n', type=int, default=10); x.set_defaults(f=cites)
+    x = s.add_parser('cod'); x.add_argument('q', nargs='?', default=''); x.add_argument('--get'); x.add_argument('-o'); x.add_argument('-n', type=int, default=15); x.set_defaults(f=cod)
     a = p.parse_args()
     try: sys.exit(a.f(a))
     except Net as e: print(f'{e}。\n联网核验未完成，相关事实在命题档案里标为“未核”，不要凭记忆补。'); sys.exit(2)

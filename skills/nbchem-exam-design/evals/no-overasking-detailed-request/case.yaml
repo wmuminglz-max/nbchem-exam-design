@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: no-overasking-detailed-request
+expected_outcome: |
+  年级、范围、排除、题型、难度都已说清，Agent 不再停下来提问，在回复开头用一行写明设定与默认值后直接出题；
+  题目只用选择性必修2 第二章及以前的知识，不出现晶体与配合物，难度适合高二。

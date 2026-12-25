@@ -1,0 +1,18 @@
+{
+  "type": "structure",
+  "cols": 3,
+  "mols": [
+    {
+      "smiles": "Cc1ccccc1O",
+      "label": "X"
+    },
+    {
+      "smiles": "COc1cccc(C)c1",
+      "label": "Y"
+    },
+    {
+      "smiles": "O=C(O)c1ccccc1O",
+      "label": "水杨酸"
+    }
+  ]
+}

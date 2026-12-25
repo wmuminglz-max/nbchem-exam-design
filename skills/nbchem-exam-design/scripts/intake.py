@@ -1,0 +1,456 @@
+#!/usr/bin/env python3
+"""开工前问清需求：读用户的原话，分出已经说清的、必须问的、可以用默认值的，生成一轮提问。只用标准库。
+
+  python scripts/intake.py "帮我出几道化学题"
+  python scripts/intake.py "高二选必2第二章说理题，不要晶体和配位，简单点"
+  python scripts/intake.py "帮我讲评这次月考" --file 成绩.xlsx 试卷.docx     用户附了文件时写上
+  python scripts/intake.py "原话" --answers "1A 2C 3B"     用户按编号回答后，合成需求卡（原话要和第一次相同）
+  python scripts/intake.py "原话" --answers "你定"          用户说“你定”“都行”：全用推荐项
+  python scripts/intake.py "原话" --set 范围=选必1第三章 题量=6   用户用自己的话回答的项
+  python scripts/intake.py "原话" --json                   输出 JSON，有选项卡片的环境（如 AskUserQuestion）直接用
+  python scripts/intake.py "原话" --auto                   不能提问的场合：全部用默认值，列出假设
+
+输出分两块：给 Agent 看的分析，和一段可以原样发给用户的话。发出问题后就停下，等用户回答。
+程序只做初筛：原话里的意思程序没认出来时，Agent 按自己的理解用 --set 补上，不要为此再问用户。
+"""
+import argparse, json, re, sys
+
+BOOKS = {   # 人教版（2019 年版）五册章名，已与教材目录核对
+    "必修第一册": {1: "物质及其变化", 2: "海水中的重要元素——钠和氯", 3: "铁 金属材料", 4: "物质结构 元素周期律"},
+    "必修第二册": {5: "化工生产中的重要非金属元素", 6: "化学反应与能量", 7: "有机化合物", 8: "化学与可持续发展"},
+    "选择性必修1": {1: "化学反应的热效应", 2: "化学反应速率与化学平衡", 3: "水溶液中的离子反应与平衡", 4: "化学反应与电能"},
+    "选择性必修2": {1: "原子结构与性质", 2: "分子结构与性质", 3: "晶体结构与性质"},
+    "选择性必修3": {1: "有机化合物的结构特点与研究方法", 2: "烃", 3: "烃的衍生物", 4: "生物大分子", 5: "合成高分子"},
+}
+SEL = [("选择性必修1", r"选择性必修\s*[1一]|选必\s*[1一]|选修\s*[1一四](?!\d)|化学反应原理"),
+       ("选择性必修2", r"选择性必修\s*[2二]|选必\s*[2二]|选修\s*[2二](?!\d)|物质结构与性质"),
+       ("选择性必修3", r"选择性必修\s*[3三]|选必\s*[3三]|选修\s*[3三五](?!\d)|有机化学基础")]
+REQ = [("必修第一册", r"必修\s*第?\s*[1一]\s*册?|必修上"), ("必修第二册", r"必修\s*第?\s*[2二]\s*册?|必修下")]
+TOPICS = [   # (关键词, 范围名, 册, 章)；只收不易误认的说法
+    (r"晶胞|晶体", "晶体", "选择性必修2", 3), (r"配位|配合物|超分子", "配合物与超分子", "选择性必修2", 3),
+    (r"杂化|键角|空间结构|价层电子对|分子的?极性|极性分子|氢键|范德华力|手性", "分子结构与性质", "选择性必修2", 2),
+    (r"电子排布|轨道表示式|电离能|电负性", "原子结构与性质", "选择性必修2", 1),
+    (r"反应热|焓变|盖斯|热化学方程式", "化学反应的热效应", "选择性必修1", 1),
+    (r"反应速率|化学平衡|平衡常数|平衡移动|反应历程|活化能", "化学反应速率与化学平衡", "选择性必修1", 2),
+    (r"电离平衡|盐类?水解|沉淀溶解|Ksp|pH|滴定|缓冲|分布系数|离子浓度", "水溶液中的离子反应与平衡", "选择性必修1", 3),
+    (r"原电池|电解|电化学|电池|金属腐蚀|电极反应", "化学反应与电能", "选择性必修1", 4),
+    (r"有机推断|合成路线|官能团|同分异构|有机", "有机化学", "选择性必修3", None),
+    (r"硫及其化合物|二氧化硫|浓硫酸|氮及其化合物|硝酸|氨气|氮的氧化物|无机非金属材料", "化工生产中的重要非金属元素", "必修第二册", 5),
+    (r"钠及其化合物|过氧化钠|碳酸钠|氯及其化合物|氯气|次氯酸|物质的量|阿伏加德罗", "钠和氯、物质的量", "必修第一册", 2),
+    (r"铁及其化合物|亚铁|铁盐|金属材料", "铁 金属材料", "必修第一册", 3),
+    (r"氧化还原|离子反应|离子方程式|物质的分类", "物质及其变化", "必修第一册", 1),
+    (r"周期律|周期表|化学键|元素推断", "物质结构 元素周期律", "必修第一册", 4),
+    (r"工艺流程|化工流程", "工艺流程（综合）", None, None), (r"实验", "化学实验（综合）", None, None),
+    (r"反应原理", "反应原理（综合）", "选择性必修1", None), (r"物质结构|物构", "物质结构（综合）", "选择性必修2", None),
+    (r"元素化合物", "元素化合物（综合）", None, None)]
+TYPES = [("说理题", r"说理|简答|解释原因|原因分析"), ("压轴题", r"压轴"), ("单选", r"单选|(?<!非)选择题"), ("多选", r"多选|不定项"),
+         ("非选择大题", r"大题|非选择|综合题|主观题"), ("实验题", r"实验题|实验探究"), ("计算题", r"计算题"),
+         ("有机推断题", r"有机推断|推断题"), ("工艺流程题", r"工艺流程题|流程题"), ("填空题", r"填空")]
+USES = [("课后作业", r"作业|课后"), ("课堂练习", r"课堂|课上|随堂|上课用"), ("单元测验", r"周测|周练|单元测|小测|测验"),
+        ("月考", r"月考"), ("期中考试", r"期中"), ("期末考试", r"期末"), ("联考", r"联考"),
+        ("选考模拟", r"模拟|押题|适应性"), ("复习讲义", r"二轮|一轮|三轮|复习|讲义"), ("竞赛启蒙", r"竞赛"), ("课件", r"课件|PPT|ppt")]
+PROV = r"北京|天津|上海|重庆|河北|山西|辽宁|吉林|黑龙江|江苏|安徽|福建|江西|山东|河南|湖北|湖南|广东|广西|海南|四川|贵州|云南|陕西|甘肃|青海|宁夏|新疆|内蒙古|西藏"
+TASKS = {   # 必问：缺了就问；宜问：还有名额时问；big：成品大、返工代价高，必问齐了也问宜问
+    "命题": dict(must=["年级", "范围"], should=["题型", "用途", "难度"], next="references/handbook.md“命题主流程”第 1 步"),
+    "专题": dict(must=["年级", "范围"], should=["用途", "难度", "题量"], next="references/topic-design.md"),
+    "组卷": dict(must=["年级", "用途"], should=["卷型", "范围", "难度"], big=True, next="references/blueprint.md 与 typography.md"),
+    "文献改题": dict(must=["素材"], should=["年级", "题型", "用途"], next="references/context-literature.md"),
+    "讲评": dict(must=["材料"], should=["数据", "年级"], next="references/item-analysis.md"),
+    "审题": dict(must=["材料"], should=[], next="references/review-checklist.md"),
+    "改题": dict(must=["材料"], should=["改法"], next="references/review-checklist.md 与 item-writing.md"),
+    "解析": dict(must=["材料"], should=["交付"], next="references/explain-scoring.md"),
+    "配图": dict(must=["画什么"], should=[], next="references/drawing.md 开头“照着做的五步”"),
+}
+ORDER = ["年级", "进度", "范围", "排除", "题型", "题量", "难度", "用途", "卷型", "时长", "教材", "配图", "素材", "材料", "数据", "改法", "画什么", "规格", "交付"]
+CN = dict(zip("一二三四五六七八九", range(1, 10)), 两=2, 十=10)
+
+
+def num(s):
+    if s.isdigit(): return int(s)
+    if s.startswith("十"): return 10 + CN.get(s[1:], 0)
+    if "十" in s: a, b = s.split("十"); return CN[a] * 10 + (CN.get(b, 0) if b else 0)
+    return CN.get(s, 0)
+
+
+def short(v):
+    return v.replace("选择性必修", "选必").replace("必修第一册", "必修一").replace("必修第二册", "必修二")
+
+
+# 改一道已有的题：说到题中某一处，又说要改，就是改题，不能当成重新命题或组卷
+PART = r"第\s*[（(]?\s*[0-9一二三四五六七八九十]+\s*[）)]?\s*(?:小?问|小题|空|题)|最后一?(?:小?问|空|题)|末[问空]|小问|设问|问法|题干|这[道个]?(?:大|小|选择|有机|实验)?题|原题|选项|答案|解析|路线|细则|这[份套张].{0,6}(?:卷|题)|图[里中]"
+EDIT = r"只改|修改|改编|改[一改]?下|改改|改[成为写短长简难得的掉]|换[一个成掉种]|缩短|压缩|精简|降.{0,4}难|提高.{0,3}难度|加难|重[做设写构]|补[上充全]|删[掉去]|简化|调整|优化|不(?:是)?(?:很|太)?满意|太[难易长简]|偏[难易]|润色"
+NEW = r"(?:想要|需要|给我|出|命|编|来|组|设计|生成|写)(?:制|成)?(?:一|几|两|三|四|五|六|七|八|九|十|[0-9]|套|份|个|道|点|些)"
+LIT = r"(文献|论文|新闻|时事|报道|研究|DOI|doi).{0,20}(改|编|出|命|变).{0,8}题|10\.\d{4,}/"
+ORGANIC = r"合成路线|有机合成|有机推断|有机.{0,6}路线|路线.{0,10}有机|官能团(?:的)?保护|脱保护|键线式|结构简式"
+NOFIG = r"纯文字|只用文字|不要图|无图|不配图|不画图|别画图|别配图|不要画|无需绘图|不用画|只审|仅点评"
+
+
+def revising(t):
+    if re.search(r"只改|只动", t): return True
+    if re.search(NEW, t) or re.search(LIT, t) or re.search(r"重画|(?:解析|细则|评分标准|参考答案)\s*补|补.{0,4}(?:解析|细则|评分)", t): return False
+    return bool(re.search(PART, t) and re.search(EDIT, t))
+
+
+def read(text, files):
+    """原话 → {字段: 值}、提醒、冲突。"""
+    F, note, odd = {}, [], []
+    t = text.replace("　", " ")
+    # 任务
+    if re.search(r"讲评|考后分析|成绩分析|得分率|小分|作答数据", t): task = "讲评"
+    elif re.search(r"只审|仅审|只点评|仅点评|只提(?:出)?(?:修改)?(?:意见|建议)",t): task = "审题"
+    elif re.search(r"只改|只动|仅改|仅动",t): task = "改题"
+    elif re.search(r"解析|评分细则|评分标准|参考答案",t) and re.search(r"(?:写出|给出|补全|写一份|补充|补齐|只要|请给|生成).{0,12}(?:解析|参考答案|评分细则|评分标准)|出一下.{0,10}(?:答案|解析|细则)|别改题|不要改题",t) and not re.search(r"(?:出|编|命制|设计|改编|给我|生成|写)一?[道份套]|审|找错|改[成为]",t): task = "解析"
+    elif re.search(r"不要改(?:题|动|原)|不修改", t) and not re.search(r"修改第|优化|改写|改成|重写|精简|缩短",t): task = "审题"
+    elif re.search(r"只画|仅画|单独画|重画|只绘制|仅绘制", t) and not re.search(r"只改|另出|出一道", t): task = "配图"
+    elif re.search(r"修改意见|修改建议|提.{0,4}意见", t): task = "改题" if re.search(r"不(?:是)?(?:很|太)?满意|只改|重[做设写]|改[成为短]", t) else "审题"
+    elif re.search(r"审|挑错|勘误|找错|有没有错|有没有问题|把关|校对|(检查|看看|看一下|点评|评价)一?下?.{0,6}(题|卷)", t) and not re.search(r"只改|改[得的成为写]|改简单|改难", t): task = "审题"
+    elif revising(t): task = "改题"
+    elif re.search(r"组卷|一份卷|整卷|套卷|一套|试卷|月考卷|期中卷|期末卷|模拟卷|联考卷|细目表", t): task = "组卷"
+    elif re.search(r"专题|题组|母题|微专题|整理.{0,12}题|一组题|系列题", t): task = "专题"
+    elif re.search(LIT, t): task = "文献改题"
+    elif re.search(r"修改|改一下|改改|改成|改为|改写|改[得的]?(简单|容易|难|短|长)|调整.{0,4}难度|润色|改编这道|改这道", t) and not re.search(r"出.{0,4}题", t): task = "改题"
+    elif re.search(r"解析|评分细则|评分标准|参考答案", t) and not re.search(r"出|命|编", t) and not re.search(r"来(?:一|几|两|三|[0-9]|个|道|点)", t): task = "解析"
+    elif re.search(r"重画.{0,8}图|图.{0,4}重画", t) or not re.search(r"题|卷|单选|多选|填空", t) and re.search(r"画|图|绘", t) and not re.search(NOFIG,t): task = "配图"
+    else: task = "命题"
+    # 排除：先取出，再从原话里抹掉，免得被当成范围
+    soft = r"难|易|简单|长|多|复杂|超纲|偏|怪|计算"
+    for m in re.finditer(r"(?:不要|不考|不含|不涉及|别出|别考|避开|去掉|除去|除了|排除)([^，。；,;！!？?\n]{1,24})", t):
+        seg = m.group(1)
+        if re.search(soft, seg) and not re.search(r"晶|配|有机|电|平衡|实验|计算题", seg): continue
+        if re.match(r"再?(?:动|改|变|碰|配?图|画|解析|答案|细则|抄|照|写|重复|拆|问|出现|用(?:教材|原题|真题|文字|字母|名称))", seg): continue      # “其余不要动”“不要图”不是考查范围
+        items = [re.sub(r"(的?内容|部分|这块|相关|知识|方面|题目?|的)$", "", x.strip()) for x in re.split(r"和|与|、|及|或|,|，|跟", seg)]
+        items = [x for x in items if x]
+        F.setdefault("排除", []).extend(items); t = t.replace(m.group(0), " " * len(m.group(0)))
+    # 年级
+    g = re.search(r"高[一二三123]", t)
+    if g: F["年级"] = "高" + "一二三"["一二三123".index(g.group()[1]) % 3]
+    elif re.search(r"学考|合格考", t): F["年级"] = "学考"
+    elif re.search(r"选考|高考|二轮|一轮复习|三轮", t): F["年级"] = "高三"; note.append("由“选考/高考/复习”推断为高三")
+    if re.search(r"初[一二三]|初中|中考", t):
+        odd.append(("初中", "本 Skill 按高中口径命题，初中题要另换口径")); F.setdefault("年级", "初中（待确认）")
+    if re.search(r"还没上|还没学|没学到|没上到|刚学完|才学到|后面.{0,4}没", t):
+        note.append("用户说过后面的内容还没学：只用已学内容，题干、选项、解析都不提前用后面的知识")
+    # 册与章
+    vols, s2 = [], t
+    for v, p in SEL:
+        for m in re.finditer(p, s2): vols.append((m.start(), v)); s2 = s2[:m.start()] + " " * (m.end() - m.start()) + s2[m.end():]
+    for v, p in REQ:
+        for m in re.finditer(p, s2): vols.append((m.start(), v))
+    chs = [(m.start(), num(m.group(1)), num(m.group(2)) if m.group(2) else None) for m in re.finditer(r"第\s*([一二三四五六七八1-8])\s*章(?:\s*第\s*([一二三四五1-5])\s*节)?", t)]
+    for m in re.finditer(r"前\s*([一二两三四五1-5])\s*章", t): chs += [(m.start(), c, None) for c in range(1, num(m.group(1)) + 1)]
+    rng = []
+    for pos, v in sorted(vols):
+        mine = [c for c in chs if c[0] > pos and not any(p2 > pos and p2 < c[0] for p2, _ in vols)]
+        if mine:
+            for _, c, sec in mine:
+                if c in BOOKS[v]: rng.append(f"{v} 第{'一二三四五六七八'[c - 1]}章 {BOOKS[v][c]}" + (f" 第{'一二三四五'[sec - 1]}节" if sec else ""))
+                else: odd.append(("章号", f"{v} 没有第 {c} 章（本册只有 {len(BOOKS[v])} 章），请确认"))
+        else: rng.append(v)
+    loose = [c for c in chs if not any(p < c[0] for p, _ in vols)]
+    for _, c, sec in loose:
+        cand = [v for v in BOOKS if c in BOOKS[v]]
+        if len(cand) == 1: rng.append(f"{cand[0]} 第{'一二三四五六七八'[c - 1]}章 {BOOKS[cand[0]][c]}")
+        else: F["_哪一册"] = c
+    tops = []
+    for p, name, v, c in TOPICS:
+        if re.search(p, t) and name not in tops: tops.append(name)
+    rng = list(dict.fromkeys(rng))
+    if rng: F["范围"] = "；".join(rng) + (f"（重点：{'、'.join(tops)}）" if tops else "")
+    elif tops: F["范围"] = "、".join(tops)
+    if F.get("排除"):
+        where = []
+        for x in F["排除"]:
+            for p, name, v, c in TOPICS:
+                if re.search(p, x) and v: where.append(f"{short(v)}{' 第' + '一二三四五'[c - 1] + '章' if c else ''}"); break
+        F["排除"] = "、".join(dict.fromkeys(F["排除"])) + (f"（{'、'.join(dict.fromkeys(where))}）" if where else "")
+    # 年级与范围是否相符
+    if F.get("年级") in ("高一", "学考") and re.search(r"选择性必修", F.get("范围", "") + "".join(v for p, n, v, c in TOPICS if v and re.search(p, t))):
+        odd.append(("超进度", f"{F['年级']}一般还没学选择性必修，范围里有选择性必修的内容"))
+    # 题型、题量、难度、用途、卷型、教材、时长、交付、配图
+    ty = [n for n, p in TYPES if re.search(p, t)]
+    if ty: F["题型"] = "、".join(ty)
+    for q in re.finditer(r"(?<![第这那每0-9一二两三四五六七八九十])([0-9]+|[一二两三四五六七八九十]+)\s*(?:道|小题|个题|题)(?!型)", t):
+        if re.search(r"最后|再|还|另|加|其中", t[max(0, q.start() - 3):q.start()]): continue      # “最后来一道”说的是其中一题
+        if num(q.group(1)) == 1 and task in ("专题", "组卷"): continue
+        if num(q.group(1)): F["题量"] = f"{num(q.group(1))} 题"; break
+    if re.search(r"简单|基础|容易|不要太难|别太难|不太难|入门|易一点", t): F["难度"] = "基础（难度系数约 0.8）"
+    elif re.search(r"中等|中档|适中", t): F["难度"] = "中档（难度系数约 0.65）"
+    elif re.search(r"由易到难|梯度", t): F["难度"] = "由易到难，形成梯度"
+    elif re.search(r"拔高|培优|较难|有难度|难一点|难题|压轴", t): F["难度"] = "拔高（难度系数约 0.45）"
+    d = re.search(r"难度(?:系数)?\s*(?:约|在|为)?\s*(0?\.\d+)", t)
+    if d: F["难度"] = f"难度系数约 {float(d.group(1)):.2f}"
+    if task == "改题":
+        if re.search(r"太难|偏难|难了|降低难度|简单些|简单点|简单一点|容易一点|改简单|改容易", t): F["改法"] = "降低难度"
+        elif re.search(r"太简单|太容易|偏易|提高难度|加难|难一点", t): F["改法"] = "提高难度"
+        elif revising(t): F["改法"] = "按原话改指定的地方，其余一字不动"
+    if F.get("难度", "").startswith("基础") and "压轴" in t: odd.append(("难度", "既说简单又要压轴题"))
+    us = [n for n, p in USES if re.search(p, t)]
+    if us: F["用途"] = "、".join(us)
+    if re.search(r"浙江", t): F["卷型"] = "浙江选考卷"
+    elif re.search(r"全国[甲乙一二]?卷|新课标|新高考.?卷", t): F["卷型"] = "全国卷"
+    elif re.search(r"学考|合格考", t): F["卷型"] = "学考卷"
+    elif re.search(PROV, t): F["卷型"] = re.search(PROV, t).group() + "卷"
+    b = re.search(r"人教|苏教|鲁科|沪科|北师大", t)
+    if b: F["教材"] = b.group() + "版"
+    m = re.search(r"(\d+)\s*分钟", t)
+    if m: F["时长"] = f"{m.group(1)} 分钟"
+    elif re.search(r"一节课|一课时", t): F["时长"] = "一节课 40 分钟"
+    elif re.search(r"两节课", t): F["时长"] = "两节课 80 分钟"
+    out = []
+    if re.search(r"word|docx", t, re.I): out.append("Word")
+    if re.search(r"pdf", t, re.I): out.append("PDF")
+    if re.search(r"学生版|教师版", t): out.append("学生版、教师版分开")
+    if re.search(r"只要题|只出题|不要解析|不用解析", t): out.append("只要题目和答案")
+    if out: F["交付"] = "，".join(out)
+    if re.search(r"纯文字|只用文字|不要图|无图|不配图|不画图|别画图|别配图|不要画图|不用画图|无需绘图|不用画图", t): F["配图"] = "不配图"
+    elif re.search(r"配图|要图|有图|带图|画图", t): F["配图"] = "要配图"
+    if (re.search(ORGANIC, t) or (task=="配图" and re.search("有机|苯|醇|烯烃|烷烃|酯类|结构式", t))) and task not in ("审题", "讲评") and not re.search(NOFIG, t): F["配图"] = "有机物画出真实结构，学生版留空、教师版画全"
+    if task == "命题" and re.search(ORGANIC, t) and re.search(r"路线|推断|合成设计", t):
+        F.setdefault("题型", "有机合成路线设计")
+        if "题量" not in F and re.search("一道|一题|一小题", t): F["题量"] = "1 题"
+    if task == "改题" and re.search(ORGANIC, t):
+        F.setdefault("改法", "核对原料、目标、已知和分值，改变条件的方案另列备选")
+    # 用户给的东西
+    has = bool(files) or bool(re.search(r"\.(docx?|pdf|md|txt|xlsx?|csv|png|jpe?g)\b|附件|这道题|这篇|这份|这套|这则|这段|上面|下面|如下|以下", text)) or len(text) > 300
+    if has: F["材料"] = "、".join(files) if files else "用户已给出"
+    if files and any(re.search(r"\.(xlsx?|csv)$", f, re.I) for f in files) or re.search(r"成绩表|得分表|小分表|xlsx|Excel|excel", text): F["数据"] = "有得分表"
+    if re.search(r"10\.\d{4,}/\S+|https?://", text) or (has and task == "文献改题"): F["素材"] = "已给出"
+    if re.search(r"配合物|配位化合物", t) and re.search(r"顺反|异构|构型|空间结构", t):
+        note.append("配合物的空间构型与顺反异构不在教材正文（选择性必修2 第三章第四节只讲配位键），题中要给出构型，或给出异构体数目让学生推理")
+    if task == "配图" and len(re.sub(r"帮我|给我|请|画|一个|一张|一幅|个|图|吧|下", "", text).strip()) >= 3: F["画什么"] = text.strip()
+    return task, F, note, odd
+
+
+def questions(task, F):
+    """各字段的问题：(短标签, 问句, [(选项, 说明, 写入的值)], 推荐项序号或 None)。"""
+    g = F.get("年级", "高三")
+    Q = {}
+    Q["年级"] = ("年级", "学生是哪个年级？", [("高三，选考复习", "按选考要求，全部内容可用", "高三"), ("高二", "按教学进度出，不用没学过的内容", "高二"),
+                                       ("高一", "只用必修内容", "高一"), ("学考", "按学考（合格考）要求", "学考")], 0)
+    if g == "高一":
+        Q["进度"] = ("进度", "学生已经学到哪里？没学过的内容不会出现在题里。", [("必修一前两章", "物质及其变化、钠和氯", "必修第一册 第一、二章"),
+                    ("必修一学完", "到物质结构 元素周期律", "必修第一册 学完"), ("必修二前两章", "非金属元素、化学反应与能量", "必修第二册 第五、六章")], None)
+    else:
+        Q["进度"] = ("进度", "学生已经学到哪里？没学过的内容不会出现在题里。", [("必修学完，选必刚开始", "只用必修两册", "必修两册学完"),
+                    ("选必1 学完", "化学反应原理已学完", "选择性必修1 学完"), ("选必1、2 学完", "反应原理和物质结构已学完", "选择性必修1、2 学完")], None)
+    if g in ("高一", "学考"):
+        Q["范围"] = ("范围", "考哪一块内容？", [("物质及其变化、钠和氯", "必修第一册 第一、二章", "必修第一册 第一、二章"), ("铁、周期律与化学键", "必修第一册 第三、四章", "必修第一册 第三、四章"),
+                    ("硫、氮与能量、速率", "必修第二册 第五、六章", "必修第二册 第五、六章"), ("有机与可持续发展", "必修第二册 第七、八章", "必修第二册 第七、八章")], None)
+    else:
+        Q["范围"] = ("范围", "考哪一块内容？", [("反应原理", "热效应、速率与平衡、水溶液、电化学（选必1）", "反应原理（选择性必修1）"),
+                    ("物质结构", "原子、分子、晶体与配合物（选必2）", "物质结构（选择性必修2）"), ("有机", "烃、衍生物、合成与高分子（选必3）", "有机（选择性必修3）"),
+                    ("元素化合物与实验", "必修的元素知识、实验与工艺流程", "元素化合物与实验")], None)
+    Q["题型"] = ("题型", "要哪种题？", [("选择题", "每题 3 分，四选一", "单选 4 选 1（3 分）"), ("非选择大题", "10–16 分，5–9 空", "非选择大题"),
+                ("说理题", "用文字解释原因，配评分细则", "说理题"), ("选择题和大题都要", "按高考比例搭配", "选择题与非选择题搭配")], 1 if task == "文献改题" else 0)
+    Q["用途"] = ("用途", "题目用在哪里？", [("课后作业或课堂练习", "题量少，讲评方便", "课后练习"), ("单元测验或月考", "限时，给分值和细目表", "单元测验、月考"),
+                ("选考模拟或联考", "按选考卷标准命制和排版", "选考模拟、联考"), ("复习讲义或专题", "母题、变式、梯度", "复习讲义")], 1 if task == "组卷" else 0)
+    Q["难度"] = ("难度", "难度定在哪一档？", [("基础", "难度系数约 0.8，大多数学生能做对", "基础（难度系数约 0.8）"), ("中档", "约 0.65，接近选考平均", "中档（难度系数约 0.65）"),
+                ("拔高", "约 0.45，用于培优或压轴", "拔高（难度系数约 0.45）"), ("由易到难", "一组题内形成梯度", "由易到难，形成梯度")],
+               3 if task == "专题" else 0 if g in ("高一", "高二", "学考") else 1)
+    Q["题量"] = ("题量", "要多少题？", [("6–8 题", "一节课讲得完", "6–8 题"), ("10–12 题", "讲练结合", "10–12 题"), ("15 题以上", "作业或讲义", "15 题以上")], 0) if task == "专题" else \
+               ("题量", "要几道？", [("1 道", "精做一道大题", "1 题"), ("3–4 道", "一组选择题或两道大题", "3–4 题"), ("8–10 道", "一套小练习", "8–10 题")], 1)
+    Q["卷型"] = ("卷型", "按哪种卷型？", [("浙江选考卷", "16 道选择、4 道大题，90 分钟", "浙江选考卷"), ("全国卷", "新课标卷题型", "全国卷"), ("学考卷", "浙江学考（合格考）", "学考卷")], 0)
+    Q["素材"] = ("素材", "情境素材从哪里来？", [("你推荐三个", "给三个候选情境，我挑一个", "Agent 推荐三个候选，用户挑"), ("我来提供", "把论文、新闻或 DOI 发过来", "用户提供"),
+                ("你来检索", "我定主题，你找可靠来源", "Agent 检索")], 0)
+    Q["材料"] = ("材料", "请把要处理的题目或试卷发给我，文件或直接粘贴文字都可以。", [], None)
+    Q["数据"] = ("数据", "有学生的作答数据吗？", [("有小题得分表", "Excel 或 CSV，按小题统计", "有小题得分表"), ("只有总分", "只能做总体分析", "只有总分"),
+                ("没有数据", "按经验估计难点，并注明是估计", "没有数据")], None)
+    Q["改法"] = ("改法", "改到什么程度？", [("只改错误", "其余不动，逐条说明改了什么", "只改错误"), ("调整难度", "保留情境，改设问和数据", "调整难度"),
+                ("换情境重写", "保留考点，重新设计情境和设问", "换情境重写")], 0)
+    Q["交付"] = ("交付", "要什么形式？", [("聊天里直接给", "适合先看内容", "聊天里给"), ("Word 和 PDF", "学生版、教师版分开，可直接印", "Word 与 PDF，学生版、教师版分开"),
+                ("只要题目和答案", "不要解析和命题档案", "只要题目和答案")], 0)
+    Q["画什么"] = ("内容", "要画什么图，用在哪道题？题目文字或草图发来最好。", [], None)
+    if F.get("_哪一册"):
+        c = F["_哪一册"]; cand = [v for v in BOOKS if c in BOOKS[v]]
+        Q["哪一册"] = ("哪一册", f"“第{'一二三四五六七八'[c - 1]}章”是哪一册？", [(short(v), BOOKS[v][c], f"{v} 第{'一二三四五六七八'[c - 1]}章 {BOOKS[v][c]}") for v in cand][:4], None)
+    return Q
+
+
+def defaults(task, F):
+    g = F.get("年级", "高三"); D = {}
+    D["年级"] = "高三"
+    D["进度"] = "全部学完" if g == "高三" else "以范围为界，不用后面的内容"
+    D["范围"] = ("选考全部内容" if g == "高三" else "已学内容") if task == "组卷" else None
+    D["题型"] = {"命题": "单选 4 选 1（3 分）", "专题": "选择题与非选择题搭配", "文献改题": "非选择大题"}.get(task)
+    if task == "命题" and "说理" in F.get("题型", ""): D["题量"] = "5–6 题"
+    else: D["题量"] = {"命题": "3–4 题（大题 1 道）", "专题": "8–10 题", "组卷": "按卷型满卷", "文献改题": "1 道大题"}.get(task)
+    if task == "命题" and re.search("大题|推断|实验|合成|流程|填空", F.get("题型","")): D["题量"] = "1 题"
+    D["难度"] = {"专题": "由易到难，形成梯度", "组卷": "全卷难度系数约 0.6–0.7"}.get(task, "基础到中档（难度系数约 0.7–0.8）" if g in ("高一", "高二", "学考") else "中档（难度系数约 0.65）")
+    D["用途"] = {"命题": "课后练习", "专题": "复习讲义" if g == "高三" else "课堂练习", "文献改题": "选考模拟"}.get(task)
+    D["卷型"] = "学考卷" if g == "学考" else "浙江选考卷题型"
+    D["教材"] = "人教版"
+    D["时长"] = {"专题": "一节课 40 分钟", "组卷": "按卷型（浙江选考 90 分钟）"}.get(task)
+    D["配图"] = "题目需要时配图，用 draw.py 画" if task not in ("讲评", "审题", "解析") else None
+    D["改法"] = "只改错误，逐条说明" if task == "改题" else None
+    D["数据"] = "没有数据就按经验估计，并注明是估计" if task == "讲评" else None
+    D["规格"] = "试卷用黑白线条图，宽不超过 8 cm；学生版、教师版需要时一次出两张" if task == "配图" else None
+    D["交付"] = {"配图": "PNG，另可出 SVG、PDF；结构式、路线、机理加 --export 出 ChemDraw 文件", "命题": "学生卷与教师卷，含细则和解析", "文献改题": "学生卷与教师卷，含细则和解析",
+                "专题": "Word 与 PDF，学生版、教师版分开", "组卷": "Word 与 PDF，试卷与答案分开；排版前确认卷头的考试名称",
+                "讲评": "讲评稿（Word）", "审题": "问题清单和可替换表述，不改原稿", "改题": "修改稿与改动说明", "解析": "答案、评分细则与解析"}.get(task)
+    keep = REL.get(task, list(D))
+    return {k: v for k, v in D.items() if v and k in keep}
+
+
+REL = {"讲评": ["数据", "交付"], "审题": ["卷型", "交付"], "改题": ["改法", "交付"], "解析": ["交付"], "配图": ["规格", "交付"]}
+
+
+def plan(task, F, auto, n_odd=0, again=False):
+    """要问哪些：先必问，再宜问，一轮最多 4 个。第二轮只补必问。"""
+    T = TASKS[task]; must = list(T["must"])
+    if task in ("命题", "专题", "组卷") and F.get("年级") in ("高一", "高二") and "范围" not in F and "进度" not in F: must.insert(1, "进度")
+    if "_哪一册" in F: must = ["哪一册"] + [k for k in must if k not in ("范围", "进度")]     # 册定了，范围也就定了
+    ask = [k for k in must if k not in F]
+    if (ask or T.get("big")) and not again: ask += [k for k in T["should"] if k not in F and k not in ask and not (k == "范围" and "进度" in ask)]   # 组卷问了进度，范围就是已学内容
+    return [] if auto else ask[:max(0, 4 - n_odd)]          # 连同要确认的，一轮最多 4 问
+
+
+def letter(i): return "ABCD"[i]
+
+
+def ordered(q):
+    """推荐项放第一个。返回 [(原序号, 选项)]。"""
+    hdr, ask, opts, rec = q
+    idx = list(range(len(opts)))
+    if rec is not None: idx = [rec] + [i for i in idx if i != rec]
+    return [(i, opts[i]) for i in idx]
+
+
+SAY = {"进度": "已学到{}", "范围": "{}", "排除": "不含{}", "用途": "用于{}", "素材": "素材{}", "改法": "{}"}
+BRIEF = ["年级", "题量", "难度", "用途", "卷型", "时长", "数据", "改法", "规格", "交付"]
+QUIET = ("材料", "画什么")                                          # 不在发给用户的话里复述          # 发给用户的话里只提这几项默认值，其余写在需求卡里
+
+
+def say(k, v):
+    if v.startswith("由命题人选定"): return f"{k}由我来定"
+    return SAY.get(k, "{}").format(short(v) if k == "范围" else re.sub(r"（选必\d.*?）$", "", v) if k == "排除" else v)
+
+
+def render(task, F, note, odd, ask, Q, D, auto, round2=False):
+    known = {k: v for k, v in F.items() if not k.startswith("_")}
+    A = [f"任务：{task}" + ("（不能提问的场合，全部用默认值）" if auto else "")]
+    A.append("已说清：" + ("｜".join(f"{k} {known[k]}" for k in ORDER if k in known) or "（无）"))
+    for n in note: A.append("提醒：" + n)
+    for k, v in odd: A.append(f"要确认：{v}")
+    rest = {k: v for k, v in D.items() if k not in known and k not in ask}
+    msg = []
+    if ask or odd:
+        A.append(f"{'第二轮，' if round2 else ''}要问 {len(ask) + len(odd)} 项。把下面框里的话原样发给用户，然后停下等回答，不要边问边做。")
+        head = "开工前确认几件事" if not round2 else "还差几件事"
+        if known: msg.append("我记下的是：" + "；".join(say(k, known[k]) for k in ORDER if k in known and k not in QUIET) + "。")
+        msg.append(head + "，回编号就行（例如“1A 2C”）；说“你定”就按推荐项来。也可以直接写自己的要求。")
+        n = 0
+        for k in ask:
+            n += 1; q = Q[k]
+            msg.append(f"{n}. {q[1]}")
+            for j, (i, (lab, desc, val)) in enumerate(ordered(q)):
+                msg.append(f"   {letter(j)}. {lab}" + ("（推荐）" if i == q[3] else "") + (f"：{desc}" if desc else ""))
+        for k, v in odd:
+            n += 1; msg.append(f"{n}. {v}，按哪种处理？")
+            for j, s in enumerate(CONFIRM.get(k, ("照你说的出", "改一下（请写明）"))): msg.append(f"   {letter(j)}. {s}" + ("（推荐）" if j == 0 else ""))
+        r2 = [k for k in BRIEF if k in rest]
+        if r2: msg.append("其余按默认：" + "；".join(f"{k} {rest[k]}" for k in r2) + "。")
+    else:
+        A.append("可以直接开工。" + ("在交付物开头列出下面的假设。" if auto else "回复开头用一行写明下面的设定，用户要改随时说。") +
+                 ("“由我来定”的项，开工时写明选了什么。" if any(str(v).startswith("由命题人选定") for v in known.values()) else ""))
+        r2 = [k for k in BRIEF if k in rest]
+        ks = "；".join([say(k, known[k]) for k in ORDER if k in known and k not in QUIET] + [v for k, v in known.items() if k.startswith("确认:")])
+        msg.append(("按这些设定开工：" + ks + "。" if ks else "") +
+                   (("没说的按默认：" if ks else "按默认开工：") + "；".join(f"{k} {rest[k]}" for k in r2) + "。" if r2 else "") + "要改哪一项直接说。")
+    return A, msg
+
+
+CONFIRM = {"超进度": ("作为拓展题，题中给足信息", "学生已经学过，照常出", "改用必修内容"),
+           "难度": ("以基础为主，末题改为中档", "保留压轴，整体中档、末题拔高"),
+           "初中": ("是高中，按高中出", "是初中，按初中口径（本 Skill 只作参考）"),
+           "章号": ("我写错了，改成（请写明）", "不限章节，按整册出")}
+
+
+def card(task, F, D, src):
+    allf = {**D, **{k: v for k, v in F.items() if not k.startswith("_")}}
+    L = ["需求卡（照此开工；交付时附在命题档案开头）", f"  任务　{task}"]
+    for k in ORDER:
+        if k in allf: L.append(f"  {k}　{allf[k]}" + {"原话": "", "回答": "　〔用户回答〕", "默认": "　〔默认〕"}.get(src.get(k, "默认"), ""))
+    for k in [k for k in F if k.startswith("确认:")]: L.append(f"  {k[3:]}　{F[k]}　" + ("〔默认〕" if src.get(k) == "默认" else "〔用户回答〕"))
+    L.append(f"下一步：{TASKS[task]['next']}")
+    return L
+
+
+def load(text):
+    """原话较长时可以给文件路径。"""
+    if re.search(r"\.(txt|md)$", text) and len(text) < 260:
+        try:
+            with open(text, encoding="utf-8-sig") as f: return f.read()
+        except OSError: pass
+    return text
+
+
+def analyse(text, files=(), answers=None, sets=(), task=None, auto=False):
+    """一次分析。返回的字典就是 --json 的内容，另带终端要打印的行（“_分析”“_话”）。"""
+    files = list(files); guess, F, note, odd = read(text, files); task = task or guess
+    src = {k: "原话" for k in F}; Q = questions(task, F); ask = plan(task, F, auto, len(odd))
+    if auto:                                                 # 不能问：必问项由命题人选定并写明，冲突按推荐处理
+        for k in TASKS[task]["must"]:
+            if k not in F and k not in defaults(task, F) and k not in ("材料", "画什么"): F[k] = "由命题人选定，在交付物开头说明"
+        for k, _ in odd: F["确认:" + k] = CONFIRM.get(k, ("照你说的出",))[0]; src["确认:" + k] = "默认"
+        odd = []
+    round2 = False
+    if answers:
+        allrec = bool(re.search(r"你定|都行|随便|默认|推荐|看着办|你决定", answers))
+        got = {int(i): c.upper() for i, c in re.findall(r"(\d+)\s*[:：.、]?\s*([A-Da-d])", answers)}
+        for n, k in enumerate(ask + [("确认", k) for k, _ in odd], 1):
+            if isinstance(k, tuple):
+                ch = CONFIRM.get(k[1], ("照你说的出", "改一下")); j = "ABCD".index(got[n]) if n in got else 0 if allrec else None
+                if j is not None and j < len(ch): F["确认:" + k[1]] = ch[j]; src["确认:" + k[1]] = "回答"
+                continue
+            q = Q[k]; opts = ordered(q)
+            if n in got and "ABCD".index(got[n]) < len(opts): val = opts["ABCD".index(got[n])][1][2]
+            elif allrec and q[3] is not None: val = q[2][q[3]][2]
+            elif allrec: val = "由命题人选定（用户说“你定”），开头说明选了什么"
+            else: continue
+            F["范围" if k == "哪一册" else k] = val; src["范围" if k == "哪一册" else k] = "回答"
+        if any(k.startswith("确认:") for k in F): odd = [(k, v) for k, v in odd if "确认:" + k not in F]
+        F.pop("_哪一册", None) if "范围" in F else None
+    for kv in sets or ():
+        if "=" in kv:
+            k, v = (x.strip() for x in kv.split("=", 1))
+            F[k] = v + " 题" if k == "题量" and v.isdigit() else v; src[k] = "回答"
+    if answers or sets:
+        F.pop("_哪一册", None) if "范围" in F else None
+        Q = questions(task, F); ask = plan(task, F, auto, len(odd), again=True); round2 = bool(ask or odd)
+        if not round2: ask, odd = [], []
+    D = defaults(task, F); A, msg = render(task, F, note, odd, ask, Q, D, auto, round2); done = not ask and not odd
+    J = {"任务": task, "已说清": {k: v for k, v in F.items() if not k.startswith("_")}, "提醒": note, "要确认": [v for _, v in odd],
+         "可以开工": done, "要问": [], "默认": {k: v for k, v in D.items() if k not in F}, "发给用户": "\n".join(msg), "下一步": TASKS[task]["next"]}
+    for n, k in enumerate(ask, 1):
+        q = Q[k]
+        J["要问"].append({"编号": n, "字段": k, "header": q[0], "question": q[1], "multiSelect": False, "free": not q[2],
+                        "options": [{"label": lab + ("（推荐）" if i == q[3] else ""), "description": desc} for i, (lab, desc, val) in ordered(q)]})
+    for k, v in odd:
+        J["要问"].append({"编号": len(J["要问"]) + 1, "字段": "确认", "header": "确认", "question": v + "，按哪种处理？", "multiSelect": False,
+                        "options": [{"label": s + ("（推荐）" if j == 0 else ""), "description": ""} for j, s in enumerate(CONFIRM.get(k, ("照你说的出", "改一下")))]})
+    if done: J["需求卡"] = "\n".join(card(task, F, D, src))
+    J["_分析"] = A; J["_话"] = msg; return J
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("text", help="用户的原话；较长时可写文件路径（.txt/.md）")
+    ap.add_argument("--file", nargs="*", default=[], help="用户附上的文件名")
+    ap.add_argument("--answers", help="用户按编号的回答，如 “1A 2C 3B”，或 “你定”")
+    ap.add_argument("--set", nargs="*", default=[], metavar="字段=值", help="用户用自己的话回答的项，如 范围=选必1第三章")
+    ap.add_argument("--task", choices=list(TASKS), help="程序认错任务时指定")
+    ap.add_argument("--json", action="store_true"); ap.add_argument("--auto", action="store_true")
+    a = ap.parse_args()
+    for s in (sys.stdout, sys.stderr):
+        if hasattr(s, "reconfigure"): s.reconfigure(encoding="utf-8", errors="replace")
+    J = analyse(load(a.text), a.file, a.answers, a.set, a.task, a.auto)
+    if a.json: print(json.dumps({k: v for k, v in J.items() if not k.startswith("_")}, ensure_ascii=False, indent=1)); return
+    print("\n".join(J["_分析"]))
+    print(("┌ 写在交付物开头 " if a.auto else "┌ 发给用户 ") + "─" * 30)
+    for l in J["_话"]: print("│ " + l)
+    print("└" + "─" * 39)
+    print(J["需求卡"] if J["可以开工"] else "用户回答后：python scripts/intake.py \"原话\" --answers \"1A 2B …\"（原话保持不变）；自由回答用 --set 字段=值。")
+
+
+if __name__ == "__main__":
+    main()

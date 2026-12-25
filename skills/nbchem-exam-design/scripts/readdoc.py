@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """读取试卷/文献：docx / pdf / md / txt → 带上下标标记的文本。 python readdoc.py 文件 [-o 输出.txt]
-docx、pdf 都标出 _{下标}、^{上标}；docx 的图片记作 [图]，公式(OMML)取线性文本；pdf 需 pip install pymupdf（扫描件无文字层则只能看图）。"""
+docx、pdf 都标出 _{下标}、^{上标}；docx 的图片记作 [图]，公式(OMML)取线性文本；pdf 需 pymupdf，由 setup_env.py 安装（扫描件无文字层则只能看图）。"""
 import re, sys, zipfile
+import nbenv
 import xml.etree.ElementTree as ET
 
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"; M = "{http://schemas.openxmlformats.org/officeDocument/2006/math}"
@@ -17,6 +18,9 @@ def _run(r):
         elif c.tag in (W + "br", W + "cr"): out += "\n"
         elif c.tag == W + "sym": out += "▲" if (c.get(W + "char") or "").upper().endswith("70") else "□"
         elif c.tag in (W + "drawing", W + "pict", W + "object") or c.tag.endswith("AlternateContent"): out += "[图]"
+    u = pr.find(W + "u") if pr is not None else None                            # 整段带下划线的全角空格是长答题线，算一个空
+    if u is not None and u.get(W + "val") == "single" and re.fullmatch("\u3000{2,}", out): return "▲"
+    out=out.replace("\u200b","")
     if mode.startswith("sub") and out.strip(): return "_{" + out + "}"
     if mode.startswith("super") and out.strip(): return "^{" + out + "}"
     return out
@@ -82,12 +86,12 @@ def read(path):
         try: import pymupdf as fitz
         except ImportError:
             try: import fitz
-            except ImportError: sys.exit("读取 PDF 需要：pip install pymupdf")
+            except ImportError: nbenv.need("pymupdf"); raise
         d = fitz.open(path); t = [f"\n=== 第{i + 1}页 ===\n" + _page(p) for i, p in enumerate(d)]
         if sum(len(x) for x in t) < 60 * len(t): print("【提示】该 PDF 几乎没有文字层，可能是扫描件，请改为看图识别。", file=sys.stderr)
         return "".join(t)
     if low.endswith(".doc"): sys.exit("旧版 .doc 请先另存为 .docx（macOS 可用：textutil -convert docx 文件.doc）")
-    return open(path, encoding="utf-8", errors="replace").read()
+    with open(path,encoding="utf-8-sig",errors="replace") as h: return h.read()
 
 
 if __name__ == "__main__":

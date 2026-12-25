@@ -1,8 +1,32 @@
-{"type":"scheme","directions":["lr","rl"],
- "rows":[
-  [{"smiles":"COC(=O)C(C)=C","label":"A"},{"plus":1},{"smiles":"COC(=O)C(C)Cl","label":"B"},{"arrow":["NaH"]},
-   {"smiles":"COC(=O)C1(C)CC1(C)C(=O)OC","label":"C"},{"arrow":["① NaOH","② ce{H3O^+}"],"below":["ce{CH3OH}, ce{H2O}"]},
-   {"smiles":"OC(=O)C1(C)CC1(C)C(O)=O","label":"D"}],
-  [{"smiles":"CC12CC1(C)C(=O)OC2=O","label":"E"},{"arrow":["苯胺"],"below":["一定条件"]},{"box":"F","sub":"ce{C13H15NO3}"},{"arrow":["EDCI"]},
-   {"smiles":"CC12CC1(C)C(=O)N(c1ccccc1)C2=O","label":"G"}]],
- "turns":[{"right":["ce{(CH3CO)2O}","△"]}]}
+{
+  "type": "scheme",
+  "rows": [
+    [
+      {
+        "名称": "苯甲醇",
+        "label": "A"
+      },
+      {
+        "arrow": [
+          "O2，Cu",
+          "△"
+        ],
+        "反应": "醇的催化氧化"
+      },
+      {
+        "名称": "苯甲醛",
+        "label": "B"
+      },
+      {
+        "arrow": [
+          "KMnO4，H^{+}"
+        ],
+        "反应": "醛的氧化"
+      },
+      {
+        "名称": "苯甲酸",
+        "label": "C"
+      }
+    ]
+  ]
+}

@@ -3,7 +3,7 @@
   python lint_paper.py 试卷.docx [--key 答案.docx] [--total 100]
 检查：题号连续、选项齐全与长度均衡、答案分布、分值合计、单位与符号、化学式大小写与上下标、加着重号、方程式守恒；
   过于绝对的说法、过程分与设问是否对应、课堂用时是否排满；给 PDF 时另查图与设问是否同页。
-结果分“应改 / 请核”两级；脚本看不懂图，也判断不了化学事实是否成立。"""
+结果分“应改 / 请核”两级；有“应改”时退出码为 1。脚本看不懂图，也判断不了化学事实是否成立。"""
 import argparse, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from readdoc import read
@@ -90,9 +90,9 @@ def teaching(path, T, K):
     return out
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); ap.add_argument("paper"); ap.add_argument("--key"); ap.add_argument("--total", type=float, help="满分；不写时，15 题以上的整卷按 100 分核对"); o = ap.parse_args()
-    EM = emphasized(o.paper); T = read(o.paper); L = T.split("\n"); must, ask = [], []
+def examine(paper, key=None, total=None, say=print):
+    """→ (应改, 请核)。过程中的概况用 say 输出。"""
+    EM = emphasized(paper); T = read(paper); L = T.split("\n"); must, ask = [], []
     # 题块
     Q, cur = {}, None; exp = 1
     for i, l in enumerate(L, 1):
@@ -102,7 +102,7 @@ def main():
             cur = int(m.group(1)); exp = cur + 1; Q[cur] = [i, l]
         elif cur: Q[cur].append(l)
     if not Q: must.append("没有识别到“1．”形式的题号（可能使用了自动编号，请人工核对题号）")
-    print(f"识别题目 {len(Q)} 道" + (f"（1–{max(Q)}）" if Q else ""))
+    say(f"识别题目 {len(Q)} 道" + (f"（1–{max(Q)}）" if Q else ""))
     choice = {}; mm = re.search(r"共\s*(\d+)\s*小?题[^）)]{0,12}每小?题\s*(\d+)\s*分", T); nmax = int(mm.group(1)) if mm else 25
     for q, (ln, *b) in Q.items():
         t = "\n".join(b); found = OPT.findall(t) or re.findall(r"(?m)^\s*\|?\s*([A-D])\s*\|", t)          # 后者：选项排在表格里
@@ -127,9 +127,9 @@ def main():
             for m in re.finditer(p, l): (must if lv else ask).append(f"第{i}行 “{l[max(0, m.start() - 8):m.end() + 8].strip()}”：{msg}")
         for m in re.finditer(r"(?<![A-Za-z_^{\d.])((?:[A-Z][a-z]?|\((?:[A-Z][a-z]?)+\)){1,4}[2-9])(?![\d.}]|[A-Za-z]*\s*(?:mol|g|mL))", l):
             w = m.group(1)
-            if o.paper.lower().endswith(".docx") and re.match(r"^(?:H|C|N|O|S|P|K|Na|Ca|Mg|Al|Fe|Cu|Ba|Ag|Zn|Mn|Cl|Br|I|F|Si|B|Ti|V|Li|Be|Sb|Sn|Pb|Hg|Co|Ni|Cr|\(|\)|[2-9])+$", w) and not re.match(r"^[A-Z]\d$", w): ask.append(f"第{i}行 “{l[max(0, m.start() - 6):m.end() + 8].strip()}”：{w} 中的数字疑似未设为下标")
+            if paper.lower().endswith(".docx") and re.match(r"^(?:H|C|N|O|S|P|K|Na|Ca|Mg|Al|Fe|Cu|Ba|Ag|Zn|Mn|Cl|Br|I|F|Si|B|Ti|V|Li|Be|Sb|Sn|Pb|Hg|Co|Ni|Cr|\(|\)|[2-9])+$", w) and not re.match(r"^[A-Z]\d$", w): ask.append(f"第{i}行 “{l[max(0, m.start() - 6):m.end() + 8].strip()}”：{w} 中的数字疑似未设为下标")
         for m in re.finditer(r"(?<![A-Za-z^{])(?:Na|K|Li|Ca|Mg|Al|Fe|Cu|Ag|Zn|Mn|Ba|Cr|Co|Ni|Ti|H|Cl|OH|NH_\{4\}|SO_\{4\}|CO_\{3\}|NO_\{3\})\d?[+\-−](?=\s*(?:[、，。；的和与在]|$))", l): must.append(f"第{i}行 “{l[max(0, m.start() - 6):m.end() + 6].strip()}”：离子电荷未设为上标")
-    ask += typography(o.paper)
+    ask += typography(paper)
     # 术语/写法统一
     for a, b in (("mol/L", "mol·L"), ("kJ/mol", "kJ·mol"), ("g/mol", "g·mol")):
         x, y = T.count(a), len(re.findall(re.escape(b) + r"\s*(?:\^|⁻)", T))
@@ -137,27 +137,33 @@ def main():
     if "▲" in T and re.search(r"_{4,}", T): ask.append("填空处同时使用了 ▲ 与下划线长空，请统一")
     # 分值
     big = [int(x) for x in re.findall(r"^\s*\d{1,2}\s*[．.、]\s*[（(]\s*(\d{1,2})\s*分", T, re.M)]
-    if o.total is None: o.total = 100. if len(Q) >= 15 else sum(big) + (int(mm.group(1)) * int(mm.group(2)) if mm else 0)
-    if big and mm: s = sum(big) + int(mm.group(1)) * int(mm.group(2)); (ask if s != o.total and len(Q) < max(Q) else must if s != o.total else []).append(f"分值合计 {s:g} ≠ {o.total:g}（选择 {int(mm.group(1)) * int(mm.group(2))} + 大题 {'+'.join(map(str, big))}）"); print(f"分值：选择题 {mm.group(1)}×{mm.group(2)} + 大题 {big} = {s:g}")
+    if total is None: total = 100. if len(Q) >= 15 else sum(big) + (int(mm.group(1)) * int(mm.group(2)) if mm else 0)
+    if big and mm: s = sum(big) + int(mm.group(1)) * int(mm.group(2)); (ask if s != total and len(Q) < max(Q) else must if s != total else []).append(f"分值合计 {s:g} ≠ {total:g}（选择 {int(mm.group(1)) * int(mm.group(2))} + 大题 {'+'.join(map(str, big))}）"); say(f"分值：选择题 {mm.group(1)}×{mm.group(2)} + 大题 {big} = {s:g}")
     # 卷面画像：与浙江选考真卷(2026年6月)对照，看阅读负担是否失控
     if len(Q) >= 15:
         h = re.split(r"\n[^\n]*非选择题(?:部分|（)", T, maxsplit=1); cnt = lambda x: len(re.sub(r"[\s_^{}|]|\[图\]", "", x)); a, b = cnt(h[0]), cnt(h[1]) if len(h) > 1 else 0; neg = sum(bool(re.search(r"不正确|错误|不合理|不能达到|无法达到|不相符", "\n".join(v[1:]).split("A．")[0])) for k, v in Q.items() if k <= nmax)
-        print(f"卷面画像：选择题 {a} 字、非选择题 {b} 字，共 {a + b} 字；图 {T.count('[图]')} 处；否定式选择题 {neg} 道（参照：2026年6月浙江卷约 2700 + 2400 = 5100 字、8 页、否定式 11 道）")
+        say(f"卷面画像：选择题 {a} 字、非选择题 {b} 字，共 {a + b} 字；图 {T.count('[图]')} 处；否定式选择题 {neg} 道（参照：2026年6月浙江卷约 2700 + 2400 = 5100 字、8 页、否定式 11 道）")
         if a + b > 6300: ask.append(f"全卷约 {a + b} 字，比真卷多 {100 * (a + b) // 5100 - 100}%：压缩题干，把信息移进图表，删去不参与作答的背景")
     # 答案
-    K = read(o.key) if o.key else ""; ask += teaching(o.paper, T, K)
-    if o.key:
+    K = read(key) if key else ""; ask += teaching(paper, T, K)
+    if key:
         r = re.findall(r"^答案\s*\|(.*)$", K, re.M); ans = [x for x in re.findall(r"(?<![A-Za-z])[A-D](?![A-Za-z])", " ".join(r))]
         if ans:
-            c = {x: ans.count(x) for x in "ABCD"}; print("答案分布：" + "，".join(f"{k}×{v}" for k, v in c.items()))
+            c = {x: ans.count(x) for x in "ABCD"}; say("答案分布：" + "，".join(f"{k}×{v}" for k, v in c.items()))
             if max(c.values()) - min(c.values()) > 4 or min(c.values()) == 0: ask.append(f"答案分布偏斜：{c}")
             m3 = re.search(r"([A-D])\1{3,}", "".join(ans))
             if m3: ask.append(f"连续 {len(m3.group())} 题答案同为 {m3.group(1)}")
             if choice and len(ans) != len(choice): ask.append(f"答案 {len(ans)} 个，识别到选择题 {len(choice)} 道，请核对")
-    rows, skip = scan(T); bad = [r for r in rows if not r[2]]; print(f"方程式：可核 {len(rows)} 个，守恒 {len(rows) - len(bad)} 个；另 {len(skip)} 个需人工看")
+    rows, skip = scan(T); bad = [r for r in rows if not r[2]]; say(f"方程式：可核 {len(rows)} 个，守恒 {len(rows) - len(bad)} 个；另 {len(skip)} 个需人工看")
     for ln, s, ok, msg, sug in bad: must.append(f"第{ln}行 {s} {msg}" + (f"；可配平为 {sug}" if sug and "=" in sug else "") + "（若是故意设错的选项可忽略）")
-    for t, X in (("应改", must), ("请核", ask)):
-        X = list(dict.fromkeys(X)); print(f"\n【{t}】{len(X)} 条"); [print(" -", x) for x in X]
+    return list(dict.fromkeys(must)), list(dict.fromkeys(ask))
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); ap.add_argument("paper"); ap.add_argument("--key"); ap.add_argument("--total", type=float, help="满分；不写时，15 题以上的整卷按 100 分核对"); o = ap.parse_args()
+    must, ask = examine(o.paper, o.key, o.total)
+    for t, X in (("应改", must), ("请核", ask)): print(f"\n【{t}】{len(X)} 条"); [print(" -", x) for x in X]
+    sys.exit(1 if must else 0)
 
 
 if __name__ == "__main__": main()

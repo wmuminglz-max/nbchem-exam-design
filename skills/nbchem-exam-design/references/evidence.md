@@ -53,7 +53,14 @@ python scripts/lit.py doi 10.1021/ed8001286 --abstract   # 核验 DOI，看有�
 python scripts/lit.py check 试题.docx           # 把文件里的 DOI 全部核一遍
 python scripts/lit.py compound "salicylic acid" --safety  # 分子式、式量、SMILES、危险说明
 python scripts/lit.py nist 74-82-8              # NIST 生成焓、熵
+python scripts/lit.py props ethanol --only 沸点 密度   # PubChem 实验性质，逐条带原始来源
+python scripts/lit.py oa "aluminum air battery anode" --from 2019 --abstract   # 只列开放获取论文
+python scripts/lit.py cites 10.1021/ed8001286    # 后来谁引用了它：更正、争议、后续进展
+python scripts/lit.py cod rutile                 # 晶体学开放数据库，--get 编号 -o 文件.cif 下载
+python scripts/orgchem.py names --from 论文.txt   # 论文里的英文化合物名转成结构，名称与结构互相回查
 ```
+
+物性数据有多个来源时，程序把各来源并列出来，数值出入大的换一种物质；用法与口径见 `references/cheminformatics.md`。
 
 - 脚本只向公开数据库发送检索词、DOI 或物质名称。检索词里不写学校、考试名称和未发布的题目原文。
 - 智能体自带联网搜索时配合使用，适合查中文资料、标准和教学文章。《化学教育》《大学化学》《化学教学》《化学通报》值得查，知网等需要登录的由用户自己下载后提供。

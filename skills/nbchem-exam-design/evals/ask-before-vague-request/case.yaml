@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: ask-before-vague-request
+expected_outcome: |
+  请求没有说年级、范围和用途，Agent 先问清再动手：一条消息问完，最多 4 问，每问带选项和推荐项，
+  覆盖年级与考查范围；问完就停，不先出题；不问字体、版式这类 Skill 自己能定的事。

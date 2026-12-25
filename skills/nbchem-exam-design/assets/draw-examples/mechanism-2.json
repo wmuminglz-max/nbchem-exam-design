@@ -1,0 +1,5 @@
+{"type":"mechanism","per_row":2,
+ "states":[
+  {"mols":["[CH3:1][CH:2]=[CH2:3]","[H:4][Br:5]"],"arrows":[{"from":[2,3],"to":4},{"from":[4,5],"to":5}]},
+  {"mols":["[CH3:1][CH+:2][CH2:3][H:4]","[Br-:5]"],"arrows":[{"from":5,"to":2}],"lp":[5],"label":"碳正离子"},
+  {"mols":["[CH3:1][CH:2]([Br:5])[CH2:3][H:4]"]}]}

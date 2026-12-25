@@ -1,11 +1,11 @@
 ![命好一道化学题。NBchem 团队的命题智慧，交给每一位老师。](docs/images/banner.png)
 
 <p align="center">
-  <a href="https://github.com/wmuminglz-max/nbchem-exam-design/raw/refs/heads/main/dist/nbchem-exam-design.skill"><strong>下载 .skill</strong></a>　·　
-  <a href="https://github.com/wmuminglz-max/nbchem-exam-design/raw/refs/heads/main/dist/nbchem-exam-design.zip"><strong>下载 ZIP</strong></a>　·　
+  <a href="https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/dist/nbchem-exam-design.zip"><strong>国内下载 ZIP</strong></a>　·　
+  <a href="https://github.com/wmuminglz-max/nbchem-exam-design/raw/refs/heads/main/dist/nbchem-exam-design.zip"><strong>GitHub 下载 ZIP</strong></a>　·　
+  <a href="skills/nbchem-exam-design/references/Skills强化与优化说明.md">三端安装与更新</a>　·　
   <a href="docs/teacher-guide.pdf">教师手册</a>　·　
-  <a href="#直接命好一道题">看一道成品题</a>　·　
-  <a href="#三步用起来">三步用起来</a>
+  <a href="#直接命好一道题">看一道成品题</a>
 </p>
 
 # NBchem 高中化学命题 Skill
@@ -17,6 +17,16 @@ NBchem 化学团队办了三届联考。一道题从哪里立意，在哪里设�
 老师说出年级、教材和想考的内容，AI 按 NBchem 的方法，从立意一路做到成卷，和老师一起命好一道题。
 
 ![把三届联考的命题智慧，蒸馏成一个 Skill。原料是联考经验、课程标准和五册教材，产物是一套能反复使用的命题方法。](docs/images/distill.png)
+
+## 2.1.0 更新了什么
+
+**一个安装包，适用于 WorkBuddy、Claude Code 和 Codex。** 让助手只改第（6）问时，先把原料、目标物、已知条件和分值记下来。即使换个助手接着做，也能从任务文件夹找回这些要求。
+
+有机合成路线直接画出结构。学生卷只隐去需要推断的部分，教师卷保留完整结构。以这道 12 分的有机题为例，先看学生要推什么，再对照教师卷的图和给分点。
+
+[学生卷 PDF](skills/nbchem-exam-design/evals/验收样题/第18题/成品/命题-第18题-学生版.pdf)　·　[教师卷 PDF](skills/nbchem-exam-design/evals/验收样题/第18题/成品/命题-第18题-教师版.pdf)　·　[逐项验收单](skills/nbchem-exam-design/evals/验收样题/第18题/验收单.md)　·　[下载与安装](#三步用起来)
+
+交卷前，程序核对图、分值、方程式和成品文件。材料改了就重新检查。哪一步需要老师看图或判断，验收单会单列出来。详见[模型适配说明](skills/nbchem-exam-design/references/模型能力适配机制说明.md)和[实测报告](skills/nbchem-exam-design/references/自动化测试与质量验收报告.md)。
 
 ## NBchem 怎样命题
 
@@ -60,7 +70,7 @@ NBchem 化学团队办了三届联考。一道题从哪里立意，在哪里设�
 | 能力 | 能替老师做的事 |
 | --- | --- |
 | **命题** | 命新题、改旧题、出变式，把文献和时事改成高中生能做的题。命新题先列三种推理方案，再动笔 |
-| **绘图** | 实验装置、有机结构式、合成路线、晶胞、电子式、滴定曲线、工艺流程等 23 类化学图（原有 16 类，新增多图组合、价类图、热重曲线等 7 类） |
+| **绘图** | 实验装置、有机结构式、合成路线、晶胞、电子式、滴定曲线、工艺流程等 25 类化学图，附 50 份示例 |
 | **核查** | 核对配平和电荷守恒，复算 pH 与离子分布，查有效数字、分值合计，与旧卷比对防止撞题 |
 | **组卷** | 编双向细目表，按浙江选考卷的版式排出 Word 和 PDF，学生版、教师版同源生成 |
 | **评分** | 写答案、解析和评分细则，列出其他可以得分的说法和常见错答 |
@@ -71,9 +81,20 @@ NBchem 化学团队办了三届联考。一道题从哪里立意，在哪里设�
 
 ## 三步用起来
 
-**1. 下载。** [.skill](https://github.com/wmuminglz-max/nbchem-exam-design/raw/refs/heads/main/dist/nbchem-exam-design.skill) 和 [ZIP](https://github.com/wmuminglz-max/nbchem-exam-design/raw/refs/heads/main/dist/nbchem-exam-design.zip) 内容相同，选一个即可。
+**1. 下载通用安装包。** [国内镜像](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/dist/nbchem-exam-design.zip) 和 [GitHub](https://github.com/wmuminglz-max/nbchem-exam-design/raw/refs/heads/main/dist/nbchem-exam-design.zip) 提供同一个 ZIP。需要 `.skill` 扩展名时可用[兼容下载](https://github.com/wmuminglz-max/nbchem-exam-design/raw/refs/heads/main/dist/nbchem-exam-design.skill)，内容相同。留存某个版本请用 [Releases](https://github.com/wmuminglz-max/nbchem-exam-design/releases)。
 
-**2. 装入。** 在支持自定义 Skill 的 AI 助手里上传，或者解压后把整个 `nbchem-exam-design` 文件夹放进助手的技能目录，再新建会话。图文步骤见[教师手册](docs/teacher-guide.pdf#page=11)。
+<details>
+<summary>手机扫码下载 · 安装包与教师手册</summary>
+
+<img src="docs/images/download-cn.png" width="540" alt="左侧为通用 ZIP，右侧为教师手册 PDF">
+
+[通用安装包](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/dist/nbchem-exam-design.zip)　·　[教师手册 PDF](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@e046077e/docs/teacher-guide.pdf)　·　[校验值](dist/SHA256SUMS)
+
+如果微信内打不开，请复制链接到浏览器。旧二维码仍指向 1.1.0，请保存本页的新二维码。手册中的命题示例仍可参考，安装步骤以[三端指南](skills/nbchem-exam-design/references/Skills强化与优化说明.md)为准。
+
+</details>
+
+**2. 安装并新建会话。** WorkBuddy 可在「技能」里上传 ZIP。Claude Code 和 Codex 可分别把解压出的 `nbchem-exam-design` 整个文件夹放到 `~/.claude/skills/` 和 `~/.agents/skills/`。要一次安装到三端或备份后升级，请看[安装命令与提示词](skills/nbchem-exam-design/references/Skills强化与优化说明.md)。在本地使用自动检查、绘图和排版需要可运行脚本的环境，推荐 Python 3.10 或更高版本。
 
 **3. 说出想考什么。** 下面四句可以直接复制。
 
@@ -128,11 +149,13 @@ AI 已经有了做题的底子。命题还需要懂课标、懂教材、懂学�
 
 ```bash
 cd skills/nbchem-exam-design
+python3 scripts/nb.py doctor
 python3 scripts/chemcheck.py eq "2H2 + O2 = 2H2O"
 python3 scripts/draw.py --list
 
 # 按需在虚拟环境中安装依赖
-python3 -m pip install matplotlib numpy pillow rdkit python-docx pymupdf
+python3 scripts/setup_env.py --check
+python3 -m pip install matplotlib numpy pillow rdkit python-docx pymupdf openpyxl
 python3 scripts/draw.py --doctor
 python3 scripts/draw.py assets/sample-set/figs/t4-phosphate.json -o phosphate.png
 python3 scripts/build_paper.py assets/sample-set/paper.md -o student.docx student.pdf
@@ -140,9 +163,9 @@ python3 scripts/build_paper.py assets/sample-set/answers.md -o teacher.docx teac
 python3 scripts/lint_paper.py student.docx --key teacher.docx
 ```
 
-绘图需要可用的中文字体。PDF 通过本机 Chrome 或 Edge 打印，找不到浏览器时会生成 HTML。曲线配置可以包含计算表达式，请只运行可信文件。
+绘图需要可用的中文字体。PDF 优先使用 LibreOffice 导出，排版后请再检查中文字体与分页。曲线配置可以包含计算表达式，请只运行可信文件。
 
-执行 `python3 tools/package_skill.py` 可重新生成两种安装包，校验值见 [SHA256SUMS](dist/SHA256SUMS)。
+在仓库根目录执行 `python3 tools/package_skill.py`，可按[公开文件清单](tools/skill-files.txt)重建 ZIP 和同内容的 `.skill` 文件，校验值见 [SHA256SUMS](dist/SHA256SUMS)。新增要发布的文件时请先核对清单，避免打包本地试卷。
 
 </details>
 

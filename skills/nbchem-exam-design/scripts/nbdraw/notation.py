@@ -95,16 +95,13 @@ GRAY = dict(H=("white", .62), C=("#3a3a3a", 1), N=("#8a8a8a", .96), O=("#c4c4c4"
 
 def draw_ballstick(spec, out):
     """球棍/空间填充模型。{"type":"ballstick","items":[{"smiles":"CO","name":"甲醇","mode":"ball|fill","rot":[x,y,z]}],"legend":true,"colors":{"S":"white"},"size":22}"""
-    from .structure import Chem, AllChem
+    from .structure import Chem, model3d
     from .crystal import _sphere
     from .common import text_size
     cv, X, info, seen = Canvas(), 0, [], []; L = spec.get("size", 24)
     for it in spec["items"]:
-        m = Chem.AddHs(Chem.MolFromSmiles(it["smiles"])) if it.get("hs", True) else Chem.MolFromSmiles(it["smiles"])
-        if AllChem.EmbedMolecule(m, randomSeed=it.get("seed", 7)) < 0: raise ValueError(f"无法生成三维构象：{it['smiles']}")
-        try: AllChem.MMFFOptimizeMolecule(m)
-        except Exception: pass
-        Q = m.GetConformer().GetPositions(); Q -= Q.mean(0); _, _, V = np.linalg.svd(Q); Q = Q @ V.T; a, b, c = np.radians(it.get("rot", [22, -18, 0])); Rx = np.array([[1, 0, 0], [0, np.cos(a), -np.sin(a)], [0, np.sin(a), np.cos(a)]]); Ry = np.array([[np.cos(b), 0, np.sin(b)], [0, 1, 0], [-np.sin(b), 0, np.cos(b)]]); Rz = np.array([[np.cos(c), -np.sin(c), 0], [np.sin(c), np.cos(c), 0], [0, 0, 1]]); Q = Q @ (Rz @ Ry @ Rx).T
+        m = model3d(it)
+        Q = m.GetConformer().GetPositions(); Q -= Q.mean(0); _, _, V = np.linalg.svd(Q); V[2] *= np.sign(np.linalg.det(V)); Q = Q @ V.T; a, b, c = np.radians(it.get("rot", [22, -18, 0])); Rx = np.array([[1, 0, 0], [0, np.cos(a), -np.sin(a)], [0, np.sin(a), np.cos(a)]]); Ry = np.array([[np.cos(b), 0, np.sin(b)], [0, 1, 0], [-np.sin(b), 0, np.cos(b)]]); Rz = np.array([[np.cos(c), -np.sin(c), 0], [np.sin(c), np.cos(c), 0], [0, 0, 1]]); Q = Q @ (Rz @ Ry @ Rx).T
         fill = it.get("mode") == "fill"; k = L / 1.4; el = [t.GetSymbol() for t in m.GetAtoms()]; pt = Chem.GetPeriodicTable(); rad = [(pt.GetRvdw(e) * k * .92 if fill else GRAY.get(e, ("#999", 1.1))[1] * L * .24) for e in el]; x0 = min(q[0] * k - r for q, r in zip(Q, rad)); P = [(X - x0 + q[0] * k, q[1] * k, q[2]) for q in Q]; zr = max(abs(Q[:, 2]).max(), 1)
         col = {**{e: GRAY.get(e, ("#999", 1))[0] for e in el}, **spec.get("colors", {})}
         if fill:                                                   # 空间填充：逐像素比较深度，得到正确的相贯线
@@ -120,8 +117,8 @@ def draw_ballstick(spec, out):
                     a_, b_ = p + v * s, q + v * s; w = 3.6 if n == 1 else 2.2; cv.line(*zip(a_, b_), lw=w, zorder=z - .02, cap="butt"); cv.line(*zip(a_, b_), lw=w - 1.3, color="white", zorder=z - .01, cap="butt")
             for p, r, e in zip(P, rad, el): _sphere(cv, p[0], p[1], r, col[e], 5 + p[2] / zr)
         e = max(p[0] + r for p, r in zip(P, rad)); bot = min(p[1] - r for p, r in zip(P, rad))
-        if it.get("name"): cv.text((X + e) / 2, bot - 11, it["name"], 10)
-        info.append({"名称": it.get("name", it["smiles"]), "分子式": Chem.rdMolDescriptors.CalcMolFormula(m), "提示": "构象由力场优化得到，键角与教材近似值可能差 1–3°"}); seen = list(dict.fromkeys(seen + el)); X = max(e, X + (text_size(it["name"], 10)[0] if it.get("name") else 0)) + spec.get("gap", 30)
+        if it.get("name") or it.get("名称"): cv.text((X + e) / 2, bot - 11, it.get("name") or it["名称"], 10)
+        info.append({"名称": it.get("name") or it.get("名称") or it["smiles"], "分子式": Chem.rdMolDescriptors.CalcMolFormula(m), "提示": "构象由力场优化得到，键角与教材近似值可能差 1–3°"}); seen = list(dict.fromkeys(seen + el)); X = max(e, X + (text_size(it["name"], 10)[0] if it.get("name") else 0)) + spec.get("gap", 30)
     if spec.get("legend"):
         y = (len(seen) - 1) * 8
         for x in seen: _sphere(cv, X, y, GRAY.get(x, ("", 1))[1] * L * .2, spec.get("colors", {}).get(x, GRAY.get(x, ("#999", 1))[0]), 9); cv.text(X + 11, y, x, 10, ha="left"); y -= 16

@@ -98,10 +98,10 @@ def points(t):
     return r, L
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); ap.add_argument("item"); ap.add_argument("--key"); ap.add_argument("--type", type=int, choices=list(SPEC)); o = ap.parse_args()
-    raw = read(o.item); q, k, rest = split(raw)
-    if o.key: k = split(read(o.key))[1] or read(o.key)
+def examine(raw, key=None, kind=None, say=print):
+    """raw 是题面（可连答案）的文本，key 是另放的答案。→ (应改, 请核, 概况)。"""
+    q, k, rest = split(raw)
+    if key: k = split(key)[1] or key
     q, k, rest = plain(q), plain(k), plain(rest); must, ask = [], []; Q, K = parts(q), parts(k)
     head = q[:next(iter(SUB.finditer(q)), re.search(r"\Z", q)).start()]; m = re.search(r"(\d{1,2})\s*分\s*[）)]", head); total = int(m.group(1)) if m else None
     # 分值
@@ -123,7 +123,7 @@ def main():
         (must if d > 1.5 else ask).append(f"算式与结果对不上：“{s[:70]}”，按所写数字算得 {g}，写的是 {w}。中间值多留一位，或写成一步连算")
     # 空
     blank = len(re.findall(r"▲|\[\[|_{4,}|＿{2,}", q)); T = total or sum(S.values())
-    if Q and not blank: must.append("没有▲空：大题每一处作答都要给空，学生才知道写几处、写多长")
+    if Q and not blank: (ask if re.search(r"教师版|答案[:：]|故选", q) else must).append("没有▲空（教师版已把答案填进空里，可忽略）" if re.search(r"教师版|答案[:：]|故选", q) else "没有▲空：大题每一处作答都要给空，学生才知道写几处、写多长")
     if blank and T: r = T / blank; (ask if r > 3 or r < 1 else []).append(f"{blank} 空共 {T:g} 分，平均每空 {r:.1f} 分（真卷约 2 分）")
     calc = [n for n, t in Q.items() if re.search(r"计算(?!机)|求(?!助)|换算|多少", t)]; c = sum(S.get(n, 0) for n in calc)
     if T and c > .4 * T: must.append(f"第（{'）（'.join(map(str, calc))}）问以计算为主，共 {c:g} 分，占 {100 * c / T:.0f}%：真卷大题中动笔算的空不超过一两个，把中间量改成题给，或改成判断、读图、说理")
@@ -147,17 +147,22 @@ def main():
     # 模块
     mods = [a for a, r in MOD.items() if re.search(r, q)]; main_ = {a: len(re.findall(r, q)) for a, r in MOD.items()}; s = sum(main_.values()) or 1; top = max(main_, key=main_.get)
     if T and T >= 10 and main_[top] / s > .7: ask.append(f"内容集中在“{top}”（约 {100 * main_[top] / s:.0f}%）：真卷大题会再连两三块，如结构、平衡、实验")
-    if o.type:
-        nm, (a, b), (x, y) = SPEC[o.type]
-        if T and not a <= T <= b: must.append(f"第 {o.type} 题（{nm}）为 {a if a == b else f'{a}–{b}'} 分，本题 {T:g} 分")
-        if blank and not x <= blank <= y: ask.append(f"第 {o.type} 题（{nm}）通常 {x}–{y} 空，本题 {blank} 空")
+    if kind:
+        nm, (a, b), (x, y) = SPEC[kind]
+        if T and not a <= T <= b: must.append(f"第 {kind} 题（{nm}）为 {a if a == b else f'{a}–{b}'} 分，本题 {T:g} 分")
+        if blank and not x <= blank <= y: ask.append(f"第 {kind} 题（{nm}）通常 {x}–{y} 空，本题 {blank} 空")
     # 方程式
     rows, skip = scan(re.sub(r"\[\[(.*?)(\|\|.*?)?\]\]", r"\1", raw if "<sub>" not in raw else plain(raw))); bad = [r for r in rows if not r[2]]
     for ln, s, ok, msg, sug in bad: must.append(f"方程式 {s} {msg}")
-    print(f"分问 {len(Q)} 个，▲空 {blank} 个，总分 {T or '未标'}；" + (f"计算约占 {100 * c / T:.0f}%；" if S else "") if T else f"分问 {len(Q)} 个，▲空 {blank} 个；", end="")
-    print(f"涉及 {'、'.join(mods) or '未识别'}；图 {imgs} 幅{'，有数据表' if tab else ''}；方程式可核 {len(rows)} 个，守恒 {len(rows) - len(bad)} 个")
-    for t, X in (("应改", must), ("请核", ask)):
-        X = list(dict.fromkeys(X)); print(f"\n【{t}】{len(X)} 条"); [print(" -", x) for x in X]
+    say((f"分问 {len(Q)} 个，▲空 {blank} 个，总分 {T or '未标'}；" + (f"计算约占 {100 * c / T:.0f}%；" if S else "") if T else f"分问 {len(Q)} 个，▲空 {blank} 个；")
+        + f"涉及 {'、'.join(mods) or '未识别'}；图 {imgs} 幅{'，有数据表' if tab else ''}；方程式可核 {len(rows)} 个，守恒 {len(rows) - len(bad)} 个")
+    return list(dict.fromkeys(must)), list(dict.fromkeys(ask)), dict(分问=len(Q), 空=blank, 总分=T, 各问=S, 图=imgs)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); ap.add_argument("item"); ap.add_argument("--key"); ap.add_argument("--type", type=int, choices=list(SPEC)); o = ap.parse_args()
+    must, ask, _ = examine(read(o.item), read(o.key) if o.key else None, o.type)
+    for t, X in (("应改", must), ("请核", ask)): print(f"\n【{t}】{len(X)} 条"); [print(" -", x) for x in X]
     sys.exit(1 if must else 0)
 
 

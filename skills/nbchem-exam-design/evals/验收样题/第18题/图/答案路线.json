@@ -1,0 +1,45 @@
+{
+  "type": "scheme",
+  "rows": [
+    [
+      {
+        "smiles": "Cc1ccccc1O"
+      },
+      {
+        "arrow": [
+          "CH3I",
+          "碱"
+        ],
+        "反应": "酚羟基成醚"
+      },
+      {
+        "smiles": "COc1ccccc1C"
+      },
+      {
+        "arrow": [
+          "酸性KMnO4",
+          "△"
+        ],
+        "反应": "侧链氧化"
+      },
+      {
+        "smiles": "COc1ccccc1C(=O)O"
+      }
+    ],
+    [
+      {
+        "smiles": "O=C(O)c1ccccc1O"
+      }
+    ]
+  ],
+  "turns": [
+    {
+      "right": [
+        "HI",
+        "△"
+      ],
+      "核据": "题给已知：Ar—OCH3 与 HI 共热生成 Ar—OH 和 CH3I"
+    }
+  ],
+  "turn_len": 42
+}

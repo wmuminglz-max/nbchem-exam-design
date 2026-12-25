@@ -11,8 +11,9 @@
   textbook.py ocr 扫描版.pdf                      识别扫描件，结果存为同名 .ocr.json（macOS）
 教材库的查找顺序：环境变量 NBCHEM_TEXTBOOKS → 当前目录及上几级的“教材”文件夹 → Skill 所在目录上几级的“教材”文件夹。
 路径含“大学”的归为大学教材，其余归为中学教材，分开列出。扫描件的识别文字只供检索，化学式和数据必须看原页图像。
-需要 pip install pymupdf。首次运行会在系统临时目录缓存文本。"""
+需要 pymupdf，由 setup_env.py 安装。首次运行会在系统临时目录缓存文本。"""
 import argparse, glob, hashlib, json, os, re, subprocess, sys, tempfile
+import nbenv
 
 COL = ["资料卡片", "科学·技术·社会", "科学史话", "研究与实践", "方法导引", "化学与职业", "思考与讨论", "整理与提升", "复习与提高", "练习与应用", "探究"]
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -41,7 +42,7 @@ def load(path):
     try:
         try: import pymupdf as fitz
         except ImportError: import fitz
-    except ImportError: sys.exit("需要 pymupdf：pip install pymupdf")
+    except ImportError: nbenv.need("pymupdf"); raise
     d = fitz.open(path); P = [p.get_text() for p in d]; toc = [[l, re.sub(r"[\x00\s]+", " ", t).strip(), n] for l, t, n in d.get_toc()]
     json.dump([P, toc], open(c, "w", encoding="utf-8"), ensure_ascii=False); return P, toc
 

@@ -6,13 +6,14 @@
   得分列的满分默认取该列最高分；主观题无人满分时请用 --full 逐列给出满分（逗号分隔，空缺写 -）。
 口径：难度 P = 平均分/满分；区分度 D = P(前27%) − P(后27%)；r = 该题得分与“其余题总分”的相关系数。"""
 import argparse, csv, re, sys
+import nbenv
 from statistics import mean, pvariance
 
 
 def table(p):
     if p.lower().endswith((".xlsx", ".xlsm")):
         try: from openpyxl import load_workbook
-        except ImportError: sys.exit("读取 xlsx 需要 openpyxl：pip install openpyxl")
+        except ImportError: nbenv.need("openpyxl"); raise
         R = [["" if c is None else str(c).strip() for c in r] for r in load_workbook(p, data_only=True, read_only=True).active.iter_rows(values_only=True)]
     else:
         for enc in ("utf-8-sig", "gb18030"):

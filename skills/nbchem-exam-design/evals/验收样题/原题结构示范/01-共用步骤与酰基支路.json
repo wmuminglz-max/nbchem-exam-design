@@ -1,0 +1,33 @@
+{
+  "type": "scheme",
+  "rows": [
+    [
+      {
+        "smiles": "Cc1ccccc1",
+        "label": "甲苯"
+      },
+      {
+        "arrow": [
+          "酸性KMnO4",
+          "△"
+        ],
+        "反应": "侧链氧化"
+      },
+      {
+        "smiles": "O=C(O)c1ccccc1",
+        "label": "苯甲酸"
+      },
+      {
+        "arrow": [
+          "SOCl2"
+        ],
+        "反应": "羧酸成酰氯"
+      },
+      {
+        "smiles": "O=C(Cl)c1ccccc1",
+        "label": "苯甲酰氯"
+      }
+    ]
+  ],
+  "路线组": "原题第（6）问"
+}

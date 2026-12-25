@@ -186,13 +186,14 @@ class Canvas:
         self.ax = self.fig.add_axes([0, 0, 1, 1])
         self.ax.set_axis_off()
         self.b = [1e9, 1e9, -1e9, -1e9]
+        self.log = []; Canvas.LAST = self            # 绘图记录，供导出可编辑文件
 
     def grow(self, *pts):
         for x, y in pts:
             self.b = [min(self.b[0], x), min(self.b[1], y), max(self.b[2], x), max(self.b[3], y)]
 
     def text(self, x, y, s, size=10, ha="center", va="center", **k):
-        w, h = rich(self.ax, x, y, s, size, ha, va, **k)
+        w, h = rich(self.ax, x, y, s, size, ha, va, **k); self.log.append(("text", x, y, s, size, ha, va))
         l = {"center": x - w / 2, "left": x, "right": x - w}[ha]
         b = {"center": y - h / 2, "top": y - h, "bottom": y}[va]
         self.grow((l, b), (l + w, b + h))
@@ -202,7 +203,7 @@ class Canvas:
         deco = k.pop("deco", False)
         l, = self.ax.plot(xs, ys, lw=lw, color=color, ls=ls, zorder=zorder, clip_on=False, solid_capstyle=k.pop("cap", "round"),
                           solid_joinstyle="round", **k)
-        l._deco = deco
+        l._deco = deco; self.log.append(("line", list(xs), list(ys), ls != "-"))
         self.grow(*zip(xs, ys))
 
     def patch(self, p, pts=()):
@@ -212,11 +213,12 @@ class Canvas:
 
     def arrow(self, p, q, lw=1.0, style="-|>", color="k", ls="-", rad=0, ms=8, zorder=3, dbl=False):
         from matplotlib.patches import FancyArrowPatch
+        if self.log is not None: self.log.append(("arrow", p, q, dbl, style == "<|-|>"))
         if dbl:     # 可逆号
             import numpy as np
             d = np.subtract(q, p); n = np.array([-d[1], d[0]]) / (np.hypot(*d) or 1) * 1.7
             for a, b, s in ((np.add(p, n), np.add(q, n), 1), (np.subtract(q, n), np.subtract(p, n), 1)):
-                self.arrow(tuple(a), tuple(b), lw=lw, ms=ms * .8, color=color)
+                self.arrow(tuple(a), tuple(b), lw=lw, ms=ms * .8, color=color); self.log.pop()
             return
         self.ax.add_patch(FancyArrowPatch(p, q, arrowstyle=f"{style},head_width=0.28,head_length=0.62" if style in ("-|>", "<|-|>", "->") else style,
                                           mutation_scale=ms, lw=lw, color=color, ls=ls, shrinkA=0, shrinkB=0,

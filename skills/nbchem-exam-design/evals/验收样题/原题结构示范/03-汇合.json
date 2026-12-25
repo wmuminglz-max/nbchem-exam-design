@@ -1,0 +1,30 @@
+{
+  "type": "scheme",
+  "rows": [
+    [
+      {
+        "smiles": "O=C(Cl)c1ccccc1",
+        "label": "苯甲酰氯"
+      },
+      {
+        "plus": 1
+      },
+      {
+        "smiles": "NCc1ccccc1",
+        "label": "苄胺"
+      },
+      {
+        "arrow": [
+          "已知①"
+        ],
+        "反应": "酰氯与胺"
+      },
+      {
+        "smiles": "O=C(NCc1ccccc1)c1ccccc1",
+        "label": "目标物"
+      }
+    ]
+  ],
+  "gap": 5,
+  "路线组": "原题第（6）问"
+}

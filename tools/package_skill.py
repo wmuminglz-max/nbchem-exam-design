@@ -1,38 +1,58 @@
-"""Build both installation formats with their license notices, using only Python."""
+"""Build one NBchem skill and its byte-identical .skill alias from the public file list."""
 import hashlib
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+from stat import S_IFREG
+from tempfile import TemporaryDirectory
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[1]
 SKILL = ROOT / 'skills' / 'nbchem-exam-design'
+MANIFEST = ROOT / 'tools' / 'skill-files.txt'
+
+
+def files():
+    """Never collect teachers' local papers, caches or credentials by walking the folder."""
+    names = MANIFEST.read_text(encoding='utf-8').splitlines()
+    if 'SKILL.md' not in names or len(set(n.casefold() for n in names)) != len(names):
+        raise ValueError('Missing SKILL.md or duplicate path in skill-files.txt')
+    for name in sorted(names, key=lambda n: (n != 'SKILL.md', n)):
+        p = PurePosixPath(name)
+        if (not p.parts or p.is_absolute() or p.as_posix() != name
+                or any(part.startswith('.') for part in p.parts)
+                or any(c in name for c in '\\:*?"<>|')):
+            raise ValueError(f'Invalid package path {name!r}')
+        f = SKILL / name
+        if not f.is_file() or f.resolve() != SKILL.resolve() / name:
+            raise ValueError(f'Missing or redirected source {name!r}')
+        yield name, f
 
 
 def build():
     output = ROOT / 'dist'
     output.mkdir(exist_ok=True)
-    files = {path.relative_to(SKILL).as_posix(): path for path in SKILL.rglob('*')
-             if path.is_file() and not path.is_symlink()
-             and path.suffix in {'.md', '.py', '.swift', '.png', '.csv', '.json',
-                                 '.yaml', '.docx', '.sh'}
-             and not any(p.startswith('.') for p in path.relative_to(SKILL).parts)}
-    for name in ('LICENSE', 'LICENSES/MIT.txt', 'LICENSES/CC-BY-4.0.txt'):
-        files[name] = ROOT / name
-    if 'SKILL.md' not in files:
-        raise FileNotFoundError(SKILL / 'SKILL.md')
-    archive = output / (SKILL.name + '.skill')
-    with ZipFile(archive, 'w') as z:
-        for name, path in sorted(files.items()):
-            info = ZipInfo(f'{SKILL.name}/{name}', (2026, 12, 24, 0, 0, 0))
-            info.create_system = 3
-            info.external_attr = (0o100755 if path.suffix == '.sh' else 0o100644) << 16
-            z.writestr(info, path.read_bytes(), compress_type=ZIP_DEFLATED, compresslevel=9)
-    data = archive.read_bytes()
-    copy = archive.with_suffix('.zip')
-    copy.write_bytes(data)
-    digest = hashlib.sha256(data).hexdigest()
-    checksums = ''.join(f'{digest}  {file.name}\n' for file in (archive, copy))
-    (output / 'SHA256SUMS').write_text(checksums, encoding='ascii')
-    print(checksums, end='')
+    with TemporaryDirectory(dir=output) as temp:
+        temp = Path(temp)
+        archive = temp / (SKILL.name + '.zip')
+        with ZipFile(archive, 'w') as z:
+            for name, path in files():
+                entry = ZipInfo(f'{SKILL.name}/{name}', (2026, 12, 25, 0, 0, 0))
+                entry.create_system = 3
+                mode = 0o755 if name.endswith(('.py', '.sh')) else 0o644
+                entry.external_attr = (S_IFREG | mode) << 16
+                z.writestr(entry, path.read_bytes(), compress_type=ZIP_DEFLATED, compresslevel=9)
+        with ZipFile(archive) as z:
+            if z.testzip() is not None:
+                raise ValueError('Invalid archive')
+        data = archive.read_bytes()
+        alias = archive.with_suffix('.skill')
+        alias.write_bytes(data)
+        digest = hashlib.sha256(data).hexdigest()
+        sums = ''.join(f'{digest}  {p.name}\n' for p in [alias, archive])
+        checksum = temp / 'SHA256SUMS'
+        checksum.write_bytes(sums.encode('ascii'))
+        for p in [alias, archive, checksum]:
+            p.replace(output / p.name)
+        print(sums, end='')
 
 
 if __name__ == '__main__':

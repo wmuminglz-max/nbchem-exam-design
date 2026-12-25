@@ -1,0 +1,71 @@
+{
+  "type": "scheme",
+  "directions": [
+    "lr",
+    "rl",
+    "lr"
+  ],
+  "rows": [
+    [
+      {
+        "smiles": "Cc1ccc([N+](=O)[O-])cc1",
+        "label": "A"
+      },
+      {
+        "arrow": [
+          "KMnO4，H^{+}",
+          "△"
+        ],
+        "反应": "侧链氧化"
+      },
+      {
+        "smiles": "O=C(O)c1ccc([N+](=O)[O-])cc1",
+        "label": "B"
+      }
+    ],
+    [
+      {
+        "smiles": "O=C(Cl)c1ccc([N+](=O)[O-])cc1",
+        "label": "C"
+      },
+      {
+        "plus": 1
+      },
+      {
+        "smiles": "NCc1ccccc1",
+        "label": "苄胺"
+      }
+    ],
+    [
+      {
+        "smiles": "O=C(NCc1ccccc1)c1ccc([N+](=O)[O-])cc1",
+        "label": "D"
+      },
+      {
+        "arrow": [
+          "① Fe，HCl",
+          "② 碱化"
+        ],
+        "反应": "硝基还原"
+      },
+      {
+        "smiles": "O=C(NCc1ccccc1)c1ccc(N)cc1",
+        "label": "M"
+      }
+    ]
+  ],
+  "turns": [
+    {
+      "right": [
+        "SOCl2"
+      ],
+      "反应": "羧酸成酰氯"
+    },
+    {
+      "left": [
+        "碱性条件"
+      ],
+      "反应": "酰氯与胺"
+    }
+  ]
+}

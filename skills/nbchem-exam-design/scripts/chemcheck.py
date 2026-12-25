@@ -11,6 +11,8 @@
 ph 的约定：每个 component 是一族共轭酸碱，c 为总浓度，pKa 为逐级值，z0 为最高质子化型体的电荷（默认 0，铵根等填 1）；
 Na/K/Cl/NO3 等强离子浓度直接写在顶层，电荷自动判断；其他强离子用 "strong":[[浓度,电荷],...]。"""
 import argparse, json, math, os, re, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import nbenv
 from fractions import Fraction
 from functools import reduce
 

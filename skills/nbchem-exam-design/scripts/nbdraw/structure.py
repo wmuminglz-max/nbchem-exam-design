@@ -1,16 +1,18 @@
 """有机结构式、结构式网格、合成路线（RDKit 键线式，统一键长，ACS 比例）。"""
-import io, sys
+import csv, difflib, io, json, os, re, sys
 import numpy as np
 from PIL import Image
+from . import guard
 from .common import Canvas, text_size
 
 try:
     from rdkit import Chem, RDLogger
     from rdkit.Chem import AllChem, Draw, rdDepictor, rdAbbreviations
     from rdkit.Chem.Draw import rdMolDraw2D
-    RDLogger.DisableLog("rdApp.info")
+    RDLogger.DisableLog("rdApp.*")                       # RDKit 的英文报错不显示，由下面的 parse() 给出中文说明
 except ImportError:
-    sys.exit("缺少 RDKit：请运行  pip install rdkit")
+    import nbenv
+    nbenv.need("rdkit"); raise
 
 PX = 6            # 每磅像素数（=432 dpi）
 BOND = 14.4       # 键长（磅），ChemDraw ACS 模板值
@@ -41,14 +43,71 @@ ABBR = {"NO2": ("[N+]([O-])=O", "NO<sub>2</sub>", "O<sub>2</sub>N"), "CF3": ("C(
 DEFAULT_ABBR = ["NO2", "CF3", "SO3H"]
 
 
-def load(item, core=None):
-    """item: SMILES 字符串或 {smiles, labels:{原子序号:文字}, abbr:bool, rotate:度, core:子结构, flip:bool}"""
+BOOK = {}
+
+
+def book():
+    """常见有机物：名称 → SMILES。"""
+    if not BOOK:
+        f = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "data", "molecules.csv")
+        with open(f, encoding="utf-8", newline="") as fh:
+            for r in csv.DictReader(fh):
+                for n in r["名称"].split("|"): BOOK[n] = r["SMILES"]
+    return BOOK
+
+
+def smiles_of(item):
+    """取 SMILES：直接写 smiles，或写“名称”由内置表查出。"""
+    if isinstance(item, str): item = {"smiles": item}
+    s, n = item.get("smiles"), item.get("名称")
+    if not s and not n: raise ValueError("每个分子要写 smiles，或写“名称”（常见有机物的中文名）")
+    if not s or any("\u4e00" <= c <= "\u9fff" for c in s):
+        k = str(s or n).replace(",", "_").replace("，", "_").replace(" ", ""); B = book()
+        if k not in B:
+            near = difflib.get_close_matches(k, B, 3, .5)
+            raise ValueError(f"内置表里没有“{s or n}”" + (f"，相近的有：{'、'.join(x.replace('_', ',') for x in near)}" if near else "") + "。请写 smiles，并写上“分子式”供程序核对")
+        s = B[k]
+    return s
+
+
+HINT = {"C": "碳最多连 4 个键", "N": "中性氮连 3 个键，硝基写 [N+](=O)[O-]，铵写 [NH3+]", "O": "中性氧连 2 个键，酚氧负离子、羧酸根写 [O-]"}
+
+
+def parse(smi):
+    """解析 SMILES；写错时指出错在哪个原子。"""
+    m = Chem.MolFromSmiles(smi, sanitize=False)
+    if m is None: raise ValueError(f"SMILES 有语法错误：{smi}。检查括号是否成对、成环数字是否成对出现、有没有写成结构简式（CH3COOH 应写 CC(O)=O）")
+    for p in Chem.DetectChemistryProblems(m):
+        if p.GetType() == "AtomValenceException":
+            a = m.GetAtomWithIdx(p.GetAtomIdx()); e = a.GetSymbol()
+            raise ValueError(f"SMILES 价态不对：{smi} 中第 {a.GetIdx() + 1} 个原子 {e} 连的键太多。{HINT.get(e, '')}")
+        if "Kekul" in p.GetType(): raise ValueError(f"SMILES 的芳香环写法不对：{smi}。吡咯、吲哚、咪唑类的氮要写 [nH]；不是芳香环就用大写字母并写出双键")
+    m = Chem.MolFromSmiles(smi)
+    if m is None: raise ValueError(f"SMILES 无法解析：{smi}")
+    return m
+
+
+def verify(item, m):
+    """说明书写了“分子式”就核对。"""
+    f = item.get("分子式") if isinstance(item, dict) else None
+    if not f: return
+    from chemcheck import parse as P, norm
+    from rdkit.Chem.rdMolDescriptors import CalcMolFormula
+    got = CalcMolFormula(m)
+    if {k: int(v) for k, v in P(norm(str(f)))[0].items()} != {a: n for a, n in _count(m).items() if a != "*"}: guard.issue(f"{item.get('label') or item.get('名称') or item.get('smiles')} 的 SMILES 算得 {got}，与所写分子式 {f} 不符，两处至少有一处错")
+
+
+def _count(m):
+    c = {}
+    for a in Chem.AddHs(m).GetAtoms(): c[a.GetSymbol()] = c.get(a.GetSymbol(), 0) + 1
+    return c
+
+
+def load(item, core=None, mol=None):
+    """item: SMILES 字符串或 {smiles 或 名称, 分子式, labels:{原子序号:文字}, abbr:bool, rotate:度, core:子结构, flip:bool}；mol：已解析好的分子（机理图保留氢原子时用）"""
     if isinstance(item, str):
         item = {"smiles": item}
-    smi = item["smiles"]
-    m = Chem.MolFromSmiles(smi)
-    if m is None:
-        raise ValueError(f"SMILES 无法解析（价态或语法错误）：{smi}")
+    m = mol if mol is not None else parse(smiles_of(item)); verify(item, m)
     for k, v in (item.get("labels") or {}).items():
         m.GetAtomWithIdx(int(k)).SetProp("_displayLabel", v)
         m.GetAtomWithIdx(int(k)).SetProp("_displayLabelW", v)
@@ -107,8 +166,17 @@ def load(item, core=None):
 
 
 def image(m, item=None):
-    """画成透明边裁好的位图，返回 (RGB数组, 宽磅, 高磅)。"""
+    """画成裁好边的位图，返回 (RGB数组, 宽磅, 高磅)。"""
+    p = picture(m, item); return p["a"], p["w"], p["h"]
+
+
+def picture(m, item=None):
+    """同上，另给出每个原子、括号相对图中心的位置（磅，纵轴向上），供画弯箭头和导出可编辑文件。"""
     item = item if isinstance(item, dict) else {}
+    if item.get("ion"):                    # 配离子：方括号外标电荷，括号内不再重复标金属的电荷
+        m = Chem.Mol(m)
+        for a in m.GetAtoms():
+            if a.GetFormalCharge() and any(b.GetBondType() == Chem.BondType.DATIVE and b.GetEndAtomIdx() == a.GetIdx() for b in a.GetBonds()): a.SetProp("_displayLabel", a.GetSymbol()); a.SetProp("_displayLabelW", a.GetSymbol())
     try:
         Chem.Kekulize(m, clearAromaticFlags=False)
     except Exception:
@@ -124,6 +192,8 @@ def image(m, item=None):
     o.scalingFactor = o.fixedBondLength = PX * BOND / mean
     o.maxFontSize = 40 * PX
     o.fixedFontSize = int(10.5 * PX)
+    # 乙烯、乙烷只剩一两条短线，会被看成等号或减号，两端写出氢
+    if mm.GetNumAtoms() == 2 and mm.GetNumBonds() == 1 and all(a.GetAtomicNum() == 6 for a in mm.GetAtoms()) and hasattr(o, "explicitMethyl"): o.explicitMethyl = True
     o.annotationFontScale = 0.7
     o.bondLineWidth = 0.75 * PX
     o.padding = 0.03
@@ -135,15 +205,31 @@ def image(m, item=None):
         o.addStereoAnnotation = True
     d.DrawMolecule(mm)
     d.FinishDrawing()
-    im = Image.open(io.BytesIO(d.GetDrawingText())).convert("RGB")
+    im = Image.open(io.BytesIO(d.GetDrawingText())).convert("RGB"); mg, ex = 0, []
     if item.get("polymer"):
-        im = _brackets(im, d, mm, item["polymer"])
+        im, mg, ex = _brackets(im, d, mm, item["polymer"])
+    elif item.get("ion"):
+        im, mg, ex = _ion(im, str(item["ion"]))
     a = np.array(im)
-    ys, xs = np.where(a.min(axis=2) < 250)
-    if len(xs) == 0:                      # 如裸 C
-        return a, a.shape[1] / PX, a.shape[0] / PX
-    a = a[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
-    return a, a.shape[1] / PX, a.shape[0] / PX
+    ys, xs = np.where(a.min(axis=2) < 250); x0, y0 = 0, 0
+    if len(xs):                           # 裸 C 没有笔画，不裁
+        x0, y0 = xs.min(), ys.min(); a = a[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+    H, W = a.shape[:2]; f = lambda u, v: ((u - x0 - W / 2) / PX, (y0 + H / 2 - v) / PX)
+    xy = [f(q.x + mg, q.y + mg) for q in (d.GetDrawCoords(i) for i in range(mm.GetNumAtoms()))]
+    return dict(a=a, w=W / PX, h=H / PX, xy=xy, extra=[(k, [f(*q) for q in P], *r) for k, P, *r in ex], mol=m)
+
+
+def _ion(im, q):
+    """整个结构外加方括号，右上角标电荷，如 [Cu(NH3)4]2+。"""
+    from PIL import ImageDraw, ImageFont
+    from matplotlib import font_manager as fm
+    from .common import EN
+    M = 20 * PX; a = np.array(im); ys, xs = np.where(a.min(axis=2) < 250); big = Image.new("RGB", (im.width + 2 * M, im.height + 2 * M), "white"); big.paste(im, (M, M)); g = ImageDraw.Draw(big)
+    l, r, t, b = xs.min() + M - 5 * PX, xs.max() + M + 5 * PX, ys.min() + M - 4 * PX, ys.max() + M + 4 * PX; T = 3.5 * PX; ex = []
+    for x, s in ((l, 1), (r, -1)):
+        L = [(x + s * T, t), (x, t), (x, b), (x + s * T, b)]; g.line(L, fill="black", width=int(.75 * PX), joint="curve"); ex.append(("line", L))
+    q = q.replace("-", "−"); g.text((r + 2 * PX, t - 3 * PX), q, fill="black", font=ImageFont.truetype(fm.findfont(fm.FontProperties(family=EN)), int(8.5 * PX))); ex.append(("text", [(r + 2 * PX, t + 4.4 * PX)], q, 8.5))
+    return big, M, ex
 
 
 def _brackets(im, d, m, n):
@@ -160,23 +246,29 @@ def _brackets(im, d, m, n):
             if x.GetAtomicNum() == 0:
                 p, q = d.GetDrawCoords(x.GetIdx()), d.GetDrawCoords(y.GetIdx())
                 P.append(((p.x + q.x) / 2 + M, (p.y + q.y) / 2 + M))
-    P.sort(); (xl, yl), (xr, yr) = P
+    P.sort(); (xl, yl), (xr, yr) = P; ex = []
     for x, y, s in ((xl, yl, 1), (xr, yr, -1)):
-        g.line([(x + s * T, y - H), (x, y - H), (x, y + H), (x + s * T, y + H)], fill="black", width=lw, joint="curve")
+        L = [(x + s * T, y - H), (x, y - H), (x, y + H), (x + s * T, y + H)]; g.line(L, fill="black", width=lw, joint="curve"); ex.append(("line", L))
     f = ImageFont.truetype(fm.findfont(fm.FontProperties(family=EN, style="italic")), int(9 * PX))
     g.text((xr + 2 * PX, yr + H - 5 * PX), n if isinstance(n, str) else "n", fill="black", font=f)
-    return im
+    ex.append(("text", [(xr + 2 * PX, yr + H + 3 * PX)], f"<i>{n if isinstance(n, str) else 'n'}</i>", 9)); return im, M, ex
 
 
-def put(cv, a, x, y, w, h):
-    """以 (x, y) 为中心贴图。"""
+def put(cv, a, x, y, w, h, pic=None):
+    """以 (x, y) 为中心贴图。pic：picture() 的结果，记入绘图记录。"""
+    if pic:
+        X, Y = zip(*pic["xy"]); cv.log.append(("mol", pic["mol"], x + (min(X) + max(X)) / 2, y + (min(Y) + max(Y)) / 2))
+        for k, P, *r in pic["extra"]:
+            P = [(u + x, v + y) for u, v in P]
+            if k == "line": cv.log.append(("line", [u for u, _ in P], [v for _, v in P], False))
+            else: cv.log.append(("text", P[0][0], P[0][1], r[0], r[1], "left", "bottom"))
     cv.ax.imshow(a, extent=(x - w / 2, x + w / 2, y - h / 2, y + h / 2), aspect="auto", zorder=4, interpolation="antialiased")
     cv.grow((x - w / 2, y - h / 2), (x + w / 2, y + h / 2))
 
 
 def facts(item):
     """由原始 SMILES（未缩写）计算核对信息。"""
-    m = Chem.MolFromSmiles(item if isinstance(item, str) else item["smiles"])
+    m = Chem.MolFromSmiles(smiles_of(item))
     from rdkit.Chem.rdMolDescriptors import CalcMolFormula
     from rdkit.Chem.Descriptors import MolWt
     d = {"SMILES": Chem.MolToSmiles(m), "分子式": CalcMolFormula(m), "相对分子质量": round(MolWt(m), 2)}
@@ -196,6 +288,52 @@ def facts(item):
     return d
 
 
+def export(spec, root):
+    """导出可继续编辑的文件，返回文件列表。结构式、路线、机理给整张图的 .cdxml（ChemDraw）和每个分子的 .mol（KingDraw、MarvinSketch 等也能开）；球棍模型给三维 .mol。"""
+    t = spec["type"]; F = []; plain = json.loads(json.dumps(spec))
+    M = [x for r in plain["rows"] for x in r] if t == "scheme" else [x for s in plain["states"] for x in s["mols"]] if t == "mechanism" else plain["items"] if t == "ballstick" else plain.get("mols") or [plain]
+    M = [{"smiles": x} if isinstance(x, str) else x for x in M]; M = [x for x in M if x.get("smiles") or x.get("名称")]; seen = {}
+    for k, x in enumerate(M):
+        if t == "ballstick": m = model3d(x)
+        else:
+            m = load({**{a: b for a, b in x.items() if a in ("smiles", "名称", "rotate", "flip")}, "abbr": []}, spec.get("core"))
+            for a in m.GetAtoms(): a.SetAtomMapNum(0)
+        B = Chem.MolToMolBlock(m); c = Chem.MolToSmiles(m)
+        if c in seen: continue                                                        # 同一物质只导出一次
+        n = re.sub(r"<[^>]*>|[\\/:*?\"<>|\s{}^_]+", "", str(x.get("label") or x.get("name") or x.get("名称") or k + 1).split("\n")[0]) or str(k + 1)
+        p = f"{root}.mol" if len(M) == 1 else f"{root}-{n}.mol"
+        if p in F: p = f"{root}-{n}-{k + 1}.mol"
+        open(p, "w", encoding="utf-8").write(B); F.append(p); seen[c] = p
+    if t == "ballstick": return F
+    import importlib, tempfile                                                        # 缩写在 ChemDraw 中不能识别，按全部展开的结构重排一次再写
+    from . import editable
+    def full(v):
+        if isinstance(v, dict): return {**{a: full(b) for a, b in v.items()}, **({"abbr": []} if v.get("smiles") or v.get("名称") else {})}
+        if isinstance(v, list): return [full(x) if isinstance(x, (dict, list)) else x for x in v]
+        return v
+    p2 = full(plain); keep = len(guard.ISSUES), len(guard.NOTES)
+    for k in ("rows", "mols"):
+        if k in p2: p2[k] = [[{"smiles": x, "abbr": []} if isinstance(x, str) else x for x in r] if isinstance(r, list) else {"smiles": r, "abbr": []} if isinstance(r, str) else r for r in p2[k]]
+    with tempfile.TemporaryDirectory() as d: (importlib.import_module("nbdraw.mechanism").draw_mechanism if t == "mechanism" else draw_scheme if t == "scheme" else draw_grid)(guard.wrap(p2), os.path.join(d, "a.png"))
+    del guard.ISSUES[keep[0]:], guard.NOTES[keep[1]:]
+    editable.write(Canvas.LAST, root + ".cdxml"); return [root + ".cdxml"] + F
+
+
+def model3d(it):
+    """带氢的三维模型（力场优化）。写 "mol": 文件.mol 时直接用文件里的三维坐标（orgchem.py conf 写出的构象、COD 或文献给的结构）。"""
+    if it.get("mol"):
+        f = it["mol"]
+        if not os.path.isfile(f): raise ValueError(f"找不到三维结构文件 {f}")
+        m = Chem.MolFromMolFile(f, removeHs=False)
+        if m is None or m.GetNumConformers() == 0 or not m.GetConformer().Is3D(): raise ValueError(f"{f} 不是带三维坐标的 .mol 文件")
+        verify(it, m); return m
+    m = parse(smiles_of(it)); verify(it, m); m = Chem.AddHs(m) if it.get("hs", True) else m
+    if AllChem.EmbedMolecule(m, randomSeed=it.get("seed", 7)) < 0: raise ValueError(f"无法生成三维构象：{smiles_of(it)}")
+    try: AllChem.MMFFOptimizeMolecule(m)
+    except Exception: pass
+    return m
+
+
 def draw_grid(spec, out):
     """type=structure：{"mols":[{smiles,label}...], "cols":4, "gap":30}；单个分子也用它。"""
     items = spec.get("mols") or [spec]
@@ -205,14 +343,14 @@ def draw_grid(spec, out):
     for it in items:
         it = {"smiles": it} if isinstance(it, str) else it
         m = load(it, spec.get("core"))
-        a, w, h = image(m, it)
-        R.append((it, a, w, h, it))
+        p = picture(m, it)
+        R.append((it, p["a"], p["w"], p["h"], it, p))
     cw = max(max(r[2], text_size(r[0].get("label", ""), fs)[0]) for r in R) + gap
     y = 0
     for r0 in range(0, len(R), cols):
         row = R[r0:r0 + cols]; H = max(r[3] for r in row)
-        for i, (it, a, w, h, m) in enumerate(row):
-            put(cv, a, i * cw, y - H / 2, w, h)
+        for i, (it, a, w, h, m, p) in enumerate(row):
+            put(cv, a, i * cw, y - H / 2, w, h, p)
             if it.get("label"):
                 cv.text(i * cw, y - H - 8, it["label"], fs, va="top")
         y -= H + 8 + fs * 1.4 * (1 + max(str(it.get("label", "")).count("\n") for it, *_ in row)) + 12
@@ -235,10 +373,10 @@ def draw_scheme(spec, out):
         its = []
         for it in row:
             it = {"smiles": it} if isinstance(it, str) else dict(it)
-            if "smiles" in it:
-                m = load(it, spec.get("core")); a, w, h = image(m, it)
+            if "smiles" in it or "名称" in it:
+                m = load(it, spec.get("core")); p = picture(m, it)
                 info.append(dict(label=it.get("label"), **facts(it)))
-                it.update(kind="mol", a=a, w=w, h=h)
+                it.update(kind="mol", a=p["a"], w=p["w"], h=p["h"], pic=p)
             elif "box" in it:
                 it.update(kind="box", w=it.get("w", 40), h=it.get("h", 34))
             elif "arrow" in it:
@@ -275,11 +413,12 @@ def draw_scheme(spec, out):
         for it in its:
             w = it["w"]; cx = x + w / 2 if d == "lr" else x - w / 2
             if it["kind"] == "mol":
-                put(cv, it["a"], cx, cy, w, it["h"])
+                put(cv, it["a"], cx, cy, w, it["h"], it["pic"])
             elif it["kind"] == "box":
                 import matplotlib.pyplot as plt
                 cv.patch(plt.Rectangle((cx - w / 2, cy - it["h"] / 2), w, it["h"], fill=False, lw=0.9, ls="--" if it.get("dashed", True) else "-"),
                          [(cx - w / 2, cy - it["h"] / 2), (cx + w / 2, cy + it["h"] / 2)])
+                h2 = it["h"] / 2; cv.log.append(("line", [cx - w / 2, cx + w / 2, cx + w / 2, cx - w / 2, cx - w / 2], [cy - h2, cy - h2, cy + h2, cy + h2, cy - h2], it.get("dashed", True)))
                 if it["box"]:
                     cv.text(cx, cy, it["box"], fs + 1)
             elif it["kind"] == "text":
@@ -311,4 +450,5 @@ def draw_scheme(spec, out):
                             ha="left" if side == "right" else "right")
         prev_end = (its[-1]["cx"], its[-1]["bot"])
         y = cy - dn
-    return cv.save(out, spec.get("dpi", 400)), info
+    import orgchem
+    return cv.save(out, spec.get("dpi", 400)), info + orgchem.route(rows, turns)
