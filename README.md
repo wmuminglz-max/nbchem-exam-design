@@ -5,7 +5,8 @@
   <a href="https://github.com/wmuminglz-max/nbchem-exam-design/raw/refs/heads/main/dist/nbchem-exam-design.zip"><strong>GitHub 下载 ZIP</strong></a>　·　
   <a href="skills/nbchem-exam-design/references/Skills强化与优化说明.md">三端安装与更新</a>　·　
   <a href="docs/teacher-guide.pdf">教师手册</a>　·　
-  <a href="#直接命好一道题">看一道成品题</a>
+  <a href="CHANGELOG.md">更新记录</a>　·　
+  <a href="docs/images/nbchem-download.png">扫码下载</a>
 </p>
 
 # NBchem 高中化学命题 Skill
@@ -20,13 +21,11 @@ NBchem 化学团队办了三届联考。一道题从哪里立意，在哪里设�
 
 ## 2.1.0 更新了什么
 
-**一个安装包，适用于 WorkBuddy、Claude Code 和 Codex。** 让助手只改第（6）问时，先把原料、目标物、已知条件和分值记下来。即使换个助手接着做，也能从任务文件夹找回这些要求。
+**同一道有机题，学生看留空图，教师看完整结构。** 新增 173 条物质记录和 51 条反应记录，支持核对同分异构体、画反应机理和配合物构型，晶胞图可辅助核对均摊计数。另有 30 条教学范围提示，帮助判断题干还要补哪些信息。
 
-有机合成路线直接画出结构。学生卷只隐去需要推断的部分，教师卷保留完整结构。以这道 12 分的有机题为例，先看学生要推什么，再对照教师卷的图和给分点。
+[看绘图对照与化学工具更新](CHANGELOG.md)　·　[学生卷 PDF](skills/nbchem-exam-design/evals/验收样题/第18题/成品/命题-第18题-学生版.pdf)　·　[教师卷 PDF](skills/nbchem-exam-design/evals/验收样题/第18题/成品/命题-第18题-教师版.pdf)　·　[逐项验收单](skills/nbchem-exam-design/evals/验收样题/第18题/验收单.md)
 
-[学生卷 PDF](skills/nbchem-exam-design/evals/验收样题/第18题/成品/命题-第18题-学生版.pdf)　·　[教师卷 PDF](skills/nbchem-exam-design/evals/验收样题/第18题/成品/命题-第18题-教师版.pdf)　·　[逐项验收单](skills/nbchem-exam-design/evals/验收样题/第18题/验收单.md)　·　[下载与安装](#三步用起来)
-
-交卷前，程序核对图、分值、方程式和成品文件。材料改了就重新检查。哪一步需要老师看图或判断，验收单会单列出来。详见[模型适配说明](skills/nbchem-exam-design/references/模型能力适配机制说明.md)和[实测报告](skills/nbchem-exam-design/references/自动化测试与质量验收报告.md)。
+**一个安装包，适用于 WorkBuddy、Claude Code 和 Codex。** 只改第（6）问时，先把原料、目标、已知条件和分值记下来。换端后带上任务目录即可续做。交卷前核对实图、方程式和分值，材料改了就重新检查。详见[三端安装](#三步用起来)、[模型适配说明](skills/nbchem-exam-design/references/模型能力适配机制说明.md)和[实测报告](skills/nbchem-exam-design/references/自动化测试与质量验收报告.md)。
 
 ## NBchem 怎样命题
 
@@ -83,16 +82,11 @@ NBchem 化学团队办了三届联考。一道题从哪里立意，在哪里设�
 
 **1. 下载通用安装包。** [国内镜像](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/dist/nbchem-exam-design.zip) 和 [GitHub](https://github.com/wmuminglz-max/nbchem-exam-design/raw/refs/heads/main/dist/nbchem-exam-design.zip) 提供同一个 ZIP。需要 `.skill` 扩展名时可用[兼容下载](https://github.com/wmuminglz-max/nbchem-exam-design/raw/refs/heads/main/dist/nbchem-exam-design.skill)，内容相同。留存某个版本请用 [Releases](https://github.com/wmuminglz-max/nbchem-exam-design/releases)。
 
-<details>
-<summary>手机扫码下载 · 安装包与教师手册</summary>
+<a href="docs/images/nbchem-download.png"><img src="docs/images/nbchem-download.png" width="500" alt="上方是 GitHub 项目，下方依次是国内通用 ZIP 和教师手册 PDF。三个入口均跟随项目更新。"></a>
 
-<img src="docs/images/download-cn.png" width="540" alt="左侧为通用 ZIP，右侧为教师手册 PDF">
+[保存高清三码图](docs/images/nbchem-download.png)　·　[国内安装包](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/dist/nbchem-exam-design.zip)　·　[国内教师手册](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/docs/teacher-guide.pdf)　·　[校验值](dist/SHA256SUMS)
 
-[通用安装包](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/dist/nbchem-exam-design.zip)　·　[教师手册 PDF](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@e046077e/docs/teacher-guide.pdf)　·　[校验值](dist/SHA256SUMS)
-
-如果微信内打不开，请复制链接到浏览器。旧二维码仍指向 1.1.0，请保存本页的新二维码。手册中的命题示例仍可参考，安装步骤以[三端指南](skills/nbchem-exam-design/references/Skills强化与优化说明.md)为准。
-
-</details>
+微信内打不开时，请复制相应链接到浏览器。上图的两个国内地址跟随主分支更新，镜像缓存可能稍有延迟。旧版带 `@e046077e` 的二维码固定在 1.1.0，请改用上图。
 
 **2. 安装并新建会话。** WorkBuddy 可在「技能」里上传 ZIP。Claude Code 和 Codex 可分别把解压出的 `nbchem-exam-design` 整个文件夹放到 `~/.claude/skills/` 和 `~/.agents/skills/`。要一次安装到三端或备份后升级，请看[安装命令与提示词](skills/nbchem-exam-design/references/Skills强化与优化说明.md)。在本地使用自动检查、绘图和排版需要可运行脚本的环境，推荐 Python 3.10 或更高版本。
 
@@ -171,4 +165,4 @@ python3 scripts/lint_paper.py student.docx --key teacher.docx
 
 ---
 
-**NBchem 化学团队**　·　代码 [MIT](LICENSES/MIT.txt)　·　原创文档、插图与示例 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.zh-hans)　·　[授权范围及署名示例](LICENSE)
+**NBchem 化学团队**　·　代码 [MIT](LICENSES/MIT.txt)　·　原创文档、插图与示例 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.zh-hans)　·　[授权范围及署名示例](LICENSE)　·　[第三方来源与许可](skills/nbchem-exam-design/assets/licenses/NOTICE.md)
