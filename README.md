@@ -20,21 +20,33 @@ NBchem 化学团队办了三届联考。一道题从哪里立意，在哪里设�
 
 ![把三届联考的命题智慧，蒸馏成一个 Skill。原料是联考经验、课程标准和五册教材，产物是一套能反复使用的命题方法。](docs/images/distill.png)
 
-## 2.1.2 更新了什么
+## 2.1.2 更新清单
 
-**想跟着做一遍？** [WorkBuddy 图文教程](docs/workbuddy.md) · [下载改题练习包](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/docs/examples/workbuddy-practice.zip)。练习包里有可改的 Word 底稿、提示词和参考稿。安装技能请用页顶的通用 ZIP。
+以下汇总 1.1.0 以来的变化。[分版本记录](CHANGELOG.md)　·　[WorkBuddy 安装与改题](docs/workbuddy.md)　·　[下载练习包](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/docs/examples/workbuddy-practice.zip)
 
-**学生要推断的是 B，就只留 B。** 这道随包练习把对甲酚转化为对羟基苯甲酸乙酯。请顺着箭头读到第二行，看看学生能否从 A 和 C 判断 B 的结构。教师卷在相同的位置补全结构，便于逐步核对。
+### 试卷排版
 
-<img src="docs/images/route-v2.1.2.png" alt="随包练习的学生图与教师图。每行从左读到右，学生图只把 B 留空，教师图中 B 为对甲基苯甲醚。" width="640">
+- **合成路线**　默认逐行从左向右排。换行处用横箭头标注反应条件，支路汇合时可选折返。
+- **师生两版**　学生卷只隐去待推结构。教师卷画全结构式，字母仅作编号。
+- **化学方程式**　横排可逆号的上方箭头指向生成物。结构方程式可标注化学计量数，钠盐可写作 —ONa、—COONa。
+
+<img src="docs/images/route-pair.png" width="820" alt="学生卷只隐去 B，教师卷在相同位置补全 B。第二行从左向右排，第④步为可逆反应。">
 
 [学生卷 PDF](skills/nbchem-exam-design/evals/验收样题/第18题/成品/命题-第18题-学生版.pdf)　·　[教师卷与评分细则 PDF](skills/nbchem-exam-design/evals/验收样题/第18题/成品/命题-第18题-教师版.pdf)　·　[逐项验收单](skills/nbchem-exam-design/evals/验收样题/第18题/验收单.md)
 
-- **有机路线换行后继续从左往右读。** 两条支路汇合时仍可选折返。横排可逆号的上方箭头指向生成物。
-- **按浙江选考风格出大题时，会检查有没有说法题。** 实验题要让学生根据具体操作判断，有机题要回到路线里的物质和步骤。详见[三套试卷的逐题研读](skills/nbchem-exam-design/references/zhejiang-papers.md)，其中 2026 年 6 月卷使用教师还原稿。
-- **先核对进度，再动笔。** 大题先给三个方案。改题保留老师指定的原料、目标物、条件和分值，成品改动后重新检查。看[版本记录](CHANGELOG.md)、[模型适配](skills/nbchem-exam-design/references/模型能力适配机制说明.md)和[实测报告](skills/nbchem-exam-design/references/自动化测试与质量验收报告.md)。
+### 化学工具
 
-**从 1.1 升级的老师还可以试试**　查询 173 条物质记录与 51 条反应记录，核对同分异构体，画反应机理与配合物构型，按均摊法核对晶胞计数。现有 [25 类图、50 份示例](skills/nbchem-exam-design/assets/draw-examples)。反应是否可行、条件是否相容、评分是否公平，仍请老师把关。
+- **结构与反应**　用 173 条物质记录查结构和分子式，用 51 条反应记录核对结构变化。
+- **同分异构体**　按分子式、官能团和等效氢筛选。示例中 C₄H₈O₂ 的链状酯有 4 种构造异构体。
+- **配合物与晶胞**　比较配合物的顺反异构，按均摊法核对晶胞计数。下图的氧化镁晶胞含镁离子、氧离子各 4 个。
+
+<img src="docs/images/structure-checks.png" width="680" alt="左图为铂配合物的反式和顺式，右图为氧化镁晶胞。">
+
+新增反应机理弯箭头和配合物构型图，绘图从 23 类增至 [25 类，含 50 份示例](skills/nbchem-exam-design/assets/draw-examples)。反应条件是否相容、产物是否唯一，仍需教师结合题干判断。
+
+**浙江卷题型**　实验和有机大题增加说法题检查。有机题中，联系路线所给物质或步骤的选项不足三项时提示核对。[三套试卷研读](skills/nbchem-exam-design/references/zhejiang-papers.md)中的 2026 年 6 月卷采用教师还原稿。
+
+**出题与复核**　大题先给三个方案。改题保留教师指定的原料、目标物、条件和分值，文件修改后重新检查。[模型适配](skills/nbchem-exam-design/references/模型能力适配机制说明.md)　·　[实测报告](skills/nbchem-exam-design/references/自动化测试与质量验收报告.md)
 
 ## NBchem 怎样命题
 

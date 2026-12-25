@@ -2,6 +2,22 @@
 
 [国内下载最新版 ZIP](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@latest/dist/nbchem-exam-design.zip)　·　[WorkBuddy 五页图解](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@latest/docs/workbuddy-guide.pdf)　·　[教师手册 PDF](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@latest/docs/teacher-guide.pdf)　·　[扫码下载](docs/images/nbchem-download.png)　·　[GitHub 正式版](https://github.com/wmuminglz-max/nbchem-exam-design/releases/latest)
 
+## 1.1.0 至 2.1.2 更新清单
+
+### 试卷排版
+
+- **路线换行**　默认每行从左往右读，换行用横箭头，条件随箭头排。学生卷隐去待推结构，教师卷画全。
+- **方程式**　可逆号上方的箭头指向生成物。支持化学计量数和 —ONa、—COONa 的写法，检查误用的键盘箭头。
+- **绘图**　新增反应机理弯箭头和配合物构型。绘图从 23 类扩至 25 类，示例从 43 份增至 50 份。
+
+### 化学工具
+
+- **有机结构与反应**　新增 173 条物质记录、51 条反应记录，可回查结构与分子式，核对反应中的结构变化。
+- **同分异构体**　按分子式、官能团和等效氢筛选，支持立体异构体核对。
+- **配合物与晶胞**　比较配合物的顺反异构，按均摊法复核晶胞中的粒子数。
+
+[WorkBuddy 安装与改题](docs/workbuddy.md)　·　[师生卷排版对照](docs/images/route-pair.png)　·　[配合物与晶胞示例](docs/images/structure-checks.png)
+
 ## v2.1.2　2026 年 12 月 25 日
 
 本次公开发布含 v2.1.1 的修订。自 v1.1.0 以来，安装包由 169 个文件增至 309 个。WorkBuddy、Claude Code 和 Codex 仍用同一份 ZIP。
@@ -39,22 +55,22 @@ WorkBuddy 可把 ZIP 拖入新任务，先请助手备份旧版再安装。也�
 
 v2.0 为内部试用版，化学工具、分步出题和开工前提问随 v2.1.0 一并公开。
 
-### 这次给化学老师加了什么
+### 化学工具与绘图
 
-一条有机合成路线，学生要推中间体 B，教师要看完整结构。现在只需指定哪里留空，程序就能从同一份结构数据画出两版图。下图还展示了配合物顺反异构和氧化镁晶胞，均由本版绘图程序生成。
+同一份数据可生成留空的学生图与补全结构的教师图。下图包含两版有机合成路线、配合物顺反异构与氧化镁晶胞。
 
 <img src="docs/images/chemistry-v2.1.0.png" alt="上方对照学生图和教师图，下方展示铂配合物的顺反异构与氧化镁晶胞计数。" width="650">
 
-| 命题时想核对什么 | 新增或扩充的工具 |
+| 项目 | 新增或扩充的工具 |
 | --- | --- |
-| 物质名称和结构能否对上 | 新增 [173 条物质记录](https://github.com/wmuminglz-max/nbchem-exam-design/blob/v2.1.0/skills/nbchem-exam-design/assets/data/molecules.csv)，按名称回查结构和分子式。教师路线逐个画出具体结构，字母只作编号。 |
-| 路线的步数和反应是否对得上 | [51 条反应记录](https://github.com/wmuminglz-max/nbchem-exam-design/blob/v2.1.0/skills/nbchem-exam-design/assets/data/reactions.csv)辅助核对结构变化。多支路线分别统计最长路径和总转化次数，共用步骤只计一次。库外反应单列依据。 |
-| 官能团保护是否真考到了 | [有机改题说明](https://github.com/wmuminglz-max/nbchem-exam-design/blob/v2.1.0/skills/nbchem-exam-design/references/organic.md)要求交代原基团、干扰、临时保护和恢复。若最后才把硝基还原成氨基，应考查生成时机，不能直接算作保护与脱保护。 |
-| 同分异构体有没有漏写 | 可按分子式、官能团和等效氢等条件筛选，并比对答案。实测 C₄H₈O₂ 的链状酯得到 4 种构造异构体。酒石酸有 2 个手性碳，程序枚举到 3 种立体异构体，其中有 1 种内消旋体。 |
-| 配合物和晶胞怎样出成推理题 | 给出构型信息，对比 Pt(NH₃)₂Cl₂ 的平面正方形与正四面体两种假设，分别得到 2 种和 1 种几何排列。MgO 晶胞例图按均摊法得到镁离子和氧离子各 4 个。 |
-| 结构图能否继续修改 | 新增反应机理弯箭头、配合物构型两类图，共 25 类、[50 份绘图示例](https://github.com/wmuminglz-max/nbchem-exam-design/tree/v2.1.0/skills/nbchem-exam-design/assets/draw-examples)。用 `draw.py --export` 可按图种导出 SVG、CDXML、MOL 或 CIF。 |
-| 材料和数据从哪里来 | 扩展 PubChem 物性和结构检索，加入 OpenAlex 开放文献及引用关系、COD 晶体结构查询。联网检索依赖服务可用性，写入题干前须回查原始出处和条件。 |
-| 学生是否已经学过 | 新增 [30 条教学范围提示](https://github.com/wmuminglz-max/nbchem-exam-design/blob/v2.1.0/skills/nbchem-exam-design/assets/data/scope.csv)。核对年级、进度、教师排除项和题干是否给足信息。隐含的超纲要求仍需教师判断。 |
+| 结构查询 | 新增 [173 条物质记录](https://github.com/wmuminglz-max/nbchem-exam-design/blob/v2.1.0/skills/nbchem-exam-design/assets/data/molecules.csv)，按名称回查结构和分子式。教师路线逐个画出具体结构，字母只作编号。 |
+| 反应与步数 | [51 条反应记录](https://github.com/wmuminglz-max/nbchem-exam-design/blob/v2.1.0/skills/nbchem-exam-design/assets/data/reactions.csv)辅助核对结构变化。多支路线分别统计最长路径和总转化次数，共用步骤只计一次。库外反应单列依据。 |
+| 官能团保护 | [有机改题说明](https://github.com/wmuminglz-max/nbchem-exam-design/blob/v2.1.0/skills/nbchem-exam-design/references/organic.md)要求交代原基团、干扰、临时保护和恢复。若最后才把硝基还原成氨基，应考查生成时机，不能直接算作保护与脱保护。 |
+| 同分异构体 | 可按分子式、官能团和等效氢等条件筛选，并比对答案。实测 C₄H₈O₂ 的链状酯得到 4 种构造异构体。酒石酸有 2 个手性碳，程序枚举到 3 种立体异构体，其中有 1 种内消旋体。 |
+| 配合物与晶胞 | 给出构型信息，对比 Pt(NH₃)₂Cl₂ 的平面正方形与正四面体两种假设，分别得到 2 种和 1 种几何排列。MgO 晶胞例图按均摊法得到镁离子和氧离子各 4 个。 |
+| 图形导出 | 新增反应机理弯箭头、配合物构型两类图，共 25 类、[50 份绘图示例](https://github.com/wmuminglz-max/nbchem-exam-design/tree/v2.1.0/skills/nbchem-exam-design/assets/draw-examples)。用 `draw.py --export` 可按图种导出 SVG、CDXML、MOL 或 CIF。 |
+| 数据检索 | 扩展 PubChem 物性和结构检索，加入 OpenAlex 开放文献及引用关系、COD 晶体结构查询。联网检索依赖服务可用性，写入题干前须回查原始出处和条件。 |
+| 教学范围 | 新增 [30 条教学范围提示](https://github.com/wmuminglz-max/nbchem-exam-design/blob/v2.1.0/skills/nbchem-exam-design/assets/data/scope.csv)。核对年级、进度、教师排除项和题干是否给足信息。隐含的超纲要求仍需教师判断。 |
 
 **方法来源**　 参考 [Google DeepMind Science Skills](https://github.com/google-deepmind/science-skills) 的 Chemistry 1.1.0 中有关结构回查、可编辑绘图、立体化学和文献检索的做法，按高中命题需要改写。涉及的模块、第三方来源及许可见[来源说明](https://github.com/wmuminglz-max/nbchem-exam-design/blob/v2.1.0/skills/nbchem-exam-design/assets/licenses/NOTICE.md)。结构计算使用 RDKit，具体用法见[化学工具手册](https://github.com/wmuminglz-max/nbchem-exam-design/blob/v2.1.0/skills/nbchem-exam-design/references/cheminformatics.md)。
 

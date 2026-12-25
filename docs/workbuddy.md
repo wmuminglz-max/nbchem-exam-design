@@ -1,8 +1,30 @@
-# 用 WorkBuddy 改一道有机题
+# NBchem 2.1.2 更新清单与 WorkBuddy 教程
 
-**只改第（6）问，前五问保留。** 练习底稿直接给出原料 X。试着增加一种有迷惑性的原料，让学生先选料，再画路线。
+[下载 WorkBuddy](https://www.workbuddy.cn/)　·　[通用安装包](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@latest/dist/nbchem-exam-design.zip)　·　[五页实机图解](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@latest/docs/workbuddy-guide.pdf)　·　[改题练习包](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/docs/examples/workbuddy-practice.zip)　·　[分版本记录](../CHANGELOG.md)
 
-[下载 WorkBuddy](https://www.workbuddy.cn/)　·　[通用安装包](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@latest/dist/nbchem-exam-design.zip)　·　[五页实机图解](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@latest/docs/workbuddy-guide.pdf)　·　[改题练习包](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/docs/examples/workbuddy-practice.zip)
+## 试卷排版与化学工具
+
+以下为 1.1.0 至 2.1.2 的主要变化。WorkBuddy、Claude Code 和 Codex 共用同一个安装包。
+
+### 试卷排版
+
+- **合成路线**　默认逐行从左向右排。换行处用横箭头标注反应条件，支路汇合时可选折返。
+- **师生两版**　学生卷只隐去待推结构。教师卷画全结构式，字母仅作编号。
+- **化学方程式**　横排可逆号的上方箭头指向生成物。结构方程式可标注化学计量数，钠盐可写作 —ONa、—COONa。
+
+<img src="images/route-v2.1.2.png" width="550" alt="同一路线的两份卷面。学生卷的 B 留空，教师卷补全。第④步可逆。">
+
+### 化学工具
+
+- **结构与反应**　用 173 条物质记录查结构和分子式，用 51 条反应记录核对结构变化。
+- **同分异构体**　按分子式、官能团和等效氢筛选。示例中 C₄H₈O₂ 的链状酯有 4 种构造异构体。
+- **配合物与晶胞**　比较配合物的顺反异构，按均摊法核对晶胞计数。下图的氧化镁晶胞含镁离子、氧离子各 4 个。
+
+<img src="images/structure-checks.png" width="680" alt="左图为铂配合物的反式和顺式，右图为氧化镁晶胞。">
+
+新增反应机理弯箭头和配合物构型图，绘图由 23 类增至 25 类，附 50 份示例。
+
+## 使用前先分清两个 ZIP
 
 | 文件 | 用法 |
 | --- | --- |
@@ -11,13 +33,19 @@
 
 ## 1　装好 NBchem
 
-在电脑上打开 WorkBuddy。新建任务，把安装包拖到输入框，发这句话。
+**方法一　发给助手安装**
+
+在电脑上打开 WorkBuddy，新建任务，把安装包拖到输入框，发送下面这句话。
 
 > 请安装并启用附件里的 NBchem。如有旧版，请先备份再更新。完成后，请读取已安装版本并告诉我版本号。
 
 <img src="images/workbuddy-zip.png" width="640" alt="实机对话节选。用户附上 ZIP，助手回复安装完成。">
 
-能否直接装取决于本机权限。也可用[官方的本地上传方式](https://www.workbuddy.cn/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/Skills-Market)，点「专家·技能·连接器」→「技能」→「添加技能」→「上传技能」，选中安装包。更新前先备份旧版。
+**方法二　上传技能**
+
+如果助手没有安装权限，可用[官方的本地上传方式](https://www.workbuddy.cn/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/Skills-Market)，点「专家·技能·连接器」→「技能」→「添加技能」→「上传技能」，选中安装包。更新前先备份旧版。
+
+<img src="images/workbuddy-upload.png" width="670" alt="WorkBuddy 添加技能的菜单里有上传技能选项。">
 
 在「已安装」里搜索 **nbchem**，确认开关已打开。若下载后仍是旧版，请用 [GitHub 最新版](https://github.com/wmuminglz-max/nbchem-exam-design/releases/latest/download/nbchem-exam-design.zip) 或[国内 v2.1.2 备用下载](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@v2.1.2/dist/nbchem-exam-design.zip)。
 
@@ -31,7 +59,9 @@
 
 ## 3　用练习底稿改题
 
-[下载练习包](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/docs/examples/workbuddy-practice.zip)，也可用 [GitHub 备用入口](examples/workbuddy-practice.zip)。把 01 文件夹里的 Word 拖进新任务，等文件名出现后再发。
+这份练习保留前五问，只改第（6）问。原题给定原料 X，改后由学生选料并说明理由，再画出合成路线。总分仍是 4 分。
+
+[下载练习包](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/docs/examples/workbuddy-practice.zip)，也可用[本课练习固定版](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@39c2fb1/docs/examples/workbuddy-practice.zip)或 [GitHub 备用入口](examples/workbuddy-practice.zip)。把 01 文件夹里的 Word 拖进新任务，等文件名出现后再发。
 
 > 请用 NBchem 改这道高三有机题，用于选必 3 复习，浙江选考风格，中档难度。只改第（6）问，保留前五问和图 1。保留原料 X 和目标物水杨酸，增加一种有迷惑性的备选原料。要求学生先选料并说明另一种原料为何不可用，再用结构式画出合成路线。仅用题给反应和试剂，最多 3 步，仍为 4 分。请先设计三个方案，等我选定再改。
 
@@ -54,7 +84,9 @@
 
 <img src="../skills/nbchem-exam-design/evals/验收样题/第18题/图/备选原料.png" width="560" alt="X 为邻甲酚，Y 中甲基和甲氧基处于间位，目标水杨酸的两个取代基在邻位。">
 
-参考稿选 X。Y 虽然已有甲氧基，看上去可以省一步，但题给反应不改变苯环上两个取代基的相对位置，无法由间位得到邻位。选对并说明理由得 1 分。X 的路线按保护酚羟基、氧化侧链、恢复酚羟基三步各给 1 分，需有结构和条件。
+**选料与理由 1 分。** 选 X。Y 的两个取代基在间位，水杨酸中则在邻位，题给反应不能改变取代基的相对位置。
+
+**合成路线 3 分。** 保护酚羟基、氧化侧链、脱保护，各 1 分。每步需写出结构式和反应条件。
 
 <img src="../skills/nbchem-exam-design/evals/验收样题/第18题/图/答案路线-教师.png" width="620" alt="教师卷参考答案。X 经三次转化得到水杨酸。">
 
