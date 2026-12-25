@@ -1,8 +1,8 @@
 # 用 WorkBuddy 改一道有机题
 
-**只改第（6）问，前五问保留。** 练习底稿直接给出原料 X。试着增加一种容易误选的原料，让学生先选料，再画路线。
+**只改第（6）问，前五问保留。** 练习底稿直接给出原料 X。试着增加一种有迷惑性的原料，让学生先选料，再画路线。
 
-[下载 WorkBuddy](https://www.workbuddy.cn/)　·　[通用安装包](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/dist/nbchem-exam-design.zip)　·　[五页实机图解](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/docs/workbuddy-guide.pdf)　·　[改题练习包](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/docs/examples/workbuddy-practice.zip)
+[下载 WorkBuddy](https://www.workbuddy.cn/)　·　[通用安装包](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@latest/dist/nbchem-exam-design.zip)　·　[五页实机图解](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@latest/docs/workbuddy-guide.pdf)　·　[改题练习包](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/docs/examples/workbuddy-practice.zip)
 
 | 文件 | 用法 |
 | --- | --- |
@@ -33,17 +33,21 @@
 
 [下载练习包](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/docs/examples/workbuddy-practice.zip)，也可用 [GitHub 备用入口](examples/workbuddy-practice.zip)。把 01 文件夹里的 Word 拖进新任务，等文件名出现后再发。
 
-> 请用 NBchem 改这道高三有机题，按浙江选考风格，用于选必 3 复习。只改第（6）问，前五问和图 1 原样保留。保留原料 X 和目标物水杨酸，增加一个容易误选的备选原料。先让学生选原料并说明理由，再画合成路线。仅用题给反应和试剂，最多 3 步，仍为 4 分。先给我三个方案。
+> 请用 NBchem 改这道高三有机题，用于选必 3 复习，浙江选考风格，中档难度。只改第（6）问，保留前五问和图 1。保留原料 X 和目标物水杨酸，增加一种有迷惑性的备选原料。要求学生先选料并说明另一种原料为何不可用，再用结构式画出合成路线。仅用题给反应和试剂，最多 3 步，仍为 4 分。请先设计三个方案，等我选定再改。
 
-看过三个方案，选出合适的一项，再告诉助手自己的决定。可以参考下面的说法。
+先看助手是否记对了中档难度、只改第（6）问、最多 3 步和 4 分。选好方案，再发下一段。
 
 > 选涉及取代位置和酚羟基保护的方案。选料并说明理由 1 分，路线 3 分。学生卷保留待推的 B，末问不露答案。教师卷画全结构、标明条件，逐步写清给分点。分别导出学生版和教师版的 Word、PDF。
+
+拿到成品后，最后发这一段。
 
 > 请打开最终文件，逐项核对前五问、图 1、末问分值和两版结构图。改过的地方重新检查，附验收单。没有实际运行或没看过的页面，请标明待核。
 
 ## 4　拿到两份卷子后
 
-看学生卷有没有泄露 B 的结构，教师卷是否给出了每步的结构和条件，第（6）问是否仍为 4 分。确认后再打开 02 文件夹，看看参考稿怎么处理。
+看学生卷有没有泄露 B 的结构，教师卷是否给出了每步的结构和条件，第（6）问是否仍为 4 分。确认后再打开 02 文件夹，看看参考稿怎么处理。若教师卷用名称或字母代替结构图，可以补发下面这句话。
+
+> 教师卷还有只写字母或名称的地方。请用 NBchem 的绘图工具补全结构式，把新图插回 Word，重新导出 PDF。打开成品核对，告诉我改在第几页。
 
 <details>
 <summary>展开看参考稿的选料思路</summary>

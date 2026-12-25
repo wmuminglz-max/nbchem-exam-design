@@ -1,6 +1,6 @@
 # NBchem 更新记录
 
-[国内下载最新版 ZIP](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/dist/nbchem-exam-design.zip)　·　[WorkBuddy 五页图解](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/docs/workbuddy-guide.pdf)　·　[教师手册 PDF](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/docs/teacher-guide.pdf)　·　[扫码下载](docs/images/nbchem-download.png)　·　[GitHub 正式版](https://github.com/wmuminglz-max/nbchem-exam-design/releases/latest)
+[国内下载最新版 ZIP](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@latest/dist/nbchem-exam-design.zip)　·　[WorkBuddy 五页图解](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@latest/docs/workbuddy-guide.pdf)　·　[教师手册 PDF](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@latest/docs/teacher-guide.pdf)　·　[扫码下载](docs/images/nbchem-download.png)　·　[GitHub 正式版](https://github.com/wmuminglz-max/nbchem-exam-design/releases/latest)
 
 ## v2.1.2　2026 年 12 月 25 日
 
@@ -21,7 +21,7 @@
 
 ### 安装与验收
 
-WorkBuddy 可把 ZIP 拖入新任务，先请助手备份旧版再安装。也可从「技能」→「添加技能」→「上传技能」导入。请在「已安装」确认已启用，再新建会话。[两种装法和使用例子](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/docs/workbuddy-guide.pdf) · [固定版本 v2.1.2](https://github.com/wmuminglz-max/nbchem-exam-design/releases/tag/v2.1.2) · [校验值](dist/SHA256SUMS)
+WorkBuddy 可把 ZIP 拖入新任务，先请助手备份旧版再安装。也可从「技能」→「添加技能」→「上传技能」导入。请在「已安装」确认已启用，再新建会话。[配套练习与提示词](docs/workbuddy.md) · [两种装法和使用例子](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@latest/docs/workbuddy-guide.pdf) · [固定版本 v2.1.2](https://github.com/wmuminglz-max/nbchem-exam-design/releases/tag/v2.1.2) · [校验值](dist/SHA256SUMS)
 
 本次本地复跑通过 241 项回归测试，25 类绘图的 50 份示例全部重绘完成。随包练习验收 15 项通过，17 个故意改坏的副本全部被识别。试做与复核在同一会话完成。三个安装目录的识别和接力在隔离环境验证，未逐款测评各客户端模型。[测试说明与原始记录](skills/nbchem-exam-design/references/自动化测试与质量验收报告.md)
 

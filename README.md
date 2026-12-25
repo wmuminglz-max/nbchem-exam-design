@@ -1,9 +1,9 @@
 ![命好一道化学题。NBchem 团队的命题智慧，交给每一位老师。](docs/images/banner.png)
 
 <p align="center">
-  <a href="https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/dist/nbchem-exam-design.zip"><strong>国内下载 ZIP</strong></a>　·　
+  <a href="https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@latest/dist/nbchem-exam-design.zip"><strong>国内下载 ZIP</strong></a>　·　
   <a href="https://github.com/wmuminglz-max/nbchem-exam-design/releases/latest/download/nbchem-exam-design.zip"><strong>GitHub 下载 ZIP</strong></a>　·　
-  <a href="https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/docs/workbuddy-guide.pdf"><strong>WorkBuddy 五页图解</strong></a>　·　
+  <a href="https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@latest/docs/workbuddy-guide.pdf"><strong>WorkBuddy 五页图解</strong></a>　·　
   <a href="docs/workbuddy.md">跟做一道题</a>　·　
   <a href="docs/teacher-guide.pdf">教师手册</a>　·　
   <a href="CHANGELOG.md">更新记录</a>　·　
@@ -89,23 +89,23 @@ NBchem 化学团队办了三届联考。一道题从哪里立意，在哪里设�
 
 ## 三步用起来
 
-**1. 下载通用安装包。** [国内镜像](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/dist/nbchem-exam-design.zip) 和 [GitHub](https://github.com/wmuminglz-max/nbchem-exam-design/releases/latest/download/nbchem-exam-design.zip) 提供同一个 ZIP。需要 `.skill` 扩展名时可用[兼容下载](https://github.com/wmuminglz-max/nbchem-exam-design/releases/latest/download/nbchem-exam-design.skill)，内容相同。留存某个版本请用 [Releases](https://github.com/wmuminglz-max/nbchem-exam-design/releases)。
+**1. 下载通用安装包。** [国内镜像](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@latest/dist/nbchem-exam-design.zip) 和 [GitHub](https://github.com/wmuminglz-max/nbchem-exam-design/releases/latest/download/nbchem-exam-design.zip) 提供同一个 ZIP。需要 `.skill` 扩展名时可用[兼容下载](https://github.com/wmuminglz-max/nbchem-exam-design/releases/latest/download/nbchem-exam-design.skill)，内容相同。留存某个版本请用 [Releases](https://github.com/wmuminglz-max/nbchem-exam-design/releases)。
 
 <a href="docs/images/nbchem-download.png"><img src="docs/images/nbchem-download.png" width="500" alt="上方是 GitHub 项目，下方依次是国内通用 ZIP 和教师手册 PDF。三个入口均跟随项目更新。"></a>
 
-[保存高清三码图](docs/images/nbchem-download.png)　·　[国内安装包](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/dist/nbchem-exam-design.zip)　·　[国内教师手册](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/docs/teacher-guide.pdf)　·　[校验值](dist/SHA256SUMS)
+[保存高清三码图](docs/images/nbchem-download.png)　·　[国内安装包](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@latest/dist/nbchem-exam-design.zip)　·　[国内教师手册](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@latest/docs/teacher-guide.pdf)　·　[校验值](dist/SHA256SUMS)
 
-微信内打不开时，请复制相应链接到浏览器。上图的两个国内地址跟随主分支更新，如镜像仍显示旧版本，可用 [GitHub 最新版](https://github.com/wmuminglz-max/nbchem-exam-design/releases/latest/download/nbchem-exam-design.zip) 或[国内 v2.1.2 备用下载](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@v2.1.2/dist/nbchem-exam-design.zip)。旧版带 `@e046077e` 的二维码固定在 1.1.0，请改用上图。
+微信内打不开时，请复制相应链接到浏览器。新图的安装包和教师手册跟随最新正式版。已分享的[安装包原链接](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/dist/nbchem-exam-design.zip)和[教师手册原链接](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/docs/teacher-guide.pdf)继续保留。若遇到缓存，可用 [GitHub 最新版](https://github.com/wmuminglz-max/nbchem-exam-design/releases/latest/download/nbchem-exam-design.zip) 或[国内 v2.1.2 备用下载](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@v2.1.2/dist/nbchem-exam-design.zip)。旧版带 `@e046077e` 的二维码固定在 1.1.0，请改用上图。
 
 **2. 安装并新建会话。** 一个 ZIP 适用于 WorkBuddy、Claude Code 和 Codex。
 
 在电脑上打开 WorkBuddy，新建任务，直接拖入刚下载的 ZIP，发送下面这句话。
 
-> 请安装并启用附件里的 NBchem。如有旧版，请先备份再更新。完成后告诉我实际安装的版本。
+> 请安装并启用附件里的 NBchem。如有旧版，请先备份再更新。完成后，请读取已安装版本并告诉我版本号。
 
 如果本机权限不允许自动安装，点「专家·技能·连接器」→「技能」→「添加技能」→「上传技能」，选择 ZIP。在「已安装」里搜索 **nbchem**，确认开关已打开。新建任务，点「＋」→「技能」，选中 **nbchem-exam-design**。日常改题可以先试 **Kimi-K3.2-Flash**，以自己的模型列表为准。
 
-[WorkBuddy 安装和使用图解](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/docs/workbuddy-guide.pdf)　·　[保存 WorkBuddy 双码图](docs/images/workbuddy-download.png)　·　[GitHub 备用图解](docs/workbuddy-guide.pdf)
+[WorkBuddy 安装和使用图解](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@latest/docs/workbuddy-guide.pdf)　·　[保存 WorkBuddy 双码图](docs/images/workbuddy-download.png)　·　[GitHub 备用图解](docs/workbuddy-guide.pdf)
 
 Claude Code 和 Codex 分别使用 `~/.claude/skills/` 和 `~/.agents/skills/`，请放入解压后的整个 `nbchem-exam-design` 文件夹。需要一次安装到三端或备份升级，请看[三端指南](skills/nbchem-exam-design/references/Skills强化与优化说明.md)。绘图、排版和自动检查需能在本地运行脚本，推荐 Python 3.10 或更高版本。首次使用会先检查并补齐需要的库。
 
