@@ -10,7 +10,7 @@ EMPTY = r"^\s*$|待填|……|<[^>]*>|＜[^＞]*＞|TODO|^(?:略|无|同上|\?|�
 def skeleton(need, items=1, kind="大题"):
     big = kind == "大题"
     d = {"目标": "", "教材落点": ""}
-    d["三案"] = [{"给什么": "", "建立什么关系": "", "得到什么": ""} for _ in range(3)]; d["选"] = 1; d["理由"] = ""
+    d["三案"] = [{"给什么": "", "建立什么关系": "", "得到什么": ""} for _ in range(3)]; d["选"] = 1; d["理由"] = ""; d["选定"] = ""
     q = lambda n: {"问": f"（{n}）", "学生要做什么": "", "级别": 0, "用到": [], "必须看图": False}
     d["题"] = [({"题号": str(i + 1), "类型": "大题", "分值": 0, "考点": "", "设问": [q(1), q(2), q(3)]} if big else
               {"题号": str(i + 1), "类型": "选择", "分值": 3, "考点": "", "关键一步": "", "级别": 0, "误区": {"A": "", "B": "", "C": "", "D": ""}, "用到": []}) for i in range(items)]
@@ -24,7 +24,10 @@ def alike(a, b): return SequenceMatcher(None, re.sub(r"\W", "", a), re.sub(r"\W"
 def blank(x): return not isinstance(x, (str, int, float)) or bool(re.search(EMPTY, str(x)))
 
 
-def check(path, need):
+WHO = ("老师选定", "老师让我定", "无人可问")
+
+
+def check(path, need, kind="命题", auto=False):
     d = load_json(path, "设计卡"); must, ask = [], []
     if not isinstance(d, dict): return ["设计卡最外层要是一个对象 { }"], []
     g = str(d.get("目标", ""))
@@ -44,6 +47,10 @@ def check(path, need):
                 if r > .62: must.append(f"第 {j + 1} 案和第 {i + 1} 案要学生建立的关系几乎一样（相似 {r:.0%}）。只换素材不算新方案，换一条推理")
         if d.get("选") not in (1, 2, 3): must.append("“选”写 1、2 或 3")
         if blank(d.get("理由")) or len(str(d.get("理由"))) < 10: must.append("“理由”写明为什么淘汰另两案")
+    if big or kind in ("专题", "组卷"):                 # 定方案是开工后要问老师的第一处，见 references/intake.md 第五节
+        w = str(d.get("选定", "")).strip()
+        if w not in WHO: must.append("三案先给老师挑：把三案和推荐的一案各写一行发给老师，停下等回答。老师挑了，“选定”写“老师选定”，“选”改成老师挑的那一案；老师说“你定”，写“老师让我定”。开工时加了 --auto、没人可问的，写“无人可问”")
+        elif w == "无人可问" and not auto: must.append("这个任务开工时没有加 --auto，有老师可问。把三案和推荐的一案各写一行发给老师挑，等回答后把“选定”改成“老师选定”或“老师让我定”")
     # 每题
     asks, seen = [], {}
     for q in Q:

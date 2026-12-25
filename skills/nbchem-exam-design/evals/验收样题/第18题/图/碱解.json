@@ -1,0 +1,1 @@
+{"type":"scheme","方程式":true,"gap":5,"rows":[[{"smiles":"CCOC(=O)c1ccc(O)cc1"},{"plus":1},{"smiles":"[Na+].[OH-]","系数":2},{"arrow":["△"],"核据":"酯在 NaOH 溶液中水解生成羧酸钠和乙醇，酚羟基同时与 NaOH 中和"},{"smiles":"[O-]c1ccc(C(=O)[O-])cc1.[Na+].[Na+]"},{"plus":1},{"smiles":"CCO"},{"plus":1},{"smiles":"O"}]]}

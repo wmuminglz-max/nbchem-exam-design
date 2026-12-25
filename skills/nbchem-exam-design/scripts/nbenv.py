@@ -33,4 +33,4 @@ def need(*mods):
     if miss:
         s = os.path.join(os.path.dirname(os.path.abspath(__file__)), "setup_env.py")
         sys.exit("还没有装库，缺少：" + "、".join(f"{PKGS[m][0]}（{PKGS[m][1]}）" for m in miss) +
-                 f"\n先用以下命令只查依赖。已获安装权限后才去掉 --check 执行安装。\n  \"{sys.executable}\" \"{s}\" --check\n依赖尚未就绪，无法生成正式图或成品。")
+                 f"\n先运行下面这条装库（缺什么装什么，看到“可以开工”就装好了），再重跑刚才的命令：\n  \"{sys.executable}\" \"{s}\"\n装不上时把提示原样告诉用户。不要改用字符画、mermaid 或手写 SVG 代替正式图。")

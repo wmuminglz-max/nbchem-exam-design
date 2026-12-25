@@ -30,6 +30,7 @@ def filled(x):
 def molecule(n, where, equation=False):
     """核一个分子项，返回分子式。"""
     need(isinstance(n, dict) and "box" not in n and "text" not in n, where + "要写成分子。字母放进 label；要学生推的物质也先写出结构，再把它的 label 写进“设空”。")
+    need("系数" not in n or (equation and type(n["系数"]) is int and 2 <= n["系数"] <= 9), where + "“系数”只用于结构方程式，写 2～9 的整数；系数为 1 时不写。")
     need(sum(k in n for k in ("名称", "smiles")) == 1, where + "“名称”和“smiles”写一个，也只写一个。")
     raw = n.get("smiles") or n.get("名称")
     need(isinstance(raw, str) and filled(raw) and "*" not in raw, where + "要写具体结构。含 R 基的通式、聚合物改用 draw.py 单独画。")
@@ -83,14 +84,18 @@ def prepare(data, cap=None):
         need(not blanks, "structure 不设空。学生该看到的分子画一张，答案另画一张。"); rows = [spec.get("mols")]
     else:
         rows = spec.get("rows"); need(isinstance(rows, list) and rows and all(isinstance(r, list) and r for r in rows), "rows 是二维数组：每行按反应先后写，至少一行。")
-        turns = spec.get("turns", []); need(isinstance(turns, list) and len(turns) == len(rows) - 1, f"有 {len(rows)} 行，要写 {len(rows) - 1} 个 turns（行间竖箭头）。互不相连的支路分开画。")
-        dirs = ["rl" if i % 2 else "lr" for i in range(len(rows))]; need(spec.get("directions", dirs) == dirs, "每行都按反应先后写，directions 不用写，程序自动左右折返。")
+        turns = spec.get("turns", []); need(isinstance(turns, list) and len(turns) == len(rows) - 1, f"有 {len(rows)} 行，要写 {len(rows) - 1} 个 turns（行与行之间的那一步）。互不相连的支路分开画。")
+        mode = spec.get("排法", "逐行"); need(mode in ("逐行", "折返"), "排法写“逐行”或“折返”。默认逐行：每行从左往右读，换行处的箭头接在行末，下一行从产物写起，和高考卷一样。")
+        for old in ("directions", "turn_len") if mode == "逐行" else ("directions",):     # 2.1.1 以前的说明书带这两项，按新排法忽略
+            spec.pop(old, None); stu_src.pop(old, None)
+        dirs = ["rl" if i % 2 and mode == "折返" else "lr" for i in range(len(rows))]
         spec["directions"] = dirs; stu_src["directions"] = dirs
     need(isinstance(rows[0], list) and rows[0], "没有写分子。")
     forms = []
     for i, row in enumerate(rows):
         if i:
-            t = turns[i - 1]; need(isinstance(t, dict) and (filled(t.get("right")) or filled(t.get("left"))), f"第 {i} 个 turns 没有写试剂（right 或 left）。"); edges.append((t, len(nodes)))
+            t = turns[i - 1]; need(isinstance(t, dict) and any(filled(t.get(k)) for k in ("arrow", "below", "right", "left")), f"第 {i} 个 turns 没有写试剂。arrow 写箭头上方，below 写下方。"); edges.append((t, len(nodes)))
+            need(t.get("位置", "行尾") in ("行尾", "行首"), f"第 {i} 个 turns 的位置写“行尾”（默认）或“行首”。")
         for j, x in enumerate(row):
             w = f"第 {i + 1} 行第 {j + 1} 项："
             if spec["type"] == "structure" or j % 2 == 0: forms.append(molecule(x, w, equation)); nodes.append(x); continue
@@ -108,9 +113,9 @@ def prepare(data, cap=None):
         def counts(ns):
             total=Counter()
             for node in ns:
-                m=Chem.AddHs(parse(smiles_of(node)))
-                total.update(a.GetSymbol() for a in m.GetAtoms())
-                total["电荷"]+=Chem.GetFormalCharge(m)
+                m=Chem.AddHs(parse(smiles_of(node))); k=node.get("系数",1)
+                for _ in range(k): total.update(a.GetSymbol() for a in m.GetAtoms())
+                total["电荷"]+=k*Chem.GetFormalCharge(m)
             return dict(total)
         end=edges[0][1]; lhs,rhs=counts(nodes[:end]),counts(nodes[end:])
         need(lhs.get("C",0)>0 and lhs==rhs,"结构方程式的原子数或电荷不守恒。请补全小分子并检查系数。")
@@ -157,7 +162,7 @@ def paint(spec, dest, count, src, edition):
     from nbdraw import guard
     guard.ISSUES.clear(); guard.NOTES.clear(); size, info, bad, notes = draw.render(spec, dest)
     try:
-        need(not bad, "；".join(bad)); need(size[0] <= 14.7, f"图宽 {size[0]:.1f} cm，超过版心 14.6 cm。每行放 2–3 个分子，其余用 turns 折到下一行。")
+        need(not bad, "；".join(bad)); need(size[0] <= 14.7, f"图宽 {size[0]:.1f} cm，超过版心 14.6 cm。每行放 2–3 个分子，其余用 turns 换到下一行。")
         need(sum(isinstance(x, dict) and bool(x.get("SMILES")) for x in info) == count, "画出的分子数与说明书不符。")
     except Wrong: os.remove(dest); raise
     draw.seal(dest, spec, src, edition, info)

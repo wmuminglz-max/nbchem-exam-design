@@ -8,6 +8,7 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 ROOT = Path(__file__).resolve().parents[1]
 SKILL = ROOT / 'skills' / 'nbchem-exam-design'
 MANIFEST = ROOT / 'tools' / 'skill-files.txt'
+EXECUTABLES = ROOT / 'tools' / 'skill-executables.txt'
 
 
 def files():
@@ -15,7 +16,11 @@ def files():
     names = MANIFEST.read_text(encoding='utf-8').splitlines()
     if 'SKILL.md' not in names or len(set(n.casefold() for n in names)) != len(names):
         raise ValueError('Missing SKILL.md or duplicate path in skill-files.txt')
-    for name in sorted(names, key=lambda n: (n != 'SKILL.md', n)):
+    # Keep the upstream ZIP entry order and modes even on a Windows checkout.
+    executable = set(EXECUTABLES.read_text(encoding='utf-8').splitlines())
+    if not executable.issubset(names):
+        raise ValueError('Executable path not present in skill-files.txt')
+    for name in names:
         p = PurePosixPath(name)
         if (not p.parts or p.is_absolute() or p.as_posix() != name
                 or any(part.startswith('.') for part in p.parts)
@@ -24,7 +29,7 @@ def files():
         f = SKILL / name
         if not f.is_file() or f.resolve() != SKILL.resolve() / name:
             raise ValueError(f'Missing or redirected source {name!r}')
-        yield name, f
+        yield name, f, 0o755 if name in executable else 0o644
 
 
 def build():
@@ -34,12 +39,11 @@ def build():
         temp = Path(temp)
         archive = temp / (SKILL.name + '.zip')
         with ZipFile(archive, 'w') as z:
-            for name, path in files():
+            for name, path, mode in files():
                 entry = ZipInfo(f'{SKILL.name}/{name}', (2026, 12, 25, 0, 0, 0))
                 entry.create_system = 3
-                mode = 0o755 if name.endswith(('.py', '.sh')) else 0o644
                 entry.external_attr = (S_IFREG | mode) << 16
-                z.writestr(entry, path.read_bytes(), compress_type=ZIP_DEFLATED, compresslevel=9)
+                z.writestr(entry, path.read_bytes(), compress_type=ZIP_DEFLATED, compresslevel=6)
         with ZipFile(archive) as z:
             if z.testzip() is not None:
                 raise ValueError('Invalid archive')

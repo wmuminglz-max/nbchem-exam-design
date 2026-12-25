@@ -48,6 +48,7 @@ def check(doc, need):
         m, t = (a, stu) if a else (b, rest); w = m.group(); where = "题面" if a else "答案或解析"
         step = any(re.search(HINT, around(stu, x)) for x in re.finditer(r["词"], stu))
         if lv == "不要求": (ask if step else must).append(f"{where}用到“{w}”（{r['名']}），课标不要求。{r['说明']}" + ("。题面已有说明，请核对说明是否够用" if step else ""))
+        elif (r.get("必修") or "").strip(): ask.append(f"{where}用到“{w}”（{r['名']}），必修只在{r['必修'].strip()}出现，属于了解内容。{r['说明']}")
         else: (ask if step else must).append(f"{where}用到“{w}”（{r['名']}），属于选择性必修{lv[2]}，{need.get('年级') or '学生'}按需求卡还没有学到。{r['说明']}")
     for x, p in ban(need):
         m = re.search(p, stu) or re.search(p, rest)

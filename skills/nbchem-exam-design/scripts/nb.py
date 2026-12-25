@@ -510,7 +510,7 @@ def doctor(a):
     if ready: print("可用 Python "+py)
     else:
         print("当前解释器缺少 "+"、".join(m for m in host.LIBS if not nbenv._found(m)))
-        print("可用 setup_env.py --check 只核对依赖。")
+        print("先运行下面这条装库，装好再开工：\n  " + " ".join([q(sys.executable), q(os.path.join(HERE, "setup_env.py"))]))
     from nbflow import rendering
     import build_paper
     office=rendering.office()

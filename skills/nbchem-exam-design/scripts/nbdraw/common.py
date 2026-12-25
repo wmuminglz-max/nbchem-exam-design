@@ -217,6 +217,7 @@ class Canvas:
         if dbl:     # 可逆号
             import numpy as np
             d = np.subtract(q, p); n = np.array([-d[1], d[0]]) / (np.hypot(*d) or 1) * 1.7
+            if abs(d[0]) >= abs(d[1]) and n[1] < 0: n = -n          # 横排时正反应箭头总在上方，从右往左的行也一样
             for a, b, s in ((np.add(p, n), np.add(q, n), 1), (np.subtract(q, n), np.subtract(p, n), 1)):
                 self.arrow(tuple(a), tuple(b), lw=lw, ms=ms * .8, color=color); self.log.pop()
             return

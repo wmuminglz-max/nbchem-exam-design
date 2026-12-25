@@ -153,6 +153,10 @@ def sketch(t):
     if re.search(r"```|(?m:^\s*(?:graph|flowchart)\s+(?:TD|LR|TB|RL))", t): out.append("有代码块或 mermaid，排不进试卷。图用 图/*.json 画")
     if re.search(r"\\ce\{|\$[^$\n]{2,}\$|\\(?:frac|text|rightarrow|mathrm)", t): out.append("有 LaTeX 写法。化学式写 ce{…}，上下标写 _{…}、^{…}")
     if re.search(r"(?m)^\s*[|/\\\s_\-+=<>O]{0,20}[/\\|]{1,}[\s/\\|_\-]{2,}[|/\\]\s*$", re.sub(r"(?m)^\s*\|.*\|\s*$", "", t)): out.append("像是用字符拼的结构或装置，改用程序画图")
+    m = re.search(r"[^\n]{0,16}(?<![<!\-])(?:-{1,2}>|=>|<-{1,2}(?![>\-]))[^\n]{0,16}", re.sub(r"<!--.*?-->", "", t, flags=re.S))
+    if m: out.append(f"“{m.group().strip()}”用了键盘箭头，排出来仍是“->”。方程式写“ = ”或 =[条件]=，可逆写 ⇌，带条件的转化写 →[条件]→，文字里写“A→B”；路线画成图")
+    m = re.search(r"[（(]\s*[1-5]\s*级\s*[）)]|(?:设问)?级别\s*[:：]?\s*[1-5](?!\d)|(?<![\d.])[1-5]\s*级(?:设问|难度|推理)", t)
+    if m: out.append(f"“{m.group().strip()}”是设计卡里的设问级别，只给命题人看，不要写进试题、答案和解析")
     return out
 
 

@@ -53,7 +53,7 @@ def fresh(task, name, data):
         p=task.path(f)
         tag=stamp.read(p) if os.path.isfile(p) else None
         wanted="通用" if editions["教师"]==editions["学生"] else label+"版"
-        if not tag or tag.get("源")!=h or not tag.get("图像") or tag.get("版本")!=wanted or tag.get("工具")!="NBchem 2.1": return False
+        if not tag or tag.get("源")!=h or not tag.get("图像") or tag.get("版本")!=wanted or tag.get("画法")!=stamp.painter() or tag.get("工具")!="NBchem 2.1": return False
         if kind(data)=="route" and label=="学生" and sorted(tag.get("空框",[]))!=sorted(data.get("设空",[])): return False
     return True
 

@@ -3,6 +3,7 @@
 <p align="center">
   <a href="https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/dist/nbchem-exam-design.zip"><strong>国内下载 ZIP</strong></a>　·　
   <a href="https://github.com/wmuminglz-max/nbchem-exam-design/raw/refs/heads/main/dist/nbchem-exam-design.zip"><strong>GitHub 下载 ZIP</strong></a>　·　
+  <a href="https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/docs/workbuddy-guide.pdf"><strong>WorkBuddy 五页图解</strong></a>　·　
   <a href="skills/nbchem-exam-design/references/Skills强化与优化说明.md">三端安装与更新</a>　·　
   <a href="docs/teacher-guide.pdf">教师手册</a>　·　
   <a href="CHANGELOG.md">更新记录</a>　·　
@@ -19,13 +20,19 @@ NBchem 化学团队办了三届联考。一道题从哪里立意，在哪里设�
 
 ![把三届联考的命题智慧，蒸馏成一个 Skill。原料是联考经验、课程标准和五册教材，产物是一套能反复使用的命题方法。](docs/images/distill.png)
 
-## 2.1.0 更新了什么
+## 2.1.2 更新了什么
 
-**同一道有机题，学生看留空图，教师看完整结构。** 新增 173 条物质记录和 51 条反应记录，支持核对同分异构体、画反应机理和配合物构型，晶胞图可辅助核对均摊计数。另有 30 条教学范围提示，帮助判断题干还要补哪些信息。
+**学生要推断的是 B，就只留 B。** 这道随包练习把对甲酚转化为对羟基苯甲酸乙酯。请顺着箭头读到第二行，看看学生能否从 A 和 C 判断 B 的结构。教师卷在相同的位置补全结构，便于逐步核对。
 
-[看绘图对照与化学工具更新](CHANGELOG.md)　·　[学生卷 PDF](skills/nbchem-exam-design/evals/验收样题/第18题/成品/命题-第18题-学生版.pdf)　·　[教师卷 PDF](skills/nbchem-exam-design/evals/验收样题/第18题/成品/命题-第18题-教师版.pdf)　·　[逐项验收单](skills/nbchem-exam-design/evals/验收样题/第18题/验收单.md)
+<img src="docs/images/route-v2.1.2.png" alt="随包练习的学生图与教师图。每行从左读到右，学生图只把 B 留空，教师图中 B 为对甲基苯甲醚。" width="640">
 
-**一个安装包，适用于 WorkBuddy、Claude Code 和 Codex。** 只改第（6）问时，先把原料、目标、已知条件和分值记下来。换端后带上任务目录即可续做。交卷前核对实图、方程式和分值，材料改了就重新检查。详见[三端安装](#三步用起来)、[模型适配说明](skills/nbchem-exam-design/references/模型能力适配机制说明.md)和[实测报告](skills/nbchem-exam-design/references/自动化测试与质量验收报告.md)。
+[学生卷 PDF](skills/nbchem-exam-design/evals/验收样题/第18题/成品/命题-第18题-学生版.pdf)　·　[教师卷与评分细则 PDF](skills/nbchem-exam-design/evals/验收样题/第18题/成品/命题-第18题-教师版.pdf)　·　[逐项验收单](skills/nbchem-exam-design/evals/验收样题/第18题/验收单.md)
+
+- **有机路线换行后继续从左往右读。** 两条支路汇合时仍可选折返。横排可逆号的上方箭头指向生成物。
+- **按浙江选考风格出大题时，会检查有没有说法题。** 实验题要让学生根据具体操作判断，有机题要回到路线里的物质和步骤。详见[三套试卷的逐题研读](skills/nbchem-exam-design/references/zhejiang-papers.md)，其中 2026 年 6 月卷使用教师还原稿。
+- **先核对进度，再动笔。** 大题先给三个方案。改题保留老师指定的原料、目标物、条件和分值，成品改动后重新检查。看[版本记录](CHANGELOG.md)、[模型适配](skills/nbchem-exam-design/references/模型能力适配机制说明.md)和[实测报告](skills/nbchem-exam-design/references/自动化测试与质量验收报告.md)。
+
+**从 1.1 升级的老师还可以试试**　查询 173 条物质记录与 51 条反应记录，核对同分异构体，画反应机理与配合物构型，按均摊法核对晶胞计数。现有 [25 类图、50 份示例](skills/nbchem-exam-design/assets/draw-examples)。反应是否可行、条件是否相容、评分是否公平，仍请老师把关。
 
 ## NBchem 怎样命题
 
@@ -88,7 +95,17 @@ NBchem 化学团队办了三届联考。一道题从哪里立意，在哪里设�
 
 微信内打不开时，请复制相应链接到浏览器。上图的两个国内地址跟随主分支更新，镜像缓存可能稍有延迟。旧版带 `@e046077e` 的二维码固定在 1.1.0，请改用上图。
 
-**2. 安装并新建会话。** WorkBuddy 可在「技能」里上传 ZIP。Claude Code 和 Codex 可分别把解压出的 `nbchem-exam-design` 整个文件夹放到 `~/.claude/skills/` 和 `~/.agents/skills/`。要一次安装到三端或备份后升级，请看[安装命令与提示词](skills/nbchem-exam-design/references/Skills强化与优化说明.md)。在本地使用自动检查、绘图和排版需要可运行脚本的环境，推荐 Python 3.10 或更高版本。
+**2. 安装并新建会话。** 一个 ZIP 适用于 WorkBuddy、Claude Code 和 Codex。
+
+在电脑上打开 WorkBuddy，新建任务，直接拖入刚下载的 ZIP，发送下面这句话。
+
+> 请安装并启用附件里的 NBchem。如有旧版，请先备份再更新。完成后告诉我实际安装的版本。
+
+如果本机权限不允许自动安装，点「专家·技能·连接器」→「技能」→「添加技能」→「上传技能」，选择 ZIP。在「已安装」里搜索 **nbchem**，确认开关已打开。新建任务，点「＋」→「技能」，选中 **nbchem-exam-design**。日常改题可以先试 **Kimi-K3.2-Flash**，以自己的模型列表为准。
+
+[WorkBuddy 安装和使用图解](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/docs/workbuddy-guide.pdf)　·　[保存 WorkBuddy 双码图](docs/images/workbuddy-download.png)　·　[GitHub 备用图解](docs/workbuddy-guide.pdf)
+
+Claude Code 和 Codex 分别使用 `~/.claude/skills/` 和 `~/.agents/skills/`，请放入解压后的整个 `nbchem-exam-design` 文件夹。需要一次安装到三端或备份升级，请看[三端指南](skills/nbchem-exam-design/references/Skills强化与优化说明.md)。绘图、排版和自动检查需能在本地运行脚本，推荐 Python 3.10 或更高版本。首次使用会先检查并补齐需要的库。
 
 **3. 说出想考什么。** 下面四句可以直接复制。
 
@@ -143,13 +160,12 @@ AI 已经有了做题的底子。命题还需要懂课标、懂教材、懂学�
 
 ```bash
 cd skills/nbchem-exam-design
+python3 scripts/setup_env.py
 python3 scripts/nb.py doctor
 python3 scripts/chemcheck.py eq "2H2 + O2 = 2H2O"
 python3 scripts/draw.py --list
 
-# 按需在虚拟环境中安装依赖
-python3 scripts/setup_env.py --check
-python3 -m pip install matplotlib numpy pillow rdkit python-docx pymupdf openpyxl
+# 检查绘图与排版环境，试做一份样卷
 python3 scripts/draw.py --doctor
 python3 scripts/draw.py assets/sample-set/figs/t4-phosphate.json -o phosphate.png
 python3 scripts/build_paper.py assets/sample-set/paper.md -o student.docx student.pdf
@@ -159,7 +175,7 @@ python3 scripts/lint_paper.py student.docx --key teacher.docx
 
 绘图需要可用的中文字体。PDF 优先使用 LibreOffice 导出，排版后请再检查中文字体与分页。曲线配置可以包含计算表达式，请只运行可信文件。
 
-在仓库根目录执行 `python3 tools/package_skill.py`，可按[公开文件清单](tools/skill-files.txt)重建 ZIP 和同内容的 `.skill` 文件，校验值见 [SHA256SUMS](dist/SHA256SUMS)。新增要发布的文件时请先核对清单，避免打包本地试卷。
+在仓库根目录执行 `python3 tools/package_skill.py`，可按[公开文件清单](tools/skill-files.txt)重建 ZIP 和同内容的 `.skill` 文件，校验值见 [SHA256SUMS](dist/SHA256SUMS)。新增文件时请先核对发布清单和[可执行文件清单](tools/skill-executables.txt)，避免打包本地试卷。
 
 </details>
 

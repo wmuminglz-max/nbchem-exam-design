@@ -39,13 +39,13 @@ def shown(doc, a):
             for i,row in enumerate(raw["rows"]):
                 if i:
                     turn=raw["turns"][i-1]
-                    words.append(("⇌" if turn.get("rev") else "→")+conditions(turn,("left","right")))
+                    words.append(("⇌" if turn.get("rev") else "→")+conditions(turn,("arrow","right","below","left")))
                 for node in row:
                     if "plus" in node: words.append("+")
                     elif "arrow" in node:
                         arrow="⇌" if node.get("rev") else "→"
                         words.append(arrow+conditions(node,("arrow","below")))
-                    else: words.append(next(stream,"图示"))
+                    else: words.append((str(node["系数"]) if node.get("系数") else "")+next(stream,"图示"))
             return text+"（图中结构 "+" ".join(words)+"）"
     return text+"（图中结构 "+"，".join(S)+"）"
 

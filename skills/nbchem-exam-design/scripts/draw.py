@@ -189,7 +189,7 @@ def retire(path):
 def seal(path, spec, src, edition, info):
     """给 PNG 盖来源戳（见 stamp.py）。"""
     B = [str(x["box"]) for _, _, b, _ in parts(spec) for x in b]
-    stamp.write(path, {"工具": "NBchem 2.1", "类型": spec.get("type"), "版本": edition, "源": stamp.canon(src), "空框": B, "故意": spec.get("故意") or "",
+    stamp.write(path, {"工具": "NBchem 2.1", "画法": stamp.painter(), "类型": spec.get("type"), "版本": edition, "源": stamp.canon(src), "空框": B, "故意": spec.get("故意") or "",
                        "结构": [{"标签": i.get("label"), **({"SMILES": i["SMILES"]} if edition!="学生版" else {})} for i in info if isinstance(i, dict) and i.get("SMILES")]})
 
 

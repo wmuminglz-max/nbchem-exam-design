@@ -71,7 +71,7 @@ def finger(task, g):
 def _run(g, c):
     """→ (状态, 说明, 应改, 请核)"""
     t, need = c.task, c.need; r = None
-    if g == "设计": r = design.check(t.path("设计.json"), need)
+    if g == "设计": r = design.check(t.path("设计.json"), need, c.kind, bool(t.get("自动")))
     elif g == "改动": r = change.gate(t, c.doc, need) if c.doc else None
     elif g == "问题单": r = finds.gate(t)
     elif g == "文稿":
@@ -101,7 +101,7 @@ def _run(g, c):
         import lint_paper; r = [], lint_paper.typography(t.path(P[0]))
     elif not c.doc: return NOT, "还没有 试题.md", [], []
     elif g == "结构": r = figures.structure(t, c.doc, need)
-    elif g == "题面": r = checks.surface(c.doc, need)
+    elif g == "题面": r = checks.surface(c.doc, need, c.kind)
     elif g == "一致":
         m,a=checks.consistent(c.doc)
         if "设计" in PLAN[c.kind]: m.extend(design.match(t,c.doc))

@@ -36,6 +36,8 @@ python3 scripts/install.py --apply --backup-existing
 | Claude Code | `~/.claude/skills/nbchem-exam-design` | 完整复制同名目录，或按项目放入 `.claude/skills/`，可用 `/nbchem-exam-design` 调用。[官方说明](https://code.claude.com/docs/en/skills) |
 | Codex | `~/.agents/skills/nbchem-exam-design` | 完整复制到用户或项目的 `.agents/skills/` 下，可用 `$nbchem-exam-design` 调用。[官方说明](https://developers.openai.com/codex/skills/) |
 
+**装好以后第一次用，模型会先装库。** SKILL.md 把 `python3 scripts/setup_env.py` 列为开工第一步：缺什么装什么，自动选最快的镜像，当前 Python 不让装时改装到 `~/.nbchem/libs`，都齐了几秒结束。WorkBuddy 自带的 Python 没有这些库，第一次会多等一两分钟。也可以自己先在终端运行这一条。
+
 `~` 表示当前用户主目录。WorkBuddy 的本地路径取自本机已有安装。三端共用安装包不代表某个客户端会替其他客户端注册技能。需要一次装三端时，用上面的安装命令。本包用于本地使用，未走 [WorkBuddy 市场发布](https://open.workbuddy.cn/docs/skill) 审核。
 
 ## 2　可以直接发给模型的提示词
@@ -61,6 +63,8 @@ python3 scripts/install.py --apply --backup-existing
 | 为缩短路线偷偷换原料 | 改题需核对原料、目标、原分值和已知的使用位置。仅图示时保留人工确认 | 确认原条件下主案单独成立 |
 | 将最后生成某个基团直接算作保护 | 复核要求说清原基团、干扰、临时形式和恢复 | 追踪同一位置的基团，检查恢复时是否伤及其他键 |
 | 只写“已经检查” | 分开保存试做、看图和有原句的复核记录。交付后可只读复算 | 看空号判据、逐页观察及未确认事项 |
+| 需求没问清就动手 | 年级、进度、范围等必问项缺了，一次问完再动手，最多 4 问，每问带选项。大题、专题、组卷的三个方案先发给老师挑，设计卡“选定”一栏记下是老师选定、老师让模型定，还是无人可问 | 看命题档案开头的需求卡和设计卡的“选定” |
+| 缺库时用字符画、手写示意图凑数 | 开工第一步装库，缺库时程序直接给出装库命令，不再只做检查 | 看验收单里的运行环境和图片来源戳 |
 | 中途模型变了，重新开始或漏改 | 任务和证据存入本地文件。接手后提示当前步骤，已失效的结论需要更新 | 完整迁移任务目录，不要只拷一份 Word |
 
 ### 为什么保留甲苯、乙醇和原目标物
@@ -82,6 +86,6 @@ python3 scripts/nb.py audit --dir "evals/验收样题/第18题"
 
 第一行查看当前环境。第二行用自带的完整样题核对验收文件。看到“验收单、文件和复算记录一致”且返回 0，表示这份样题复算一致。直接在下载目录运行时可能显示“通用”，装好后从各端的安装目录调用才有专用路径线索。
 
-完整绘图和 Word 依赖 NumPy、Matplotlib、Pillow、RDKit、python-docx。整页 PDF 核对使用 PyMuPDF，读成绩表另用 openpyxl。PDF 优先用 LibreOffice，也可由 Chrome 或 Edge 另排。浏览器另排时还要核对 Word 分页。缺库时用 `doctor` 报出的解释器运行 `scripts/setup_env.py --check`。安装脚本不会替你下载第三方软件。
+完整绘图和 Word 依赖 NumPy、Matplotlib、Pillow、RDKit、python-docx。整页 PDF 核对使用 PyMuPDF，读成绩表另用 openpyxl。PDF 优先用 LibreOffice，也可由 Chrome 或 Edge 另排。浏览器另排时还要核对 Word 分页。这些库由模型开工第一步运行 `scripts/setup_env.py` 自动装上，缺什么装什么，装好显示“可以开工”。`install.py` 只复制 Skill 文件，不装第三方库。
 
 任务目录有原题、答案、试做和复核记录，请勿整体发给学生。看不到图应保留“待人工”，图文缺失就继续修改。代码能检查结构和证据的一致性，最后定题仍需教师判断表述、学情与科学性。更多操作见 [运行说明](runtime.md) 和 [有机题操作说明](organic.md)。

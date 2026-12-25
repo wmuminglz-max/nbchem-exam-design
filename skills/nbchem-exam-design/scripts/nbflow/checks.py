@@ -5,7 +5,43 @@ from . import text as T
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
-def surface(doc, need):
+SAY = r"下列[^。\n▲]{0,16}?(?:说法|叙述|推测|判断|操作|描述)[^。\n▲]{0,8}?(?:正确|不正确|合理|不合理|错误)的是"
+
+
+def seat(text):
+    """浙江卷大题的题位：20 有机合成，19 化学实验，18 反应原理，17 元素与结构；认不出返回 None。"""
+    t = T.plain(text)
+    if re.search(r"合成路线|按(?:以下|如下)路线|用流程图表示", t) and len(T.ORG.findall(t)) >= 2: return 20
+    if re.search(r"(?:实验|操作)(?:流程|步骤|方案)|装置(?:示意)?图|仪器\s*[a-zA-Z]?\s*的名称|步骤\s*[ⅠⅡⅢⅣⅤ]", t) and re.search(r"制备|探究|测定|提纯|合成|配制|标定", t): return 19
+    if re.search(r"平衡常数|反应速率|转化率|电极反应|ΔH|自发", t): return 18
+    if re.search(r"晶胞|基态|电子排布|杂化|配位", t): return 17
+    return None
+
+
+def zhejiang(doc, need, kind="命题"):
+    """浙江选考卷大题的小问习惯：第 19、20 题每年都有一问“下列说法正确（不正确）的是”。→ (应改, 请核)"""
+    must, ask = [], []
+    if "浙江" not in str(need.get("卷型") or "浙江"): return must, ask
+    for it in doc.items:
+        if it.kind != "大题": continue
+        k = seat(it.text)
+        if k is None: continue
+        say = [T.plain(t) for t in it.parts.values() if re.search(SAY, T.plain(t)) and len(re.findall(r"(?m)^\s*[A-D]\s*[．.、]", t)) >= 4]
+        if not say:
+            what = {20: ("有机合成", "路线中的物质或步骤", "官能团性质、反应类型、试剂作用、手性碳、杂化方式、酸碱性、能否使溴水褪色"),
+                    19: ("化学实验", "本实验的操作和条件", "试剂预处理、加料方式、控温方法、尾气处理、终点判断、换用溶剂的影响")}.get(k)
+            if what and kind in ("命题", "组卷", "文献改题"):
+                must.append(f"第 {it.no} 题是{what[0]}大题。浙江卷第 {k} 题在 2025 年 1 月、6 月和 2026 年 6 月三卷里都有一问“下列说法正确（或不正确）的是”，"
+                            f"四个选项都落在{what[1]}上，常考{what[2]}。补上这一问，一般 2 分，选项写成 A．到 D．四行。见 references/zhejiang-papers.md")
+            elif what: ask.append(f"第 {it.no} 题是{what[0]}大题，浙江卷第 {k} 题每年都有一问“下列说法正确（或不正确）的是”。改题时确认是否保留或补上")
+            elif k == 17: ask.append(f"第 {it.no} 题像第 17 题。三卷第 17 题都有一问选择（原子结构说法正误，或选测定方法），确认是否需要")
+            continue
+        if k == 20 and sum(bool(re.search(r"化合物\s*[A-Z]|[A-Z]\s*[→＋+]\s*[A-Z]|[A-Z]\s*的", l)) for l in re.findall(r"(?m)^\s*[A-D]\s*[．.、]\s*(.*)$", say[0])) < 3:
+            ask.append(f"第 {it.no} 题的说法题，选项大多没有落在路线上的物质或步骤（写成“化合物 B……”“C→D 的反应……”），真卷四个选项都要学生回到路线里找依据")
+    return must, ask
+
+
+def surface(doc, need, kind="命题"):
     """题面写法和分值。"""
     import itemcheck
     must, ask = [], []; whole = doc.src
@@ -27,6 +63,7 @@ def surface(doc, need):
         stu = re.sub(r"⟦\d+⟧", "▲", _edition(it.text)); rows = [r for r in doc.rows if r["no"] == it.no]
         k = "\n".join(f"{r['label']}{T.plain(r['ans'])}" for r in rows); m, a, _ = itemcheck.examine(stu + ("\n## 参考答案\n" + k if k else ""), say=lambda *_: None)
         must += [f"第 {it.no} 题：{x}" for x in m if not x.startswith("方程式")]; ask += [f"第 {it.no} 题：{x}" for x in a]
+    m, a = zhejiang(doc, need, kind); must += m; ask += a
     return must, ask
 
 

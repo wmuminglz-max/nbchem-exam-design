@@ -2,6 +2,8 @@
 
 本手册用于查学科细节，文件路径相对于 Skill 根目录。任务、记录、绘图和交付以 `scripts/nb.py next` 的提示为准。具体有机路线先查 [有机绘图与改题](organic.md)。
 
+这套方法来自 NBchem 联考三届试题的命制、审校、勘误和评分实践，并对照了 2017 年版 2020 年修订课标、人教版五册教材、2025 年与 2026 年浙江选考卷，以及《2025 年浙江省高考命题解析·化学》。主张可以压成一句：**源于教材、高于教材；情境真实，设问创新；强化推理，规范表达。**
+
 **题要自己设计，不照样例改写。** 样例和案例示范的是写法与详略，不是题目的来源。换物质、换数字得到的是变式；用户要新题时，立意和推理都要从这一次的素材里重新想出来（见 `references/innovation.md`）。
 
 好题不等于难题，也不等于“用了新材料的题”。判断标准是：学生用课标内的知识，加上题目给的台阶，能不能通过推理走到一个原来不知道的结论；走完之后，他对化学的理解是否更深一层。
@@ -12,6 +14,7 @@
 
 | 用户要什么 | 先读 | 脚本 |
 |---|---|---|
+| 开工前要问老师什么、怎么问 | `references/intake.md` | `nb.py start` `ask` `answer` |
 | 命新题、改编 | `references/innovation.md` 定方案；`references/question-types.md` 填规格卡、定题型；再读 `references/item-writing.md`；要配图时读 `references/figure-design.md`；用户没给教材时加 `references/textbook/textbook-core.md`，按其中的表只读相关一册 | `textbook.py` `draw.py` `chemcheck.py` `itemcheck.py` `novelty.py` |
 | 把文献、时事、产业变成题 | `references/context-literature.md` + `item-writing.md` + `evidence.md` | `lit.py` `draw.py` `chemcheck.py` |
 | 核对事实、数据、文献；教材说法有出入 | `references/evidence.md`；先查 `references/textbook/college-reference.md` 的分歧表 | `refdata.py` `lit.py` `textbook.py` |
@@ -22,6 +25,7 @@
 | 写解析、答案、评分细则 | `references/explain-scoring.md` | `chemcheck.py` |
 | 审题、挑错、写勘误 | `references/review-checklist.md` + `question-types.md` | `itemcheck.py` `lint_paper.py` `chemcheck.py` |
 | 看官方怎么命题：难度实测、典型失分、答案写法 | `references/official-zhejiang-2025.md` | — |
+| 浙江卷逐套对照：选择题题位、四道大题的小问顺序、说法题怎样出 | `references/zhejiang-papers.md` | — |
 | 只要化学图 | `references/drawing.md` 开头“照着做的五步”；要有新意加 `figure-design.md` | `draw.py` |
 | 有机题：推产物、核对路线、同分异构、手性与顺反、机理、构象、产率 | `references/cheminformatics.md` | `orgchem.py` `draw.py` |
 | 配合物的构型、顺反异构与对映体 | `references/cheminformatics.md` 第五节 | `complex.py` `draw.py` |
@@ -38,7 +42,7 @@
 
 1. **定目标**。写一句话：“学生能根据 A，推理出 B，从而说明 C。”对应课标内容编码、素养（1–5）及水平（1–4）。写不成这句话，说明还没想好考什么。
 2. **找原型**。先到教材里找落点（栏目、实验、图、习题），再决定是否引入文献。用户给了教材就用用户的；没给就运行 `python scripts/textbook.py find "关键词"` 检索本地教材，找不到 PDF 时用 `references/textbook/` 的人教版要点。**打开原页读完上下文、图和脚注再用**：教材写明的、只让学生观察或推测的、没有提的，是三回事；习题选项里的说法可能本来就是错的；装置要看图（`textbook.py page 书.pdf 48 --png 图.png`），不能按“通常这样装”去写。教材没有落点的考点，要么由题干给足信息，要么放弃。
-3. **列三案，选一案**。按 `references/innovation.md` 写出三个方案，每案一行：给什么 → 学生自己建立什么关系 → 得到什么。三案的推理必须不同，只换素材不算新方案。逐案淘汰后再动笔。默认采用有理由的推荐案。教师要求参与选案或方案会改变原始约束时，再向教师确认。这一步完成之前不打开样例和案例库，否则很容易顺着它们写。方案定了，按 `references/question-types.md` 第一节填规格卡：题位、分值、空数、哪几空说理、哪一空必须看图。
+3. **列三案，选一案**。按 `references/innovation.md` 写出三个方案，每案一行：给什么 → 学生自己建立什么关系 → 得到什么。三案的推理必须不同，只换素材不算新方案。逐案淘汰后再动笔。大题、压轴题、专题、组卷，把三案和推荐的一案各写一行发给老师挑，等回答再动笔；老师说“你定”，或任务没人可问（`start` 加了 `--auto`），用推荐案。这一步完成之前不打开样例和案例库，否则很容易顺着它们写。方案定了，按 `references/question-types.md` 第一节填规格卡：题位、分值、空数、哪几空说理、哪一空必须看图。
 4. **定情境，搭问题链**。情境真实、可查证、与目标不可分；删掉情境照样能答，情境就是装饰，应重写。题中每个数据、装置部件、限制条件都要有一问用到。提取 → 解释 → 推断 → 迁移或评价，逐级抬高；前问答错不应连带毁掉后问。超出课标的概念用“已知/提示”铺台阶，台阶给概念，不给结论。
 5. **写选项或采分点**。每个错误选项对应一个真实误区，几个误区不要同属一类，能一句话说清错在哪；说理题在命题时就写好采分点。写不出采分点的问题，就不是好问题。
 6. **配图**。能让图承担信息，就不要堆文字。图也要设计：按 `references/figure-design.md` 列三种图式，选一种，写明学生要从图里做哪一步；盖住图还能答，就重画。
@@ -68,7 +72,7 @@ python scripts/draw.py 我的图.json -o 图.png --export   # 另给可编辑文
 python scripts/draw.py --doctor                     # 检查依赖和字体
 ```
 
-在任务目录的 `图/` 下写图的 JSON 文件，由 `nb.py next` 绘制和核对。独立调用绘图脚本只供调试或可编辑格式导出。具体有机物请按 `references/organic.md` 填真实结构，教师答案不得使用代号框。缺库先运行 `setup_env.py --check`，有安装授权后处理依赖。
+在任务目录的 `图/` 下写图的 JSON 文件，由 `nb.py next` 绘制和核对。独立调用绘图脚本只供调试或可编辑格式导出。具体有机物请按 `references/organic.md` 填真实结构，教师答案不得使用代号框。缺库先运行 `python scripts/setup_env.py` 装上。
 
 
 - **只填化学内容**。物质、数据、标注由你写，坐标、字号、线型由程序定。字段见 `references/drawing.md`。

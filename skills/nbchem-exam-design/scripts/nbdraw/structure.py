@@ -103,11 +103,36 @@ def _count(m):
     return c
 
 
+ALK = {3: "Li", 11: "Na", 19: "K"}
+
+
+def salt(m):
+    """钠盐按教材写成 —ONa、—COONa，氢氧化钠写成 NaOH：碱金属不画成 O—Na 键或游离的 Na+，并进相连氧原子的标签。
+    [Na]O、[Na+].[OH-]、[O-]c1ccccc1.[Na+] 都可以。其他写法照原样画。只改画法，分子式仍按 SMILES 计算。"""
+    M = [a for a in m.GetAtoms() if a.GetAtomicNum() in ALK]
+    if not M: return m
+    bound = [(a.GetIdx(), a.GetNeighbors()[0].GetIdx()) for a in M if a.GetDegree() == 1 and a.GetFormalCharge() == 0 and a.GetNeighbors()[0].GetAtomicNum() == 8]
+    free = [a.GetIdx() for a in M if a.GetDegree() == 0 and a.GetFormalCharge() == 1]
+    anion = [a.GetIdx() for a in m.GetAtoms() if a.GetAtomicNum() == 8 and a.GetFormalCharge() == -1 and not any(n.GetAtomicNum() in ALK for n in a.GetNeighbors())]
+    if len(bound) + len(free) != len(M) or len(free) != len(anion): return m
+    rw = Chem.RWMol(m); tag = {}
+    for k, o in bound + list(zip(free, anion)):
+        a = rw.GetAtomWithIdx(o); h = a.GetTotalNumHs(); el = ALK[rw.GetAtomWithIdx(k).GetAtomicNum()]
+        heavy = [n for n in a.GetNeighbors() if n.GetAtomicNum() not in ALK]
+        tag[o] = (el + "O" + "H" * h, el + "O" + "H" * h) if not heavy else ("O" + el, el + "O")
+        a.SetFormalCharge(0); a.SetNoImplicit(True); a.SetNumExplicitHs(0); a.SetNumRadicalElectrons(0)
+    for k, o in tag.items():
+        rw.GetAtomWithIdx(k).SetProp("_displayLabel", o[0]); rw.GetAtomWithIdx(k).SetProp("_displayLabelW", o[1])
+    for k in sorted([i for i, _ in bound] + free, reverse=True): rw.RemoveAtom(k)
+    out = rw.GetMol(); out.UpdatePropertyCache(strict=False); return out
+
+
 def load(item, core=None, mol=None):
     """item: SMILES 字符串或 {smiles 或 名称, 分子式, labels:{原子序号:文字}, abbr:bool, rotate:度, core:子结构, flip:bool}；mol：已解析好的分子（机理图保留氢原子时用）"""
     if isinstance(item, str):
         item = {"smiles": item}
     m = mol if mol is not None else parse(smiles_of(item)); verify(item, m)
+    if mol is None and not item.get("labels") and not item.get("numbers"): m = salt(m)
     for k, v in (item.get("labels") or {}).items():
         m.GetAtomWithIdx(int(k)).SetProp("_displayLabel", v)
         m.GetAtomWithIdx(int(k)).SetProp("_displayLabelW", v)
@@ -363,11 +388,15 @@ def draw_scheme(spec, out):
     rows: [[项, 项, ...], ...]；项为
       {"smiles":..,"label":"A","sub":"C_{8}H_{8}O"} 结构；{"box":"B","sub":"分子式"} 待推断的方框；{"text":"..."} 文字；{"plus":1}
       {"arrow":["上行1","上行2"],"below":["下行"],"rev":true(可逆),"len":最短长度} 箭头
-    directions: ["lr","rl",...] 每行方向（书写顺序始终按反应先后）；turns: [{"right":["试剂"]}, null] 行间竖直箭头。
+    turns: [{"arrow":["上方试剂"],"below":["下方条件"]}, ...] 行与行之间的一步。默认像高考卷那样逐行从左往右读：
+      这一步画在上一行末尾，下一行从左端的产物写起；写 "位置":"行首" 时画在下一行开头。
+    排法="折返"（或 directions 里有 "rl"）时偶数行从右往左，行间画竖直箭头，right/left 写在竖箭头两侧。
     """
     cv = Canvas(); fs = spec.get("fontsize", 9.5); gap = spec.get("gap", 7); info = []
-    rows, dirs = spec["rows"], spec.get("directions", [])
-    turns = spec.get("turns", [])
+    rows, dirs = spec["rows"], list(spec.get("directions", []))
+    turns = given = spec.get("turns", [])
+    snake = spec.get("排法") == "折返" or "rl" in dirs
+    if not snake: dirs = ["lr"] * len(rows)
     laid = []
     for r, row in enumerate(rows):
         its = []
@@ -376,7 +405,8 @@ def draw_scheme(spec, out):
             if "smiles" in it or "名称" in it:
                 m = load(it, spec.get("core")); p = picture(m, it)
                 info.append(dict(label=it.get("label"), **facts(it)))
-                it.update(kind="mol", a=p["a"], w=p["w"], h=p["h"], pic=p)
+                co = str(it["系数"]) if it.get("系数") else ""; cw = text_size(co, fs + 1)[0] + 0.8 if co else 0      # 方程式中的化学计量数
+                it.update(kind="mol", a=p["a"], w=p["w"] + cw, h=p["h"], pic=p, co=co, cw=cw)
             elif "box" in it:
                 it.update(kind="box", w=it.get("w", 40), h=it.get("h", 34))
             elif "arrow" in it:
@@ -390,6 +420,16 @@ def draw_scheme(spec, out):
                 it.update(kind="text", t=t, w=w, h=h)
             its.append(it)
         laid.append(its)
+    if not snake:           # 行间这一步改成横箭头，接在上一行末尾或下一行开头
+        for r, t in enumerate(turns[:len(laid) - 1]):
+            if not t: continue
+            L = t.get("arrow", t.get("right", [])); B = t.get("below", t.get("left", []))
+            L = [s for s in (L if isinstance(L, list) else [L]) if s]; B = [s for s in (B if isinstance(B, list) else [B]) if s]
+            tw = max([text_size(s, fs)[0] for s in L + B] + [0])
+            a = dict(kind="arrow", L=L, B=B, w=max(t.get("len", 44), tw + 14), h=0, rev=t.get("rev"))
+            if t.get("位置") == "行首": laid[r + 1].insert(0, a)
+            else: laid[r].append(a)
+        turns = []
 
     def foot(it):   # 结构下方标签高度
         n = (1 if it.get("label") else 0) + (str(it.get("sub")).count("\n") + 1 if it.get("sub") else 0)
@@ -403,7 +443,7 @@ def draw_scheme(spec, out):
         dn = max([i["h"] / 2 + foot(i) for i in its] + [len(i.get("B", [])) * fs * 1.35 + 3 for i in its])
         turn = turns[r - 1] if r and r - 1 < len(turns) else None
         if r:
-            y -= (spec.get("turn_len", 34) if turn else 16)
+            y -= (spec.get("turn_len", 34) if turn else spec.get("row_gap", 14))
         cy = y - up
         if r and turn and prev_end:       # 竖直箭头落在上一行末项正下方
             f = its[0]
@@ -413,7 +453,8 @@ def draw_scheme(spec, out):
         for it in its:
             w = it["w"]; cx = x + w / 2 if d == "lr" else x - w / 2
             if it["kind"] == "mol":
-                put(cv, it["a"], cx, cy, w, it["h"], it["pic"])
+                cw = it["cw"]; put(cv, it["a"], cx + cw / 2, cy, w - cw, it["h"], it["pic"])
+                if cw: cv.text(cx - w / 2 + (cw - 0.8) / 2, cy, it["co"], fs + 1)
             elif it["kind"] == "box":
                 import matplotlib.pyplot as plt
                 cv.patch(plt.Rectangle((cx - w / 2, cy - it["h"] / 2), w, it["h"], fill=False, lw=0.9, ls="--" if it.get("dashed", True) else "-"),
@@ -451,4 +492,4 @@ def draw_scheme(spec, out):
         prev_end = (its[-1]["cx"], its[-1]["bot"])
         y = cy - dn
     import orgchem
-    return cv.save(out, spec.get("dpi", 400)), info + orgchem.route(rows, turns)
+    return cv.save(out, spec.get("dpi", 400)), info + orgchem.route(rows, given)

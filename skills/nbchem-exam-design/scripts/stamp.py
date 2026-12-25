@@ -10,6 +10,21 @@ import xml.etree.ElementTree as ET
 SIG, KEY = b"\x89PNG\r\n\x1a\n", b"NBchem"
 
 
+_PAINT = []
+
+
+def painter():
+    """画图程序与结构名称表的指纹。画法修正以后，按旧画法画的图要重画，不能凭说明书没改就沿用。"""
+    if _PAINT: return _PAINT[0]
+    import os
+    r = os.path.dirname(os.path.abspath(__file__)); h = hashlib.sha256()
+    F = [os.path.join(r, "draw.py")] + [os.path.join(r, "nbdraw", f) for f in sorted(os.listdir(os.path.join(r, "nbdraw"))) if f.endswith(".py")] + [os.path.join(r, "..", "assets", "data", "molecules.csv")]
+    for f in F:
+        if os.path.exists(f):
+            with open(f, "rb") as x: h.update(x.read())
+    _PAINT.append(h.hexdigest()[:12]); return _PAINT[0]
+
+
 def canon(x): return hashlib.sha256(json.dumps(x, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()[:16]
 
 

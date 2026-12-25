@@ -34,12 +34,11 @@
   ],
   "turns": [
     {
-      "right": [
+      "核据": "题给已知：Ar—OCH3 与 HI 共热生成 Ar—OH 和 CH3I",
+      "arrow": [
         "HI",
         "△"
-      ],
-      "核据": "题给已知：Ar—OCH3 与 HI 共热生成 Ar—OH 和 CH3I"
+      ]
     }
-  ],
-  "turn_len": 42
+  ]
 }
