@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import subprocess
 import sys
 from xml.sax.saxutils import escape
 from xml.etree import ElementTree as ET
@@ -36,6 +37,22 @@ def font_env(folder):
     return {"FONTCONFIG_FILE":str(config)}
 
 
+def paper_profile(folder):
+    """仅供本次转换用的新目录。部分版本会将所有内嵌公式放大到 12 磅。"""
+    profile = Path(folder) / "lo"
+    user = profile / "user"
+    user.mkdir(parents=True, exist_ok=True)
+    cfg = user / "registrymodifications.xcu"
+    if not cfg.exists():
+        cfg.write_text(
+            '<oor:items xmlns:oor="http://openoffice.org/2001/registry">'
+            '<item oor:path="/org.openoffice.Office.Math/StandardFormat">'
+            '<prop oor:name="BaseSize" oor:op="fuse"><value>10</value></prop>'
+            '<prop oor:name="IndexSize" oor:op="fuse"><value>60</value></prop>'
+            '</item></oor:items>', encoding="utf-8")
+    return profile
+
+
 def missing(chars):
     """get_text 能提取出汉字不等于字形可见。排查大量 .notdef、同一字形重复、明显字形缺失。"""
     cjk=[(u,f,g) for u,f,g in chars if 0x3400<=u<=0x9fff]
@@ -44,6 +61,33 @@ def missing(chars):
     return (sum(g==0 for _,_,g in cjk)>=max(4,len(cjk)*.25)
             or len({u for u,_,_ in cjk})>=12 and len(count)<len({u for u,_,_ in cjk})*.3
             or len(cjk)>=25 and count.most_common(1)[0][1]>len(cjk)*.85)
+
+
+def _trace_problem(doc, start, stop):
+    for i in range(start, stop):
+        page = doc[i]
+        if not hasattr(page, "get_texttrace"): continue
+        chars = ((ch[0], run["font"], ch[1]) for run in page.get_texttrace() for ch in run["chars"])
+        if missing(chars):
+            return f"第 {i+1} 页可能缺少中文字形，请核对导出环境的中文字体"
+    return ""
+
+
+def _glyphs(doc, path):
+    """长卷按页检查。部分旧解释器上的 PyMuPDF 连续取大量字形后会在进程退出时崩溃。"""
+    if sys.version_info >= (3, 12):
+        return _trace_problem(doc, 0, len(doc))
+    # 只给本地子进程传 PDF 路径和页码。必须正常退出且返回结果，异常时不放行为通过。
+    for start in range(0, len(doc), 4):
+        end = min(start + 4, len(doc))
+        cmd = [sys.executable, "-B", "-X", "utf8", str(Path(__file__).resolve()),
+               "--glyphs", str(Path(path).resolve()), str(start), str(end)]
+        check = subprocess.run(cmd, capture_output=True, timeout=60, text=True, encoding="utf-8", errors="replace")
+        if check.returncode or not check.stdout.strip():
+            return f"第 {start+1} 至 {end} 页的字形检查未正常完成，请核对 PDF 和 PyMuPDF 环境"
+        if check.stdout.strip() != "OK":
+            return check.stdout.strip()[:150]
+    return ""
 
 
 def pdf_problem(pdf, docx=None):
@@ -57,10 +101,8 @@ def pdf_problem(pdf, docx=None):
             total=0
             for page in doc:
                 total+=len(re.findall(r"[\u3400-\u9fff]",page.get_text()))
-                if hasattr(page,"get_texttrace"):
-                    chars=((ch[0],v["font"],ch[1]) for v in page.get_texttrace() for ch in v["chars"])
-                    if missing(chars):
-                        return f"{Path(pdf).name} 第 {page.number+1} 页可能缺少中文字形，请核对导出环境的中文字体"
+            problem = _glyphs(doc, pdf)
+            if problem: return f"{Path(pdf).name} {problem}"
             if docx and Path(docx).is_file():
                 with ZipFile(docx) as z:
                     raw=ET.fromstring(z.read("word/document.xml"))
@@ -71,3 +113,8 @@ def pdf_problem(pdf, docx=None):
     except Exception as e:
         return "无法核对 PDF 中文显示 "+type(e).__name__+" "+str(e)[:100]
     return ""
+
+if __name__ == "__main__" and len(sys.argv) == 5 and sys.argv[1] == "--glyphs":
+    import pymupdf
+    with pymupdf.open(sys.argv[2]) as doc:
+        print(_trace_problem(doc, int(sys.argv[3]), int(sys.argv[4])) or "OK")

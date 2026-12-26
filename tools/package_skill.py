@@ -40,7 +40,7 @@ def build():
         archive = temp / (SKILL.name + '.zip')
         with ZipFile(archive, 'w') as z:
             for name, path, mode in files():
-                entry = ZipInfo(f'{SKILL.name}/{name}', (2026, 12, 25, 0, 0, 0))
+                entry = ZipInfo(f'{SKILL.name}/{name}', (2026, 12, 26, 0, 0, 0))
                 entry.create_system = 3
                 entry.external_attr = (S_IFREG | mode) << 16
                 z.writestr(entry, path.read_bytes(), compress_type=ZIP_DEFLATED, compresslevel=6)

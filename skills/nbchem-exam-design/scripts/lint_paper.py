@@ -14,8 +14,8 @@ QN = re.compile(r"^\s*(\d{1,2})\s*[．.、]\s*(?!\d)(\S.*)")
 
 
 def emphasized(path):
-    """docx 中含着重号(w:em)且标在“不/错误”等字上的段落文本集合；非 docx 返回 None。"""
-    if not path.lower().endswith(".docx"): return None
+    """docx 中含下着重号(w:em underDot)且标在“不/错误”等字上的段落文本集合；非 docx 返回 None。"""
+    if not str(path).lower().endswith(".docx"): return None
     import zipfile, xml.etree.ElementTree as ET
     from readdoc import W, _para
     R = set()
@@ -23,14 +23,98 @@ def emphasized(path):
         for p in ET.fromstring(z.read("word/document.xml")).iter(W + "p"):
             for r in p.iter(W + "r"):
                 pr = r.find(W + "rPr")
-                if pr is not None and pr.find(W + "em") is not None and pr.find(W + "em").get(W + "val") != "none" and re.search("[不错误]", "".join(t.text or "" for t in r.iter(W + "t"))):
+                if pr is not None and pr.find(W + "em") is not None and pr.find(W + "em").get(W + "val") == "underDot" and re.search("[不错误]", "".join(t.text or "" for t in r.iter(W + "t"))):
                     R |= {re.sub(r"\s", "", x) for x in _para(p).split("\n")}
     return R
 
 
+def position_errors(path):
+    """复核成品本身。新版排版器明确写出的属性必须保留，不根据源稿里有图就判定居中。"""
+    if not str(path).lower().endswith(".docx"): return []
+    from zipfile import ZipFile
+    import xml.etree.ElementTree as ET
+    from readdoc import W, M
+    wp = "{http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing}"
+    a = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
+    rel = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
+    def val(el, key):
+        v = el.find(key)
+        return v.get(W + "val", "") if v is not None else ""
+    out = []
+    serial = []
+    def mode(r):
+        node = r.find(f"{W}rPr/{W}vertAlign")
+        return node.get(W + "val") if node is not None else None
+    with ZipFile(path) as z:
+        tree = ET.fromstring(z.read("word/document.xml"))
+        files = set(z.namelist())
+        assets = {}
+        if "word/_rels/document.xml.rels" in files:
+            assets = {i.get("Id"): "word/" + i.get("Target", "") for i in ET.fromstring(z.read("word/_rels/document.xml.rels"))
+                      if i.get("Target","").startswith("media/")}
+        for i, p in enumerate(tree.iter(W + "p"), 1):
+            label = f"第 {i} 段"
+            visible = "".join(t.text or "" for t in p.iter(W + "t")).strip()
+            if visible: label += "“" + visible[:16] + "”"
+            # 只查同一基字后的相邻数字下标、离子电荷。不可跨过括号、空格、图或公式。
+            children = list(p)
+            for base_run, low, high in zip(children, children[1:], children[2:]):
+                if any(x.tag != W + "r" for x in (base_run, low, high)): continue
+                if mode(low) != "subscript" or mode(high) != "superscript": continue
+                a, n, q = ["".join(x.text or "" for x in r.findall(W + "t")) for r in (base_run, low, high)]
+                base = re.search(r"[A-Za-z]+$|[)\]]$", a)
+                if base and n.isdigit() and re.fullmatch(r"\d*[+−-]", q):
+                    serial.append(base.group() + "_{" + n + "}^{" + q + "}")
+            # 横排中文使用原生下着重号。dot/circle 等都是上方标记。
+            if any(em.get(W+"val") not in ("none","underDot") for em in p.iter(W+"em")):
+                out.append(label + "的着重号在字上方，应逐字放在下方")
+            elif re.search(r"(?:下列|以下)", visible) and not OPT.match(visible) and not visible.startswith(("解析","答案","答：")):
+                glyphs, below = [], []
+                for r in p.iter(W+"r"):
+                    content = "".join(x.text or "" for x in r.findall(W+"t"))
+                    glyphs.append(content)
+                    below.extend([val(r, W+"rPr/"+W+"em") == "underDot"] * len(content))
+                for m in re.finditer(r"(?:下列|以下)[^。！？；\n\[\]“”]{0,60}?(不正确|错误|不合理|不符合|不能达到)(?=的(?:是|有|一项))", "".join(glyphs)):
+                    if not all(below[m.start(1):m.end(1)]):
+                        out.append(label + "中「" + m.group(1) + "」的下着重号不完整")
+            shapes = list(p.iter(wp + "inline"))
+            if shapes and (visible or p.find(M+"oMath") is not None):
+                if val(p, W+"pPr/"+W+"textAlignment") != "center":
+                    out.append(label + "的行内图未按文字中线居中")
+                spacing = p.find(W+"pPr/"+W+"spacing")
+                if spacing is not None and spacing.get(W+"lineRule") == "exact":
+                    h = spacing.get(W+"line", "")
+                    if h.isdigit() and any(int(x.get("cy") or 0) > int(h) * 635 for c in shapes for x in c.findall(wp+"extent") if x.get("cy","").isdigit()):
+                        out.append(label + "的固定行距小于行内图高度，图可能被截断")
+                for c in shapes:
+                    img = c.find(".//"+a+"blip")
+                    file = assets.get(img.get(rel+"embed")) if img is not None else None
+                    if not file or file not in files or not file.lower().endswith(".png"): continue
+                    import stamp
+                    if (stamp.read(z.read(file)) or {}).get("类型") == "orbital":
+                        pad = c.find(".//"+a+"srcRect")
+                        if pad is None or not pad.get("t","").startswith("-"):
+                            out.append(label + "的轨道框未对准文字中线，注意框下方的能级标签")
+                            break
+            for ruby in p.iter(W+"ruby"):
+                core = "".join(x.text or "" for x in ruby.findall(f"{W}rubyBase//{W}t"))
+                if not re.fullmatch(r"[═⇌→⟶─]+",core): continue
+                pr = ruby.find(W+"rubyPr")
+                if pr is None: continue
+                sz, rise = val(pr, W+"hpsBaseText"), val(pr, W+"hpsRaise")
+                if (sz.isdigit() and int(sz)>17) or (rise.isdigit() and int(rise)>16):
+                    out.append(label + "的反应条件可能过高，请用新版重排并查看等号上沿")
+            for obj in p.iter(M+"sSubSup"):
+                settings = obj.find(M+"sSubSupPr/"+M+"alnScr")
+                if settings is not None and settings.get(M+"val") in ("0","false","off"):
+                    out.append(label + "的上下角标未设同列对齐")
+    if serial: out.append(f"发现 {len(serial)} 处离子下标和电荷分成前后两段，如 {serial[0]}。请核对两者是否同列，必要时用新版重新排版。")
+    return list(dict.fromkeys(out))
+
+
 def typography(path):
     """逐个 run 查西文字体、Unicode 上下标、物理量斜体。"""
-    if not path.lower().endswith(".docx"): return []
+    if not str(path).lower().endswith(".docx"): return []
     import zipfile, xml.etree.ElementTree as ET
     from collections import Counter
     from readdoc import W
@@ -58,7 +142,7 @@ def typography(path):
     for a, n in bad.most_common(5): out.append(f"西文字体不是 Times New Roman：{a} 共 {n} 个字符，如 “{ex[a]}”")
     if uni: out.append(f"使用了 Unicode 上下标字符 {len(uni)} 处（字形与正文不一致，应改为格式上下标），如 “{uni[0]}”")
     if ital: out.append(f"平衡常数符号未用斜体 {len(ital)} 处，如 {', '.join(dict.fromkeys(ital))}（物理量符号用斜体，下标说明文字用正体）")
-    return out
+    return out + position_errors(path)
 
 
 def teaching(path, T, K):
@@ -116,8 +200,8 @@ def examine(paper, key=None, total=None, say=print):
             stem = re.split(r"(?:^|\s)A\s*[．.、]", t)[0]
             if re.search(r"(?:不正确|错误|不合理|不能达到|不符合)的?(?:是|有)", stem):
                 ln_neg = next((x for x in stem.split("\n") if re.search(r"不正确|错误|不合理|不能达到|不符合", x)), "")
-                if EM is None: ask.append(f"第{q}题为否定式设问，确认“不/错误”已加着重号")
-                elif re.sub(r"\s", "", ln_neg) not in EM: ask.append(f"第{q}题为否定式设问，但“不/错误”没有加着重号")
+                if EM is None: ask.append(f"第{q}题为否定式设问，确认否定词逐字加下着重号")
+                elif re.sub(r"\s", "", ln_neg) not in EM: ask.append(f"第{q}题为否定式设问，否定词未使用下着重号")
     # 单位、符号
     pats = [(r"\d\s*(?:KJ|Kj|kj)\b|(?<![A-Za-z])K[Jj](?=\s*[/·•mM])", "能量单位应为 kJ", 1), (r"(?<![A-Za-z])CL(?![A-Za-z])|(?<=[a-z\d}])CL", "氯元素符号应为 Cl", 1), (r"(?<![A-Za-z])(?:NACL|HCL|AGCL|NAOH|BACL)", "元素符号大小写错误", 1),
             (r"\d\s*(?:Mol|MOL)(?![A-Za-z])|mol/l(?![A-Za-z])|mol·l", "物质的量浓度单位应写 mol/L 或 mol·L⁻¹", 1), (r"\d\s*ml(?![A-Za-z])", "体积单位建议统一写 mL", 0), (r"\d\s*(?:Pm|PM|NM)(?![A-Za-z])", "长度单位应为 pm、nm", 1), (r"(?<![\d.])\d+\s*[°º]\s*c(?![A-Za-z])", "温度单位应为 ℃", 1), (r"\d\s*[Kk][Pp]A|\d\s*KPa", "压强单位应为 kPa", 1),

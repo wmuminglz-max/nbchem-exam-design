@@ -20,11 +20,22 @@ NBchem 化学团队办了三届联考。一道题从哪里立意，在哪里设�
 
 ![把三届联考的命题智慧，蒸馏成一个 Skill。原料是联考经验、课程标准和五册教材，产物是一套能反复使用的命题方法。](docs/images/distill.png)
 
-## 2.1.2 更新清单
+## 2.1.3 更新清单
 
 以下汇总 1.1.0 以来的变化。[分版本记录](CHANGELOG.md)　·　[WorkBuddy 安装与改题](docs/workbuddy.md)　·　[下载练习包](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/docs/examples/workbuddy-practice.zip)
 
 ### 试卷排版
+
+- **行内图居中**　电子式中的原子、轨道图中的方框对齐选项文字的中线，2s、2p 标签留在框下。
+- **离子角标**　CO₃²⁻、SO₄²⁻、NH₄⁺ 的下标和电荷从同一列起排。Word 里仍可编辑。
+- **反应条件**　“电解”下移，居中贴近等号。双条件分列在反应符号上下。
+- **着重号**　“不正确”等否定词逐字加下点。检查学生卷、教师卷是否有漏点或上点。
+
+<img src="docs/images/ion-layout.png" width="530" alt="水的电子式、基态碳原子的轨道表示式与正文居中，另有五种离子和三条方程式排版示例">
+
+[可编辑的 Word 样张](docs/examples/ion-layout.docx)　·　[打印版 PDF](docs/examples/ion-layout.pdf)
+
+### 路线与结构式
 
 - **合成路线**　默认逐行从左向右排。换行处用横箭头标注反应条件，支路汇合时可选折返。
 - **师生两版**　学生卷只隐去待推结构。教师卷画全结构式，字母仅作编号。
@@ -107,7 +118,7 @@ NBchem 化学团队办了三届联考。一道题从哪里立意，在哪里设�
 
 [保存高清三码图](docs/images/nbchem-download.png)　·　[国内安装包](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@latest/dist/nbchem-exam-design.zip)　·　[国内教师手册](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@latest/docs/teacher-guide.pdf)　·　[校验值](dist/SHA256SUMS)
 
-微信内打不开时，请复制相应链接到浏览器。新图的安装包和教师手册跟随最新正式版。已分享的[安装包原链接](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/dist/nbchem-exam-design.zip)和[教师手册原链接](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/docs/teacher-guide.pdf)继续保留。若遇到缓存，可用 [GitHub 最新版](https://github.com/wmuminglz-max/nbchem-exam-design/releases/latest/download/nbchem-exam-design.zip) 或[国内 v2.1.2 备用下载](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@v2.1.2/dist/nbchem-exam-design.zip)。旧版带 `@e046077e` 的二维码固定在 1.1.0，请改用上图。
+微信内打不开时，请复制相应链接到浏览器。新图的安装包和教师手册跟随最新正式版。已分享的[安装包原链接](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/dist/nbchem-exam-design.zip)和[教师手册原链接](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/docs/teacher-guide.pdf)继续保留。若遇到缓存，可用 [GitHub 最新版](https://github.com/wmuminglz-max/nbchem-exam-design/releases/latest/download/nbchem-exam-design.zip) 或[国内 v2.1.3 备用下载](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@v2.1.3/dist/nbchem-exam-design.zip)。旧版带 `@e046077e` 的二维码固定在 1.1.0，请改用上图。
 
 **2. 安装并新建会话。** 一个 ZIP 适用于 WorkBuddy、Claude Code 和 Codex。
 

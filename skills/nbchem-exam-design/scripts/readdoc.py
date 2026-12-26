@@ -8,12 +8,29 @@ import xml.etree.ElementTree as ET
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"; M = "{http://schemas.openxmlformats.org/officeDocument/2006/math}"
 
 
+def _condition(op, upper, lower=""):
+    """只识别化学反应的连接符。普通拼音、极限公式保留原来的读法。"""
+    tok = op.strip()
+    if re.fullmatch("[═=]+", tok): sym = "="
+    elif re.fullmatch("[─━]*[→⟶]", tok): sym = "→"
+    elif tok == "⇌": sym = "⇌"
+    else: return None
+    upper, lower = upper.strip(), lower.strip()
+    if not (upper or lower): return sym
+    return sym + "[" + upper + ("|" + lower if lower else "") + "]" + sym
+
+
 def _run(r):
     pr = r.find(W + "rPr"); va = pr.find(W + "vertAlign") if pr is not None else None; mode = va.get(W + "val") if va is not None else ""; out = ""
     if not mode and pr is not None and pr.find(W + "position") is not None:      # 有人用“提升/降低”代替上下标
         v = int(pr.find(W + "position").get(W + "val") or 0); mode = "superscript" if v >= 4 else "subscript" if v <= -4 else ""
     for c in r:
         if c.tag == W + "t": out += c.text or ""
+        elif c.tag == W + "ruby":
+            def value(key):
+                return "".join(t.text or "" for t in c.findall(f"{W}{key}//{W}t"))
+            base = value("rubyBase")
+            out += _condition(base, value("rt")) or base
         elif c.tag == W + "tab": out += "\t"
         elif c.tag in (W + "br", W + "cr"): out += "\n"
         elif c.tag == W + "sym": out += "▲" if (c.get(W + "char") or "").upper().endswith("70") else "□"
@@ -30,6 +47,15 @@ def _math(e):
     t = e.tag
     if t == M + "t": return e.text or ""
     def g(n): x = e.find(M + n); return _math(x) if x is not None else ""
+    if t in (M + "limUpp", M + "limLow"):
+        up = g("lim") if t == M + "limUpp" else ""
+        down = g("lim") if t == M + "limLow" else ""
+        inner = e.find(f"{M}e/{M}limLow") if up else None
+        if inner is not None and inner.find(M + "e") is not None and inner.find(M + "lim") is not None:
+            op, down = _math(inner.find(M + "e")), _math(inner.find(M + "lim"))
+        else: op = g("e")
+        marked = _condition(op, up, down)
+        if marked is not None: return marked
     if t == M + "f": return f"({g('num')})/({g('den')})"
     if t == M + "sSub": return f"{g('e')}_{{{g('sub')}}}"
     if t == M + "sSup": return f"{g('e')}^{{{g('sup')}}}"
@@ -64,17 +90,39 @@ def _body(b):
 
 def _page(p):
     """PDF 一页的文字；字号明显偏小且基线偏移的，标为上标或下标。"""
-    out = []
+    lines = []
     for b in p.get_text("dict")["blocks"]:
         for l in b.get("lines", []):
-            sp = [x for x in l["spans"] if x["text"]]; body = [x for x in sp if x["text"].strip()]
-            if not body: continue
-            big = max(x["size"] for x in body); y = max((x for x in body if x["size"] > .9 * big), key=lambda x: len(x["text"]))["origin"][1]; t = ""
-            for x in sp:
-                d = x["origin"][1] - y; w = x["text"]
-                if x["size"] < .82 * big and abs(d) > .08 * big and w.strip() and not re.search(r"[\u4e00-\u9fff]", w): t += ("_{" if d > 0 else "^{") + w.strip() + "}"
-                else: t += w
-            out.append(t)
+            sp = [x for x in l["spans"] if x["text"]]
+            if not sp or not any(x["text"].strip() for x in sp): continue
+            # 同一角标列的电荷常被 PDF 解析为另一行。仅合并同起点、同字号的数目和电荷。
+            if lines:
+                a, v = lines[-1][-1], sp[0]
+                x, y = a["origin"]; u, w = v["origin"]; h = a["size"]
+                if (a["text"].strip().isdigit() and re.fullmatch(r"\d*[+−-]", v["text"].strip())
+                        and abs(u - x) < .15 * h and abs(v["size"] - h) < .1 * h
+                        and .4 * h < y - w < 1.65 * h):
+                    lines[-1].extend(sp)
+                    continue
+            lines.append(sp)
+    out = []
+    for sp in lines:
+        body = [x for x in sp if x["text"].strip()]
+        big = max(x["size"] for x in body)
+        # 中西文混排时宋体的基线有时比西文低，角标要与化学式本身比较。
+        large = [x for x in body if x["size"] > .9 * big]
+        latin = [x for x in large if re.search(r"[A-Za-z]", x["text"])]
+        y = max(latin or large, key=lambda x: len(x["text"]))["origin"][1]
+        t = ""
+        for x in sp:
+            w = x["text"]
+            # 单标与成对角标混排时，按最近基字的基线判断，防止漏记 Cr₂O₇²⁻ 的第一个 2。
+            if x["size"] > .9 * big and re.search(r"[A-Za-z]", w): y = x["origin"][1]
+            d = x["origin"][1] - y
+            if x["size"] < .82 * big and abs(d) > .08 * big and w.strip() and not re.search(r"[\u4e00-\u9fff]", w):
+                t += ("_{" if d > 0 else "^{") + w.strip() + "}"
+            else: t += w
+        out.append(t)
     return "\n".join(out) + "\n"
 
 

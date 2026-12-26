@@ -47,3 +47,345 @@ class Rendering(unittest.TestCase):
     def test_path_priority(self):
         with patch.object(render.shutil,"which",return_value="/测试目录 有空格/soffice"):
             self.assertEqual(render.office(),"/测试目录 有空格/soffice")
+
+
+class PairedScripts(unittest.TestCase):
+    """排版与读回用同一组离子，分别检查内容、位置与错例。"""
+    def setUp(self):
+        import build_paper
+        self.bp = build_paper
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.base = Path(self.tmp.name)
+
+    def word(self, src, teacher=False):
+        import readdoc
+        from zipfile import ZipFile
+        style = self.bp.STYLES["zhejiang"]
+        dest = self.base / "试卷.docx"
+        blocks, _ = self.bp.parse(self.bp.edition(src, teacher).splitlines(), 41.5)
+        self.bp.to_docx(blocks, str(dest), style, str(self.base), "化学")
+        with ZipFile(dest) as archive:
+            self.assertFalse(any(f.startswith("word/media/") for f in archive.namelist()))
+            xml = ET.fromstring(archive.read("word/document.xml"))
+        return xml, readdoc.read(str(dest))
+
+    def test_ion_equation_roundtrip(self):
+        from readdoc import M
+        from chemcheck import parse
+        raw = "ce{HCO3^-} + ce{OH^-} = ce{CO3^2-} + ce{H2O}"
+        xml, text = self.word(raw)
+        self.assertEqual(text, "HCO_{3}^{−} + OH^{−} ══ CO_{3}^{2−} + H_{2}O")
+        self.assertEqual(parse(text.split("══ ")[1].split(" + ")[0]), ({"C": 1, "O": 3}, -2))
+        pairs = list(xml.iter(M + "sSubSup"))
+        self.assertEqual(len(pairs), 2)
+        for pair in pairs:
+            self.assertEqual(pair.find(f"{M}sSubSupPr/{M}alnScr").get(M + "val"), "1")
+            self.assertEqual(len(list(pair.iter(M + "nor"))), 3)
+        self.assertEqual([x.text for x in pairs[-1].iter(M + "t")], ["CO","3","2−"])
+
+    def test_four_input_forms(self):
+        import readdoc
+        forms = ["ce{CO3^2-}", "CO_{3}^{2-}", "CO₃²⁻", "CO^{2−}_{3}"]
+        xml, text = self.word("\n".join(c + ". " + a for c, a in zip("ABCD", forms)))
+        self.assertEqual(len(list(xml.iter(readdoc.M + "sSubSup"))), 4)
+        self.assertEqual(text.count("CO_{3}^{2−}"), 4)
+
+    def test_no_cross_group_or_single(self):
+        from readdoc import M
+        xml, text = self.word("ce{[Fe(CN)6]^3-} ce{Fe^3+} ce{H2O} ce{CuSO4·5H2O} CO_{3} ^{2−}")
+        self.assertEqual(list(xml.iter(M + "sSubSup")), [])
+        self.assertEqual(text, "[Fe(CN)_{6}]^{3−} Fe^{3+} H_{2}O CuSO_{4}·5H_{2}O CO_{3} ^{2−}")
+
+    def test_coefficient_and_multiple_sites(self):
+        from readdoc import M
+        xml, text = self.word("ce{2NH4^+}、ce{Cr2O7^2-}、ce{Al(OH)4^-}")
+        self.assertEqual(text, "2NH_{4}^{+}、Cr_{2}O_{7}^{2−}、Al(OH)_{4}^{−}")
+        self.assertEqual([p.find(f"{M}e/{M}r/{M}t").text for p in xml.iter(M+"sSubSup")], ["NH","O",")"])
+
+    def test_stacked_width(self):
+        w = self.bp.width
+        self.assertAlmostEqual(w("ce{CO3^2-}"), w("CO^{2−}"))
+        self.assertAlmostEqual(w("X_{12}^{+}"), w("X_{12}"))
+        self.assertGreater(w("CO_{3} ^{2−}"), w("ce{CO3^2-}"))
+
+    def test_mixed_styles(self):
+        from readdoc import M, W
+        xml, text = self.word("<b>M_{2}^{<i>n</i>+}</b>")
+        self.assertEqual(text, "M_{2}^{n+}")
+        self.assertEqual(len(list(xml.iter(W+"i"))), 1)
+        self.assertEqual(len(list(xml.iter(M+"sSubSup"))), 1)
+        self.assertGreaterEqual(len(list(xml.iter(W+"b"))), 3)
+
+    def test_tables_and_answer_mask(self):
+        from readdoc import M
+        s = "| 名称 | 符号 |\n| --- | --- |\n| 硫酸根 | ce{SO4^2-} |\n填入 [[ce{NH4^+}]]。"
+        student, body = self.word(s)
+        key, solution = self.word(s, True)
+        self.assertEqual(len(list(student.iter(M+"sSubSup"))), 1)
+        self.assertEqual(len(list(key.iter(M+"sSubSup"))), 2)
+        self.assertIn("▲", body)
+        self.assertNotIn("NH", body)
+        self.assertIn("NH_{4}^{+}", solution)
+
+    def test_html_grid_same_cell(self):
+        h = self.bp.Html(self.bp.STYLES["zhejiang"], self.tmp.name, "")
+        html = h.rich("ce{HCO3^-} + ce{OH^-} = ce{CO3^2-} + ce{H2O}")
+        self.assertEqual(html.count('class="scripts"'), 2)
+        self.assertIn('<sub>3</sub><sup>2−</sup>', html)
+        self.assertIn("grid-area:1/1;justify-self:start", h.page([]))
+        self.assertIn("OH<sup>−</sup>", html)
+
+    def test_read_pdf_charges(self):
+        import readdoc
+        def span(text, size, x, y):
+            return dict(text=text, size=size, origin=(x,y))
+        lines = [[span("加入足量",10,0,12),span("CO",10,41,10),span("3",6,55,12)],
+                 [span("2−",6,55,6)], [span("2",10,0,28)]]
+        class Page:
+            def get_text(self, _):
+                return {"blocks":[{"lines":[{"spans":s} for s in lines]}]}
+        self.assertEqual(readdoc._page(Page()),"加入足量CO_{3}^{2−}\n2\n")
+        lines[1][0]["origin"] = (10,6)
+        self.assertIn("_{3}\n2−", readdoc._page(Page()))
+
+    def test_lint_old_word_and_new(self):
+        import lint_paper
+        from docx import Document
+        doc = Document()
+        p = doc.add_paragraph("CO")
+        p.add_run("3").font.subscript = True
+        p.add_run("2−").font.superscript = True
+        f = str(self.base/"试卷.docx")
+        doc.save(f)
+        self.assertTrue(any("同列" in msg for msg in lint_paper.typography(f)))
+        self.word("ce{CO3^2-} ce{[Fe(CN)6]^3-} ce{Fe^2+} ce{H2O}")
+        self.assertEqual(lint_paper.typography(f), [])
+
+    def test_temporary_math_settings(self):
+        f = render.paper_profile(self.base) / "user" / "registrymodifications.xcu"
+        self.assertEqual(ET.parse(f).findtext(".//value"), "10")
+        f.write_text("保留已有配置", encoding="utf-8")
+        render.paper_profile(self.base)
+        self.assertEqual(f.read_text(encoding="utf-8"), "保留已有配置")
+
+    def picture(self, kind="orbital", name="图.png"):
+        from PIL import Image
+        import stamp
+        path = self.base / name
+        Image.new("RGB", (280, 156), "white").save(path, dpi=(288,288))
+        stamp.write(str(path), {"类型":kind, "版本":"通用"})
+        return path
+
+    def word_picture(self, src):
+        from zipfile import ZipFile
+        blocks, _ = self.bp.parse(src.splitlines(), 41.5)
+        dest = self.base/"配图.docx"
+        self.bp.to_docx(blocks, str(dest), self.bp.STYLES["zhejiang"], self.tmp.name, "化学")
+        with ZipFile(dest) as z:
+            return ET.fromstring(z.read("word/document.xml")), str(dest)
+
+    def test_inline_lewis_and_orbital(self):
+        import stamp, lint_paper
+        from readdoc import W
+        self.picture("lewis", "电子式.png")
+        self.picture()
+        doc, path = self.word_picture("A. 水\nB. 电子式为 ![](电子式.png){cm=2.4}\nC. 轨道表示式为 ![](图.png){cm=2.1}\nD. 二氧化碳")
+        self.assertEqual([c.get(W+"val") for c in doc.iter(W+"textAlignment")], ["center","center"])
+        self.assertEqual([c.get(W+"lineRule") for c in doc.iter(W+"spacing") if c.get(W+"line")],["atLeast","atLeast"])
+        pads = [int(c.get("t")) for c in doc.iter() if c.tag.endswith("}srcRect")]
+        self.assertLess(pads[1], pads[0])
+        self.assertEqual([c["戳"]["类型"] for c in stamp.in_docx(path)], ["lewis","orbital"])
+        self.assertEqual(lint_paper.position_errors(path), [])
+
+    def test_inline_unequal_heights(self):
+        self.picture()
+        self.picture("lewis", "电子.png")
+        doc, _ = self.word_picture("比较 ![](图.png){cm=1.8} 和 ![](电子.png){cm=2.25}。")
+        heights = [int(c.get("cy")) for c in doc.iter() if c.tag.endswith("}extent")]
+        self.assertEqual(len(heights), 2)
+        self.assertLessEqual(abs(heights[0]-heights[1]),1)
+
+    def test_standalone_graph_unchanged(self):
+        from readdoc import W
+        self.picture()
+        xml,_ = self.word_picture("![第3题图](图.png){cm=4.2}")
+        self.assertIsNone(xml.find(".//"+W+"textAlignment"))
+        self.assertFalse(any(c.tag.endswith("}srcRect") for c in xml.iter()))
+        self.assertEqual(xml.find(".//"+W+"jc").get(W+"val"),"center")
+
+    def test_orbital_axis_only_with_valid_origin(self):
+        f = self.picture()
+        self.assertTrue(.31 < self.bp.picture_axis(f) < .34)
+        self.assertEqual(self.bp.picture_axis(self.picture("lewis", "分子.png")), .5)
+        from PIL import Image
+        Image.new("RGB", (280, 156)).save(f, dpi=(288,288))
+        self.assertEqual(self.bp.picture_axis(f), .5)
+
+    def test_html_image_axis(self):
+        self.picture()
+        h = self.bp.Html(self.bp.STYLES["zhejiang"], self.tmp.name, "")
+        self.assertIn('padding-top:', h.rich("轨道图 ![](图.png){cm=2.2}"))
+        self.assertNotIn('padding-top:', h.img(("", "图.png", "2.2")))
+        self.assertIn('img.in{vertical-align:middle}', h.page([]))
+
+    def test_lint_baseline_picture(self):
+        from docx import Document
+        import lint_paper
+        d = Document()
+        p = d.add_paragraph("轨道表示式为")
+        p.add_run().add_picture(str(self.picture()))
+        f = self.base/"旧版.docx"
+        d.save(f)
+        msgs = lint_paper.position_errors(f)
+        self.assertTrue(any("行内图" in msg for msg in msgs))
+        self.assertTrue(any("轨道框" in msg for msg in msgs))
+
+    def test_word_emphasis_under(self):
+        import lint_paper
+        from readdoc import W
+        root, txt = self.word("14. 下列说法<em>不正确</em>的是\n15. 下列说法<em>错误</em>的是")
+        self.assertEqual([e.get(W+"val") for e in root.iter(W+"em")],["underDot","underDot"])
+        self.assertIn("不正确",txt)
+        self.assertEqual(len(lint_paper.emphasized(str(self.base/"试卷.docx"))),2)
+
+    def test_missing_emphasis_fallback(self):
+        from readdoc import W
+        root,_ = self.word("1. 下列关于水的叙述不正确的是\n2. 以下分析错误的是\n3. 下列说法正确的是\n解析中提及“不正确的是”")
+        marked = [c.findtext(W+"t") for c in root.iter(W+"r") if c.find(W+"rPr/"+W+"em") is not None]
+        self.assertEqual(marked, ["不正确","错误"])
+
+    def test_html_emphasis_under(self):
+        h = self.bp.Html(self.bp.STYLES["zhejiang"], self.tmp.name, "")
+        self.assertIn('text-emphasis-position:under right', h.page([]))
+        self.assertEqual(h.rich("下列说法不正确的是"), "下列说法<em>不正确</em>的是")
+
+    def test_reject_emphasis_over_previous_line(self):
+        import lint_paper
+        from docx import Document
+        from docx.oxml import OxmlElement
+        from docx.oxml.ns import qn
+        d=Document()
+        run=d.add_paragraph("下列说法").add_run("不正确")
+        em=OxmlElement("w:em");em.set(qn("w:val"),"dot")
+        run._r.get_or_add_rPr().append(em)
+        f=str(self.base/"错例.docx");d.save(f)
+        self.assertEqual(lint_paper.emphasized(f),set())
+        self.assertTrue(any("着重号" in s for s in lint_paper.typography(f)))
+
+    def test_condition_geometry(self):
+        from readdoc import W
+        root,txt=self.word("@ ce{2H2O} =[电解]= ce{2H2}↑ + ce{O2}↑")
+        self.assertIn("=[电解]=",txt)
+        pr=root.find(".//"+W+"rubyPr")
+        self.assertEqual(pr.find(W+"rubyAlign").get(W+"val"),"center")
+        self.assertLess(int(pr.find(W+"hpsBaseText").get(W+"val")),16)
+        self.assertLess(int(pr.find(W+"hpsRaise").get(W+"val")),15)
+        self.assertEqual(root.find(".//"+W+"spacing").get(W+"line"),"450")
+
+    def test_mixed_conditions_not_concatenated(self):
+        from readdoc import M
+        root,txt = self.word("@ ce{C2H4} + ce{H2} →[催化剂|△]→ ce{C2H6}\n@ ce{2SO2} + ce{O2} ⇌[催化剂|△]⇌ ce{2SO3}")
+        self.assertEqual(len(list(root.iter(M+"limUpp"))), 2)
+        self.assertEqual(len(list(root.iter(M+"limLow"))), 2)
+        self.assertIn("→[催化剂|△]→",txt)
+        self.assertIn("⇌[催化剂|△]⇌",txt)
+        self.assertNotIn("，△",txt)
+
+    def test_ion_and_condition_same_line(self):
+        from readdoc import M, W
+        xml,txt = self.word("@ ce{2HCO3^-} =[加热]= ce{CO3^2-} + ce{CO2}↑ + ce{H2O}")
+        self.assertEqual(xml.find(".//"+W+"textAlignment").get(W+"val"),"center")
+        self.assertEqual(len(list(xml.iter(M+"sSubSup"))), 2)
+        self.assertIn("=[加热]=",txt)
+        self.assertIn("CO_{3}^{2−}",txt)
+        self.assertNotIn("\u00a0",txt)
+
+    def test_lower_only_label(self):
+        _,txt = self.word("@ ce{CaCO3} =[|△]= ce{CaO} + ce{CO2}↑")
+        self.assertIn("=[|△]=",txt)
+
+    def test_ordinary_ruby_readback(self):
+        import readdoc
+        r=ET.fromstring('<r xmlns="'+readdoc.W[1:-1]+'"><ruby><rt><r><t>huà</t></r></rt><rubyBase><r><t>化</t></r></rubyBase></ruby></r>')
+        self.assertEqual(readdoc._run(r),"化")
+
+    def test_break_before_following_paragraph(self):
+        from readdoc import W
+        xml,txt = self.word("上一页末段\n---\n下一页首段")
+        paragraphs=list(xml.iter(W+"p"))
+        self.assertEqual(len(paragraphs),2)
+        self.assertIsNotNone(paragraphs[-1].find(W+"pPr/"+W+"pageBreakBefore"))
+        self.assertIsNone(xml.find(".//"+W+"br"))
+
+    def test_keep_side_figure_caption(self):
+        from readdoc import W
+        self.picture("energy")
+        doc,_ = self.word_picture("下列说法不正确的是\n::: ![第14题图](图.png){cm=4}\nA. 甲\nB. 乙\nC. 丙\nD. 丁\n:::")
+        self.assertIsNotNone(doc.find(".//"+W+"cantSplit"))
+        self.assertIsNotNone(doc.find(".//"+W+"keepNext"))
+
+    def test_local_baseline_for_multiple_ions(self):
+        import readdoc
+        class Page:
+            def get_text(self,_):
+                seg = [dict(text=t, size=sz, origin=(x,y)) for x,(t,sz,y) in
+                       enumerate([("HCO",10,11.1),("Cr",10,10),("2",6,11.3),("O",10,11.1)])]
+                return {"blocks":[{"lines":[{"spans":seg}]}]}
+        self.assertIn("Cr_{2}O",readdoc._page(Page()))
+
+    def test_partial_mark_in_high_numbered_question(self):
+        import lint_paper
+        self.word("15. 下列说法<em>不</em>正确的是")
+        self.assertTrue(any("不完整" in x for x in lint_paper.position_errors(self.base / "试卷.docx")))
+
+    def test_lint_high_ruby(self):
+        from docx import Document
+        from docx.oxml.ns import qn
+        import lint_paper
+        self.word("@ ce{2H2O} =[电解]= ce{2H2}↑ + ce{O2}↑")
+        path = self.base / "试卷.docx"
+        d = Document(path)
+        d.element.find(".//"+qn("w:hpsBaseText")).set(qn("w:val"), "20")
+        d.save(path)
+        self.assertTrue(any("反应条件" in msg for msg in lint_paper.position_errors(path)))
+
+    def test_gate_catches_teacher_picture_even_when_student_ok(self):
+        from docx import Document
+        from nbflow import gates
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        self.word("14. 下列说法不正确的是")
+        d=Document()
+        d.add_paragraph("电子式为").add_run().add_picture(str(self.picture("lewis")))
+        d.save(self.base/"教师版.docx")
+        class Work(dict):
+            def path(t, name): return str(self.base/name)
+        task=Work(排版={"成品":{"试卷.docx":"ok","教师版.docx":"ok"}})
+        ctx = SimpleNamespace(task=task, kind="命题", doc=True, need={}, old=Mock(return_value=False),
+                              product=Mock(return_value={"学生版":task.path("试卷.docx")}))
+        with patch.object(gates.checks,"layout",return_value=([],[])):
+            state,_,problems,_=gates._run("版面",ctx)
+        self.assertEqual(state,gates.BAD)
+        self.assertTrue(any("教师版.docx" in s and "行内图" in s for s in problems))
+
+    def test_glyph_worker_splits_long_paper(self):
+        from types import SimpleNamespace
+        with patch.object(sys, "version_info", (3,10)), patch.object(render.subprocess, "run", return_value=SimpleNamespace(returncode=0,stdout="OK")) as run:
+            self.assertEqual(render._glyphs(range(10),self.base/"长卷.pdf"), "")
+            self.assertEqual([c.args[0][-2:] for c in run.call_args_list],[["0","4"],["4","8"],["8","10"]])
+
+    def test_glyph_worker_failure_is_not_pass(self):
+        from types import SimpleNamespace
+        with patch.object(sys,"version_info",(3,11)), patch.object(render.subprocess,"run",return_value=SimpleNamespace(returncode=1,stdout="OK")):
+            self.assertIn("未正常完成",render._glyphs([1],self.base/"卷.pdf"))
+
+    def test_side_by_side_illustrations_use_matching_centres(self):
+        from readdoc import W
+        self.picture("lewis","分子.png")
+        self.picture()
+        xml,_ = self.word_picture("A. ![](图.png){cm=1.6}\nB. ![](分子.png){cm=1.5}\nC. ![](图.png){cm=1.6}\nD. ![](分子.png){cm=1.5}")
+        lines=[p for p in xml.iter(W+"p") if p.find(".//"+W+"drawing") is not None]
+        self.assertEqual(len(lines),1)
+        self.assertEqual(lines[0].find(W+"pPr/"+W+"textAlignment").get(W+"val"),"center")
+        self.assertEqual(len(list(lines[0].iter(W+"drawing"))),4)

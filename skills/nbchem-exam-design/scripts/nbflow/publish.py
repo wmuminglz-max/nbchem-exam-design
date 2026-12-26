@@ -67,7 +67,7 @@ def render(t, src, names, say=print, force=False):
             return True
         office=rendering.office()
         if office:
-            ok,reason=run([office,"-env:UserInstallation="+(d/"lo").as_uri(),"--invisible","--headless","--norestore",
+            ok,reason=run([office,"-env:UserInstallation="+rendering.paper_profile(d).as_uri(),"--invisible","--headless","--norestore",
                         "--convert-to","pdf","--outdir",d,*docs],env=rendering.font_env(d))
             if ok and accepted(): engine="LibreOffice 从 Word 导出"
 

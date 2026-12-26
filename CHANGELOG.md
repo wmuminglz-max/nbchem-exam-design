@@ -2,9 +2,11 @@
 
 [国内下载最新版 ZIP](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@latest/dist/nbchem-exam-design.zip)　·　[WorkBuddy 五页图解](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@latest/docs/workbuddy-guide.pdf)　·　[教师手册 PDF](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@latest/docs/teacher-guide.pdf)　·　[扫码下载](docs/images/nbchem-download.png)　·　[GitHub 正式版](https://github.com/wmuminglz-max/nbchem-exam-design/releases/latest)
 
-## 1.1.0 至 2.1.2 更新清单
+## 1.1.0 至 2.1.3 更新清单
 
 ### 试卷排版
+
+- **图文对齐**　电子式和轨道框对齐文字中线。离子上下角标同列，反应条件贴近反应符号，否定词逐字加下点。
 
 - **路线换行**　默认每行从左往右读，换行用横箭头，条件随箭头排。学生卷隐去待推结构，教师卷画全。
 - **方程式**　可逆号上方的箭头指向生成物。支持化学计量数和 —ONa、—COONa 的写法，检查误用的键盘箭头。
@@ -17,6 +19,21 @@
 - **配合物与晶胞**　比较配合物的顺反异构，按均摊法复核晶胞中的粒子数。
 
 [WorkBuddy 安装与改题](docs/workbuddy.md)　·　[师生卷排版对照](docs/images/route-pair.png)　·　[配合物与晶胞示例](docs/images/structure-checks.png)
+
+## v2.1.3　2026 年 12 月 26 日
+
+- **行内图居中**　电子式中的原子、轨道图中的方框对齐选项文字的中线，2s、2p 标签留在框下。
+- **离子角标**　CO₃²⁻、SO₄²⁻、NH₄⁺ 的下标和电荷从同一列起排。Word 里仍可编辑。
+- **反应条件**　“电解”下移，居中贴近等号。双条件分列在反应符号上下。
+- **着重号**　“不正确”等否定词逐字加下点。检查学生卷、教师卷是否有漏点或上点。
+
+另外修复了部分手动分页处多出空白的问题，长卷的 PDF 字形检查在较早版本的 Python 中分批运行。旧试卷需要用原稿重新导出。
+
+<img src="docs/images/ion-layout.png" width="530" alt="水的电子式、基态碳原子的轨道表示式与正文居中，另有五种离子和三条方程式排版示例">
+
+[可编辑的 Word 样张](docs/examples/ion-layout.docx)　·　[打印版 PDF](docs/examples/ion-layout.pdf)　·　[固定版本 v2.1.3](https://github.com/wmuminglz-max/nbchem-exam-design/releases/tag/v2.1.3)
+
+本地通过 276 项回归测试，重绘 50 份绘图示例。随包样题 15 项验收通过，17 个故障副本均被识别。样张经 LibreOffice 和 Chrome 导出查看。[测试说明与记录](skills/nbchem-exam-design/references/自动化测试与质量验收报告.md)
 
 ## v2.1.2　2026 年 12 月 25 日
 

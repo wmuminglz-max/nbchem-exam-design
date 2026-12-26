@@ -7,7 +7,7 @@
   python build_paper.py 试卷.md -o 试卷.docx 试卷.pdf [--style zhejiang|nbchem] [--footer "化学(选考)试题"]
   zhejiang（默认）：10 磅字、行距 19.5 磅、版心 415 磅；nbchem：五号字、左右边距 1.7 cm 的宽版心，其余相同。
   PDF 由本机 Chrome/Edge 无界面打印，与成品一致，适合检查版面；Word 供后续编辑。
-自动处理：英文数字用 Times New Roman；K_{sp}、ΔH、c(…)、N_{A} 等物理量符号变斜体；“（填…）（写…）”等作答说明变楷体；
+自动处理：ce{CO3^2-} 等离子的下标和电荷共用一列；英文数字用 Times New Roman；K_{sp}、ΔH、c(…)、N_{A} 等物理量符号变斜体；“（填…）（写…）”等作答说明变楷体；
   化学式之间的“ = ”“ ⇌ ”变成长等号、长可逆号；选项按长度自动排 4/2/1 列；悬挂缩进。
 卷头：  %secret 绝密★启用前    %title 考试名称    %subject 化学    %id    %intro 本试题卷分……
         %note 1.答题前……（可多行）    %mass H 1  C 12  N 14 ……
@@ -28,7 +28,8 @@ import nbenv, stamp
 TEACHER = False          # 正在排的是不是教师版
 STYLES = {"zhejiang": dict(size=10, pitch=19.5, lr=90, top=72, bottom=74), "nbchem": dict(size=10.5, pitch=20.5, lr=48, top=62, bottom=62)}
 IMG = re.compile(r"!\[([^\]]*)\]\(([^)]+)\)(?:\{cm=([\d.]+)\})?")
-TOK = re.compile(r"(!\[[^\]]*\]\([^)]+\)(?:\{cm=[\d.]+\})?|_\{[^}]*\}|\^\{[^}]*\}|</?(?:i|b|k|em|u|h)>|=\[[^\]]*\]=|→\[[^\]]*\]→|⇌\[[^\]]*\]⇌|⇌|══|▲|⟦\d+⟧)")
+TOK = re.compile(r"(!\[[^\]]*\]\([^)]+\)(?:\{cm=[\d.]+\})?|_\{[^}]*\}|\^\{[^}]*\}|[₀-₉]+|[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻]+|</?(?:i|b|k|em|u|h)>|=\[[^\]]*\]=|→\[[^\]]*\]→|⇌\[[^\]]*\]⇌|⇌|══|▲|⟦\d+⟧)")
+SCRIPT_DIGITS = str.maketrans("₀₁₂₃₄₅₆₇₈₉⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻", "01234567890123456789+−")
 NOTE = re.compile(r"[（(](?:填|写|选填|用|保留|将|部分|不考虑|忽略|任写|任选|无机试剂|主要成分|杂质|均|列出|电负性|以)[^（）()]*(?:[（(][^（）()]*[）)][^（）()]*)*[）)]")
 CJKSYM = "“”‘’…—℃①②③④⑤⑥⑦⑧⑨⑩ⅠⅡⅢⅣⅤⅥⅦⅧ★▲△"
 OPT = re.compile(r"^\s*([A-D])\s*[．.、]\s*(.*)$")
@@ -72,6 +73,10 @@ def expand(s):
 
 
 def auto(s):
+    # 模型漏写标记时，仅给明确的否定式设问补齐整词。保留原有显式标记和解析中的叙述。
+    if "<em>" not in s and not OPT.match(s) and not s.lstrip().startswith(("解析", "答：", "答案")):
+        s = re.sub(r"((?:下列|以下)[^。！？；\n\[\]“”]{0,60}?)(不正确|不合理|错误|不符合|不能达到)(?=的(?:是|有|一项))",
+                   r"\1<em>\2</em>", s)
     s = re.sub(r"(?<![A-Za-z>])(p?)K(?=_\{(?:sp|[abwhpfxc]\d?|稳|总)\}|_\{\d\}(?![A-Z(\[]|ce\{))", r"\1<i>K</i>", s)
     s = re.sub(r"(?<![A-Za-z>])K(?=\s*(?:[=＝≈<>＞＜]|$))", "<i>K</i>", s)
     s = re.sub(r"(?<![A-Za-z>])E(?=_\{a\d?\})", "<i>E</i>", s); s = re.sub(r"(?<![A-Za-z>])N(?=_\{A\})", "<i>N</i>", s); s = re.sub(r"Δ([HSG])(?![a-z])", r"Δ<i>\1</i>", s)
@@ -88,6 +93,8 @@ def tokens(s, st0=None):
         m = re.fullmatch(r"<(/?)(i|b|k|em|u|h)>", t)
         if m: st = {**st, m.group(2): not m.group(1)}
         elif t[:2] in ("_{", "^{"): out += [("sub" if t[0] == "_" else "sup", x, {**st, "si": j % 2 == 1}) for j, x in enumerate(re.split(r"</?i>", t[2:-1])) if x]
+        elif ord(t[0]) in SCRIPT_DIGITS:
+            out.append(("sub" if "₀" <= t[0] <= "₉" else "sup", t.translate(SCRIPT_DIGITS), {**st, "si": False}))
         elif t == "▲": out.append(("blank", "", st))
         elif t[0] == "⟦": out.append(("blank", int(t[1:-1]), st))
         elif t == "══": out.append(("eq", ("", ""), st))
@@ -102,14 +109,48 @@ def tokens(s, st0=None):
     return out
 
 
+def layout_tokens(s, st0=None):
+    """同一基字的上下标按列分组。只在有基字、两标紧邻时合并，不跨括号、空格或连接符。"""
+    items = tokens(s, st0)
+    i = 0
+    while i < len(items):
+        k, v, st = items[i]
+        i += 1
+        base = re.search(r"[A-Za-z]+$|[Α-Ωα-ω)\]）]$", v) if k == "text" else None
+        if base and i + 1 < len(items) and items[i][0] in ("sub", "sup"):
+            # 一个角标可含多个片段，如 M_{2}^{<i>n</i>+}。各自的正、斜体必须保留。
+            subs, sups, order = [], [], []
+            j = i
+            while j < len(items) and items[j][0] in ("sub", "sup"):
+                mode, text, state = items[j]
+                if not order or order[-1] != mode:
+                    order.append(mode)
+                if mode == "sup" and re.fullmatch(r"[0-9]*-", text):
+                    text = text[:-1] + "−"
+                (subs if mode == "sub" else sups).append((text, state))
+                j += 1
+            if len(order) == 2:
+                if base.start():
+                    yield "text", v[:base.start()], st
+                yield "pair", (base.group(), subs, sups), st
+                i = j
+                continue
+        yield k, v, st
+
+
 def width(s):
     """以“字”为单位估算宽度。"""
     w = 0
-    for k, v, _ in tokens(s):
+    def units(txt):
+        return sum(1 if ord(c) > 0x2E00 else .52 for c in txt)
+    for k, v, _ in layout_tokens(s):
         if k == "img": w += float(v[2] or 3) * 28.35 / 10
         elif k == "blank": w += v or 4
         elif k in ("eq", "arr", "rev"): w += max(2, .8 * max(map(lambda x: sum(1 if ord(c) > 0x2E00 else .5 for c in x), v)))
-        else: w += sum(1 if ord(c) > 0x2E00 else .52 for c in v) * (.65 if k in ("sub", "sup") else 1)
+        elif k == "pair":
+            base, sub, sup = v
+            w += units(base) + .65 * max(sum(units(x) for x, _ in level) for level in (sub, sup))
+        else: w += units(v) * (.65 if k in ("sub", "sup") else 1)
     return w
 
 
@@ -203,6 +244,30 @@ def png_cm(f):
     w = struct.unpack(">I", b[16:20])[0]; k = b.find(b"pHYs"); return w / struct.unpack(">I", b[k + 4:k + 8])[0] * 100 if k > 0 else None
 
 
+def picture_geometry(path):
+    """返回主体中线、可收紧的纸面留白，各按原图高度归一化。外部图片只做居中。"""
+    normal = (.5, 0.)
+    if not str(path).lower().endswith(".png"): return normal
+    with open(path, "rb") as f: data = f.read()
+    kind = (stamp.read(data) or {}).get("类型")
+    if kind not in ("orbital","lewis"): return normal
+    chunks = {k: v for k, v, _, _ in stamp.chunks(data) if k in (b"IHDR", b"pHYs")}
+    phys, head = chunks.get(b"pHYs", b""), chunks.get(b"IHDR", b"")
+    if len(phys)!=9 or phys[8]!=1 or len(head)<8: return normal
+    ppm = struct.unpack(">I", phys[4:8])[0]
+    pixels = struct.unpack(">I", head[4:8])[0]
+    if not ppm or not pixels: return normal
+    # nbdraw.common.Canvas 外围各留 6 磅；轨道框边长 13 磅。只收回空白，原 PNG 完整嵌入。
+    unit = .0254 * ppm / (72 * pixels)
+    ratio = (6 + 13 / 2) * unit if kind == "orbital" else .5
+    if .2 <= ratio <= .5: return ratio, min(3.5 * unit, .1)
+    return normal
+
+
+def picture_axis(path):
+    return picture_geometry(path)[0]
+
+
 def half(t, z):
     """真卷用半角括号和半角题号点。"""
     return re.sub(r"(?<=[A-D\d])．", ".\u2009", t.replace("（", "(").replace("）", ")")) if z == 10 else t
@@ -219,13 +284,28 @@ class Html:
 
     def img(s, g, maxcm=None, cls=""):
         f = find(g[1], s.base); cm = float(g[2]) if g[2] else png_cm(f) or 7; cm = min(cm, maxcm or s.W / 28.35); mt = {"svg": "svg+xml", "jpg": "jpeg"}.get(f.rsplit(".", 1)[-1].lower(), f.rsplit(".", 1)[-1].lower())
-        return f'<img class="{cls}" style="width:{cm:.2f}cm" src="data:image/{mt};base64,{base64.b64encode(open(f, "rb").read()).decode()}">'
+        extra = ""
+        axis = picture_axis(f) if cls == "in" else .5
+        if axis != .5:
+            with open(f, "rb") as stream:
+                stream.seek(16)
+                w, h = struct.unpack(">II", stream.read(8))
+            if w: extra = f";padding-top:{(1-2*axis)*cm*h/w:.4f}cm"
+        with open(f, "rb") as stream: encoded = base64.b64encode(stream.read()).decode()
+        return f'<img class="{cls}" style="width:{cm:.2f}cm{extra}" src="data:image/{mt};base64,{encoded}">'
 
     def rich(s, t, st0=None):
         o = ""
-        for k, v, st in tokens(t, st0):
+        def level(runs):
+            return "".join("<i>" + html.escape(a) + "</i>" if style.get("si") else html.escape(a)
+                           for a, style in runs)
+        for k, v, st in layout_tokens(t, st0):
             if k == "text": x = re.sub(r"([，、；：])", r'<span class="hp">\1</span>', half(html.escape(v), s.z))
             elif k in ("sub", "sup"): x = f"<{k}>{html.escape(v)}</{k}>" if not st.get("si") else f"<{k}><i>{html.escape(v)}</i></{k}>"
+            elif k == "pair":
+                base, sub, sup = v
+                x = (f'<span class="nw">{html.escape(half(base, s.z))}<span class="scripts">'
+                     f'<sub>{level(sub)}</sub><sup>{level(sup)}</sup></span></span>')
             elif k == "blank": x = '<span class="u1"></span>' * v if v else '<span class="bk">▲</span>'
             elif k == "img": x = s.img(v, cls="in")
             else: a, b = (s.rich(y) for y in v); w = max(1.7, .72 * max(width(v[0]), width(v[1])) + .7); x = f'<span class="ar" style="width:{w:.2f}em"><span class="up">{a}</span>{ARROW[k](w * s.z)}<span class="dn">{b}</span></span>'
@@ -264,16 +344,19 @@ class Html:
 @page{{size:A4;margin:{st["top"]}pt {st["lr"]}pt {st["bottom"]}pt;@bottom-center{{content:"{s.footer}　　第 " counter(page) " 页（共 " counter(pages) " 页）";font:{z}pt "Times New Roman","Songti SC",SimSun;vertical-align:top;padding-top:10pt}}}}
 *{{box-sizing:border-box}}body{{margin:0;font:{z}pt/{p}pt Sym,"Times New Roman","Songti SC","STSong",SimSun,"Noto Serif CJK SC";text-align:justify;text-autospace:normal;font-variant-ligatures:none;line-break:strict}}
 p{{margin:0;orphans:2;widows:2}}sub,sup{{font-size:.66em;line-height:0;font-style:normal}}sub{{vertical-align:-.22em}}sup{{vertical-align:.42em}}
+.scripts{{display:inline-grid;vertical-align:-.16em;line-height:0;text-align:left;text-indent:0;white-space:nowrap}}
+.scripts>sub,.scripts>sup{{grid-area:1/1;justify-self:start;vertical-align:baseline;line-height:0}}
+.scripts>sub{{margin:.25em 0 -.25em}}.scripts>sup{{margin:-.56em 0 .56em}}
 .k{{font-family:SymK,"Times New Roman","Kaiti SC","STKaiti",KaiTi}}.h{{font-family:"Times New Roman","Heiti SC","STHeiti",SimHei,"Noto Sans CJK SC";font-weight:normal}}p.h,h1.sj,h2,h1.t,figcaption{{font-family:"Times New Roman","Heiti SC","STHeiti",SimHei,"Noto Sans CJK SC"}}
-em{{font-style:normal;text-emphasis:filled dot;text-emphasis-position:under right;-webkit-text-emphasis:filled dot;-webkit-text-emphasis-position:under right}}
+em{{font-style:normal;-webkit-text-emphasis:filled dot;-webkit-text-emphasis-position:under right;text-emphasis:filled dot;text-emphasis-position:under right}}
 .hp{{margin-right:-.38em}}.bk{{display:inline-block;width:4em;text-align:center;border-bottom:.5pt solid #000;line-height:1.05;font-size:1em;text-indent:0}}.u1{{display:inline-block;width:1em;height:1.02em;border-bottom:.5pt solid #000;vertical-align:-.22em}}
 h1.tt{{font-size:18pt;font-weight:normal;line-height:27pt;text-align:center;margin:0}}h1.sj{{font-size:20pt;font-weight:normal;line-height:32pt;text-align:center;margin:0}}h1.t{{font-size:14pt;font-weight:normal;text-align:center;margin:4pt 0 8pt}}h2.part{{font-size:14pt;font-weight:normal;text-align:center;margin:16pt 0 3pt;break-after:avoid}}.big{{margin-left:2em;text-indent:-2em;break-after:avoid}}
-.nw{{white-space:nowrap}}.tall{{padding-top:5pt;break-inside:avoid}}.ln{{display:inline-block;border-bottom:.5pt solid #000;text-decoration:none;height:.9em}}.op{{display:grid;text-align:left;break-inside:avoid}}.op>div{{padding-left:1.25em;text-indent:-1.25em}}
-.eqn{{display:flex;text-align:left}}
+.nw{{white-space:nowrap}}.tall{{padding-top:5pt;break-inside:avoid}}.ln{{display:inline-block;border-bottom:.5pt solid #000;text-decoration:none;height:.9em}}.op{{display:grid;text-align:left;break-inside:avoid}}.op>div{{padding-left:1.25em;text-indent:-1.25em}}.op:has(img.in){{align-items:center}}.op>div:has(.up:not(:empty)){{padding-top:3pt}}.op>div:has(.dn:not(:empty)){{padding-bottom:4pt}}p:has(em):has(+ .figs,+ .side,+ table){{margin-bottom:4pt;break-after:avoid}}
+.eqn{{display:flex;text-align:left}}.eqn:has(.dn:not(:empty)){{padding-bottom:4pt}}
 .figs{{display:flex;justify-content:space-evenly;align-items:flex-end;margin:4pt 0;break-inside:avoid}}figure{{margin:0;text-align:center;line-height:1}}figure img{{display:block;margin:0 auto}}figcaption{{font-size:9pt;font-weight:bold;line-height:16pt;padding-top:2pt}}img.in{{vertical-align:middle}}
 .side{{display:flex;align-items:center;break-inside:avoid}}.sb{{flex:1;padding-right:1em}}
 table{{border-collapse:collapse;margin:4pt auto;border-top:1.3pt solid #000;border-bottom:1.3pt solid #000;line-height:16pt;break-inside:avoid}}td{{border:.5pt solid #000;padding:1.5pt 6pt;text-align:center;text-indent:0}}td:first-child{{border-left:0}}td:last-child{{border-right:0}}td.l{{text-align:left}}
-.ar{{display:inline-block;position:relative;height:1em;vertical-align:-.12em;margin:0 .4em;text-indent:0}}.ar svg{{position:absolute;left:0;top:.28em;overflow:visible}}.up,.dn{{position:absolute;left:0;right:0;text-align:center;white-space:nowrap;font-size:.8em;line-height:1}}.up{{bottom:.98em}}.dn{{top:.98em}}
+.ar{{display:inline-block;position:relative;height:1em;vertical-align:-.12em;margin:0 .4em;text-indent:0}}.ar svg{{position:absolute;left:0;top:.28em;overflow:visible}}.up,.dn{{position:absolute;left:0;right:0;text-align:center;white-space:nowrap;font-size:.8em;line-height:1}}.up{{bottom:.80em}}.dn{{top:.98em}}
 </style><body>{s.blocks(B, s.W)}</body></html>'''
 
 
@@ -319,31 +402,170 @@ def to_docx(B, out, st, base, footer):
             r = p.add_run(x); r.font.size = Pt(size or z); r.font.name = "Times New Roman"; f = r._r.get_or_add_rPr().get_or_add_rFonts(); f.set(qn("w:hAnsi"), "Times New Roman"); f.set(qn("w:cs"), "Times New Roman"); f.set(qn("w:eastAsia"), "黑体" if s.get("h") else "楷体" if s.get("k") else "宋体")
             if x[0] in CJKSYM: f.set(qn("w:hint"), "eastAsia")
             r.italic = s.get("i") or None; r.bold = s.get("b") or None; r.underline = s.get("u") or None
-            if s.get("em"): r._r.get_or_add_rPr().append(el("em", val="dot"))
+            if s.get("em"): r._r.get_or_add_rPr().append(el("em", val="underDot"))
         return r
 
+    def pair(p, base, sub, sup, st, size):
+        """一个原生行内公式。显式对齐上下两行，字宽由编辑器按较宽的一行决定。"""
+        def child(parent, name, **attrs):
+            elem = OE("m:" + name)
+            for key, value in attrs.items():
+                elem.set(qn("m:" + key), str(value))
+            parent.append(elem)
+            return elem
+
+        def props(state, italic=False):
+            q = OE("w:rPr")
+            q.append(el("rFonts", ascii="Times New Roman", hAnsi="Times New Roman", eastAsia="宋体"))
+            if state.get("b"): q.append(el("b"))
+            if italic: q.append(el("i"))
+            q.append(el("sz", val=round(2 * (size or z))))
+            if state.get("u"): q.append(el("u", val="single"))
+            if state.get("em"): q.append(el("em", val="underDot"))
+            return q
+
+        math = child(p._p, "oMath")
+        obj = child(math, "sSubSup")
+        pr = child(obj, "sSubSupPr")
+        child(pr, "alnScr", val=1)
+        child(pr, "ctrlPr").append(props(st))
+        for key, pieces in (("e", [(half(base, z), st)]), ("sub", sub), ("sup", sup)):
+            part = child(obj, key)
+            for text, state in pieces:
+                r = child(part, "r")
+                child(child(r, "rPr"), "nor")
+                r.append(props(state, state.get("i" if key == "e" else "si")))
+                child(r, "t").text = text
+        center_line(p)
+
+    def center_line(p):
+        """行内对象随正文居中，不改变段落本身的左右对齐和悬挂缩进。"""
+        pp = p._p.get_or_add_pPr()
+        if pp.find(qn("w:textAlignment")) is None:
+            pp.insert_element_before(el("textAlignment", val="center"), "w:textboxTightWrap", "w:outlineLvl",
+                                     "w:divId", "w:cnfStyle", "w:rPr", "w:sectPr", "w:pPrChange")
+
+    inline = {}
+    marked_paragraphs = set()
+
+    def align_pictures():
+        """对齐同一段的图文，包括用制表位并排的多个选项。保持原有图像和纵横比。"""
+        for p, images in inline.items():
+            # 独占一格的图、图题、整幅题图仍按原规则，不为它们加文字留白。
+            if not p.text.strip() and p._p.find(qn("m:oMath")) is None: continue
+            center_line(p)
+            # 各图共用等高版框。先去掉画布内部分留白，再按正文与图框的中线展开版框。
+            half = max(max(a, h - a) - pad for pc, h, a, pad in images)
+            offset = min(.60 * z, .45 * half)
+            for pc, h, a, _ in images:
+                top, bottom = half - a + offset, half - (h - a)
+                if h <= 0 or max(abs(top),abs(bottom)) < .01: continue
+                fill = pc._inline.find(".//" + qn("pic:blipFill"))
+                rect = OE("a:srcRect")
+                rect.set("t", str(-round(100000 * top / h)))
+                rect.set("b", str(-round(100000 * bottom / h)))
+                fill.insert_element_before(rect, "a:stretch", "a:tile")
+                pc.height = Pt(h + top + bottom)
+
+    connections = {}
+
     def conn(p, kind, a, b, s):
-        """长等号/箭头/可逆号；条件用拼音指南写在上方，Word 与 WPS 均可编辑。"""
-        n = max(2, round(.4 * max(width(a), width(b)) + 1.2)); core = {"eq": "═" * n, "arr": "─" * (n - 1) + "→", "rev": "⇌"}[kind]
-        def fonts(q, big): q.append(el("rFonts", ascii="Cambria Math" if kind == "rev" and big else "宋体" if big else "Times New Roman", hAnsi="Cambria Math" if kind == "rev" and big else "宋体" if big else "Times New Roman", eastAsia="宋体", **({"hint": "eastAsia"} if big and kind != "rev" else {})))
-        def r(txt, big):
-            e = OE("w:r"); q = OE("w:rPr"); fonts(q, big)
-            if big and kind == "rev": q.append(el("w", val=min(300, 100 + 45 * n)))
-            q.append(el("sz", val=int((z if big else 7.5) * 2))); e.append(q); t = OE("w:t"); t.text = txt; t.set(qn("xml:space"), "preserve"); e.append(t); return e
+        # 同一段后面还可能有角标、行内图或下方条件。等这些信息齐全，再决定连接符的写法。
         run(p, " ", s)
-        if a or b:
-            R = OE("w:r"); u = OE("w:ruby"); pr = OE("w:rubyPr"); [pr.append(el(k, val=v)) for k, v in (("rubyAlign", "center"), ("hps", 15), ("hpsRaise", 15), ("hpsBaseText", int(z * 2)), ("lid", "zh-CN"))]; u.append(pr); c = OE("w:rt"); c.append(r(a + ("，" + b if b and a else b), False)); u.append(c); c = OE("w:rubyBase"); c.append(r(core, True)); u.append(c); R.append(u); p._p.append(R)
-        else: p._p.append(r(core, True))
+        pos = p.add_run()._r
+        connections.setdefault(p, []).append((pos, kind, a, b))
         run(p, " ", s)
 
-    def pic(p, g, maxcm):
+    def add_connection(pos, kind, a, b, centered):
+        """单上注使用可编辑拼音指南，压小基字符的字框并横向展开。双注用原生上下限。"""
+        label = round(1.5 * z)
+        n = max(2, round(max(width(a), width(b)) + .15))
+        core = {"eq": "═" * n, "arr": "⟶", "rev": "⇌"}[kind]
+
+        base_size = round(z * (1.0 if kind == "eq" else 1.3))
+
+        def word(txt, base, compact=False):
+            e = OE("w:r")
+            q = OE("w:rPr")
+            font = "Cambria Math" if base and kind != "eq" else "Times New Roman"
+            q.append(el("rFonts", ascii=font, hAnsi=font, eastAsia=font if base else "宋体"))
+            sz = base_size if compact else round(z * 2) if base else label
+            if base:
+                # 只改变带条件连接符的字框。普通等号、正文字号和离子电荷不受影响。
+                scale = (120 if compact else 100) if kind == "eq" else 75 * n if kind == "arr" else 97 * n
+                q.append(el("w", val=min(600, round(scale * 2 * z / sz))))
+                if compact: q.append(el("position", val=round(.30 * z if kind == "eq" else .17 * z)))
+            q.append(el("sz", val=sz))
+            e.append(q)
+            t = OE("w:t"); t.text = txt; e.append(t)
+            return e
+
+        def limit(parent, op, top, bottom):
+            if top or bottom:
+                h = OE("m:limUpp" if top else "m:limLow")
+                parent.append(h)
+                x = OE("m:e"); h.append(x)
+                limit(x, op, "", bottom if top else "")
+                v = OE("m:lim"); h.append(v)
+                label_run(v, top or bottom, False)
+            else:
+                label_run(parent, op, True)
+
+        def label_run(parent, txt, base):
+            m = OE("m:r"); parent.append(m)
+            q = OE("m:rPr"); q.append(OE("m:nor")); m.append(q)
+            pr = OE("w:rPr")
+            font = "Cambria Math" if base and kind != "eq" else "Times New Roman"
+            pr.append(el("rFonts", ascii=font, hAnsi=font, eastAsia="宋体"))
+            pr.append(el("sz", val=round(z * 2) if base else label))
+            m.append(pr)
+            t = OE("m:t"); t.text = txt; m.append(t)
+
+        if centered and (a or b):
+            obj = OE("m:oMath")
+            # 公式和图使用上下居中。缺少一侧条件时用不换行空格平衡上下两侧的高度。
+            limit(obj, core, a or "\u00a0", b or "\u00a0")
+            pos.getparent().replace(pos, obj)
+        elif a:
+            # hpsRaise 以半磅为单位；部分转换器忽略它，按基字符字号算批注高度。
+            outer, ruby, prop = OE("w:r"), OE("w:ruby"), OE("w:rubyPr")
+            for k, val in (("rubyAlign", "center"), ("hps", label), ("hpsRaise", round(z * 1.3)),
+                           ("hpsBaseText", base_size), ("lid", "zh-CN")):
+                prop.append(el(k, val=val))
+            ruby.append(prop)
+            rt = OE("w:rt"); rt.append(word(a, False)); ruby.append(rt)
+            rb = OE("w:rubyBase"); rb.append(word(core, True, True)); ruby.append(rb)
+            outer.append(ruby); pos.getparent().replace(pos, outer)
+        else:
+            pos.getparent().replace(pos, word(core, True))
+
+    def align_connections():
+        for p, items in connections.items():
+            annotated = any(a or b for _, _, a, b in items)
+            center = p in inline or p._p.find(qn("m:oMath")) is not None or any(b for _, _, _, b in items)
+            if center and annotated: center_line(p)
+            for pos, kind, a, b in items:
+                add_connection(pos, kind, a, b, center)
+            if annotated:
+                pf = p.paragraph_format
+                height = pitch + (9 if center else 3)
+                if pf.line_spacing_rule != LS.AT_LEAST: pf.line_spacing_rule = LS.EXACTLY
+                pf.line_spacing = Pt(max((pf.line_spacing or Pt(0)).pt, height))
+
+    def pic(p, g, maxcm, in_text=False):
         f = find(g[1], base); r = p.add_run(); pc = r.add_picture(f, width=Cm(float(g[2]))) if g[2] else r.add_picture(f)
         if pc.width > Cm(maxcm): k = Cm(maxcm) / pc.width; pc.width = int(pc.width * k); pc.height = int(pc.height * k)
+        if in_text and pc.height:
+            h = pc.height.pt
+            axis, margin = picture_geometry(f)
+            inline.setdefault(p, []).append((pc, h, h * axis, h * margin))
 
     def rich(p, t, s0=None, size=None, maxcm=14.):
-        tall = up = False
-        for k, v, s in tokens(t, s0):
+        tall = marked = False
+        for k, v, s in layout_tokens(t, s0):
+            marked |= bool(s.get("em"))
             if k == "text": run(p, v, s, size)
+            elif k == "pair": pair(p, *v, s, size)
             elif k == "sub": run(p, v, {**s, "i": s.get("si", False)}, size).font.subscript = True
             elif k == "sup": run(p, v, {**s, "i": s.get("si", False)}, size).font.superscript = True
             elif k=="blank":
@@ -357,10 +579,12 @@ def to_docx(B, out, st, base, footer):
                     for x in ("\u00a0"*6,"▲","\u00a0"*6): run(p,x,{**s,"u":True},size)
 
 
-            elif k == "img": pic(p, v, maxcm); tall = True
-            else: conn(p, k, *v, s); up = up or bool(v[0] or v[1])
-        if tall: p.paragraph_format.line_spacing_rule = LS.AT_LEAST; p.paragraph_format.line_spacing = Pt(pitch)
-        elif up: p.paragraph_format.line_spacing_rule = LS.EXACTLY; p.paragraph_format.line_spacing = Pt(pitch + 7)
+            elif k == "img": pic(p, v, maxcm, True); tall = True
+            else: conn(p, k, *v, s)
+        if tall:
+            p.paragraph_format.line_spacing_rule = LS.AT_LEAST
+            p.paragraph_format.line_spacing = Pt(pitch)
+        if marked: marked_paragraphs.add(p._p)
         return p
 
     d = Document(); sec = d.sections[0]; sec.page_width, sec.page_height = Pt(595.3), Pt(841.9); sec.left_margin = sec.right_margin = Pt(st["lr"]); sec.top_margin, sec.bottom_margin = Pt(st["top"]), Pt(st["bottom"]); sec.footer_distance = Pt(48)
@@ -386,9 +610,32 @@ def to_docx(B, out, st, base, footer):
 
     def render(B, box, W):
         first = [box.paragraphs[0]] if hasattr(box, "_tc") else []
-        def para(al=AL.JUSTIFY): p = first.pop() if first else box.add_paragraph(); p.alignment = al; return p
-        for b in B:
+        new_page = False
+        def para(al=AL.JUSTIFY):
+            nonlocal new_page
+            p = first.pop() if first else box.add_paragraph()
+            p.alignment = al
+            if new_page:
+                p.paragraph_format.page_break_before = True
+                new_page = False
+            return p
+        for n, b in enumerate(B):
             t = b["t"]
+            if t == "page":
+                # 分页附在下一段，不让一个空的分页段落被挤到新页。表格前保留极小的分页段。
+                if n + 1 < len(B):
+                    follow = B[n+1]
+                    if follow["t"] in ("table", "side", "page") or (follow["t"] == "figs" and len(follow["imgs"]) > 1):
+                        q = para(); q.paragraph_format.line_spacing = Pt(1)
+                        q.add_run().add_break(WD_BREAK.PAGE)
+                    else:
+                        new_page = True
+                continue
+            if t in ("figs", "side", "table") and box.paragraphs:
+                previous = box.paragraphs[-1]
+                if previous._p in marked_paragraphs:
+                    previous.paragraph_format.space_after = Pt(4)
+                    previous.paragraph_format.keep_with_next = True
             if t == "p": p = para(); p.paragraph_format.left_indent = Pt(b["ind"] * z); p.paragraph_format.first_line_indent = Pt(b["first"] * z); rich(p, b["s"])
             elif t == "opts":
                 c = b["cols"]; A = W - b["ind"] * z
@@ -407,8 +654,14 @@ def to_docx(B, out, st, base, footer):
                     T = table(box, 2, len(g), W)
                     for k, x in enumerate(g): p = loose(T.cell(0, k).paragraphs[0]); p.alignment = AL.CENTER; T.cell(0, k).vertical_alignment = VA.BOTTOM; pic(p, x, mx); cap(T.cell(1, k).paragraphs[0], x[0])
             elif t == "side":
-                w = b["w"] * 28.35; T = table(box, 1, 2, W); T.autofit = False; l, r = T.rows[0].cells; l.width, r.width = Pt(W - w - 14), Pt(w + 14); T.columns[0].width, T.columns[1].width = l.width, r.width; l.vertical_alignment = r.vertical_alignment = VA.CENTER; pr = T._tbl.tblPr; m = OE("w:tblCellMar"); [m.append(el(k, w=0, type="dxa")) for k in ("left", "right")]
-                nx = pr.find(qn("w:tblLook")); pr.append(m) if nx is None else nx.addprevious(m); render(b["body"], l, W - w - 14); p = loose(r.paragraphs[0]); p.alignment = AL.CENTER; pic(p, b["img"], b["w"]); b["img"][0] and cap(r.add_paragraph(), b["img"][0])
+                w = b["w"] * 28.35; T = table(box, 1, 2, W)
+                # 侧图、图题及对应选项成组放置，避免图题独占下一页。
+                T.rows[0]._tr.get_or_add_trPr().append(el("cantSplit"))
+                T.autofit = False; l, r = T.rows[0].cells; l.width, r.width = Pt(W - w - 14), Pt(w + 14); T.columns[0].width, T.columns[1].width = l.width, r.width; l.vertical_alignment = r.vertical_alignment = VA.CENTER; pr = T._tbl.tblPr; m = OE("w:tblCellMar"); [m.append(el(k, w=0, type="dxa")) for k in ("left", "right")]
+                nx = pr.find(qn("w:tblLook")); pr.append(m) if nx is None else nx.addprevious(m); render(b["body"], l, W - w - 14); p = loose(r.paragraphs[0]); p.alignment = AL.CENTER; pic(p, b["img"], b["w"])
+                if b["img"][0]:
+                    p.paragraph_format.keep_with_next = True
+                    cap(r.add_paragraph(), b["img"][0])
             elif t == "table":
                 R = b["rows"]; n = max(map(len, R)); T = table(box, len(R), n, W); border(T); T.autofit = False; T.alignment = TA.CENTER
                 w = [max([(max(width(x) for x in re.split(r"<br>", r[c])) if "![" not in r[c] else 14) for r in R if c < len(r)] + [2]) * z * 1.04 + 13 for c in range(n)]      # 按内容算列宽，写死，避免各软件自动调整不一致
@@ -424,7 +677,6 @@ def to_docx(B, out, st, base, footer):
             elif t == "space":
                 if getattr(box, "paragraphs", None): box.paragraphs[-1].paragraph_format.keep_with_next = True      # 设问与作答空白不分页
                 for q in [para() for _ in range(b["n"])][:-1]: q.paragraph_format.keep_with_next = True
-            elif t == "page": para().add_run().add_break(WD_BREAK.PAGE)
             elif t == "head":
                 k, x = b["k"], b["s"]; p = para(); pf = p.paragraph_format
                 if k == "secret": rich(p, x, {"h": True}, 12)
@@ -435,7 +687,7 @@ def to_docx(B, out, st, base, footer):
                 elif k == "notice": rich(p, x, {"h": True}, 10.5)
                 elif k == "note": pf.first_line_indent = Pt(2 * z); rich(p, f"<k>{x}</k>")
                 elif k == "mass": pf.first_line_indent = Pt(2 * z); p.alignment = AL.LEFT; rich(p, f"<k>{str(b['n']) + '.' if b.get('n', 0) > 1 else ''}可能用到的相对原子质量：</k>"); run(p, "　".join(re.sub(r"\s", "\u00a0", y) for y in re.split(r"\s{2,}|　+", x)))
-    render(B, d, FW); d.save(out); print(f"已生成 {out}")
+    render(B, d, FW); align_pictures(); align_connections(); d.save(out); print(f"已生成 {out}")
 
 
 def main():
