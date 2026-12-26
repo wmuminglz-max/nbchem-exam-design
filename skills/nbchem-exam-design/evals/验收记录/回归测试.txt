@@ -129,6 +129,30 @@ test_review_scope_changed (test_quality.TestProof) ... ok
 test_tampered_blind_sheet (test_quality.TestProof) ... ok
 test_teacher_image_in_trial (test_quality.TestProof) ... ok
 test_wrong_choice (test_quality.TestProof) ... ok
+test_columns_preserved_for_short_options (test_rendering.OptionEquations) ... ok
+test_do_not_cross_boundary (test_rendering.OptionEquations) ... ok
+test_estimate_when_no_office (test_rendering.OptionEquations) ... ok
+test_group_mixed_writing (test_rendering.OptionEquations) ... ok
+test_html_reaction_box (test_rendering.OptionEquations) ... ok
+test_lead_ends_with_reagent (test_rendering.OptionEquations) ... ok
+test_long_placement_and_alignment (test_rendering.OptionEquations) ... ok
+test_manual_break_warns (test_rendering.OptionEquations) ... ok
+test_measure_cache_is_shared_by_two_editions (test_rendering.OptionEquations) ... ok
+test_multiple_reactions (test_rendering.OptionEquations) ... ok
+test_narrow_side_table (test_rendering.OptionEquations) ... ok
+test_no_math_or_images (test_rendering.OptionEquations) ... ok
+test_no_technical_marker_in_print (test_rendering.OptionEquations) ... ok
+test_office_error_falls_back (test_rendering.OptionEquations) ... ok
+test_plain_fullwidth_and_colon (test_rendering.OptionEquations) ... ok
+test_prompt_is_not_an_option (test_rendering.OptionEquations) ... ok
+test_reversible_pair (test_rendering.OptionEquations) ... ok
+test_same_as_inline (test_rendering.OptionEquations) ... ok
+test_secondary_numbered_group (test_rendering.OptionEquations) ... ok
+test_single_choice_content (test_rendering.OptionEquations) ... ok
+test_single_option (test_rendering.OptionEquations) ... ok
+test_thermal_data (test_rendering.OptionEquations) ... ok
+test_trap_not_misclassified_as_answer (test_rendering.OptionEquations) ... ok
+test_wide_and_narrow (test_rendering.OptionEquations) ... ok
 test_break_before_following_paragraph (test_rendering.PairedScripts) ... ok
 test_coefficient_and_multiple_sites (test_rendering.PairedScripts) ... ok
 test_condition_geometry (test_rendering.PairedScripts) ... ok
@@ -277,6 +301,6 @@ test_new_file (test_workflow.Receipt) ... ok
 test_preserves_manual (test_workflow.Receipt) ... ok
 
 ----------------------------------------------------------------------
-Ran 276 tests
+Ran 300 tests in 12.550s
 
 OK

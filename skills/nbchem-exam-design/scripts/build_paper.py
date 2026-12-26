@@ -8,7 +8,7 @@
   zhejiang（默认）：10 磅字、行距 19.5 磅、版心 415 磅；nbchem：五号字、左右边距 1.7 cm 的宽版心，其余相同。
   PDF 由本机 Chrome/Edge 无界面打印，与成品一致，适合检查版面；Word 供后续编辑。
 自动处理：ce{CO3^2-} 等离子的下标和电荷共用一列；英文数字用 Times New Roman；K_{sp}、ΔH、c(…)、N_{A} 等物理量符号变斜体；“（填…）（写…）”等作答说明变楷体；
-  化学式之间的“ = ”“ ⇌ ”变成长等号、长可逆号；选项按长度自动排 4/2/1 列；悬挂缩进。
+  化学式之间的“ = ”“ ⇌ ”变成长等号、长可逆号；选项按长度自动排 4/2/1 列；说明与反应式优先同行，放不下时整式另起一行。
 卷头：  %secret 绝密★启用前    %title 考试名称    %subject 化学    %id    %intro 本试题卷分……
         %note 1.答题前……（可多行）    %mass H 1  C 12  N 14 ……
 正文：  # 练习标题    ## 选择题部分（居中）    ## 一、选择题（说明……）    1．题干    A．选项（连续四行）
@@ -24,6 +24,7 @@
 import argparse, base64, html, os, re, shutil, struct, subprocess, sys, tempfile
 from pathlib import Path
 import nbenv, stamp
+from nbflow import option_equations as oe
 
 TEACHER = False          # 正在排的是不是教师版
 STYLES = {"zhejiang": dict(size=10, pitch=19.5, lr=90, top=72, bottom=74), "nbchem": dict(size=10.5, pitch=20.5, lr=48, top=62, bottom=62)}
@@ -32,7 +33,7 @@ TOK = re.compile(r"(!\[[^\]]*\]\([^)]+\)(?:\{cm=[\d.]+\})?|_\{[^}]*\}|\^\{[^}]*\
 SCRIPT_DIGITS = str.maketrans("₀₁₂₃₄₅₆₇₈₉⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻", "01234567890123456789+−")
 NOTE = re.compile(r"[（(](?:填|写|选填|用|保留|将|部分|不考虑|忽略|任写|任选|无机试剂|主要成分|杂质|均|列出|电负性|以)[^（）()]*(?:[（(][^（）()]*[）)][^（）()]*)*[）)]")
 CJKSYM = "“”‘’…—℃①②③④⑤⑥⑦⑧⑨⑩ⅠⅡⅢⅣⅤⅥⅦⅧ★▲△"
-OPT = re.compile(r"^\s*([A-D])\s*[．.、]\s*(.*)$")
+OPT = oe.OPTION
 FM = r"(?:ce\{(?:[^{}]|\{[^}]*\})*\}|\d*[A-Z][A-Za-z]{0,3})"
 
 
@@ -178,6 +179,7 @@ def edition(src, teacher):
 # ---------------------------------------------------------------- 版面解析：源文本 → 块列表
 def parse(L, W):
     """W：可用宽度（字）。"""
+    L = oe.join_lines(L)
     B, i, hang, known = [], 0, 1.0, False
     while i < len(L):
         s = L[i].strip()
@@ -197,7 +199,11 @@ def parse(L, W):
         O = [OPT.match(L[i + k]) if i + k < len(L) else None for k in range(4)]; n = 4 if all(O) and [m.group(1) for m in O] == list("ABCD") else 3 if all(O[:3]) and [m.group(1) for m in O[:3]] == list("ABC") else 0
         if n:
             ws = [width(m.group(2)) + 1.3 for m in O[:n]]; A = W - hang; pics = sum("![" in m.group(2) for m in O[:n]); c = 1 if 0 < pics < n else n if max(ws) <= A / n - .5 else 2 if n == 4 and max(ws) <= A / 2 - .5 else 1
-            B.append(dict(t="opts", items=[f"{m.group(1)}．{m.group(2)}" for m in O[:n]], cols=c, ind=hang, W=W)); i += n; continue
+            choices = [f"{m.group(1)}．{m.group(2)}" for m in O[:n]]
+            if any(oe.split(x) for x in choices): c = 1
+            B.append(dict(t="opts", items=choices, cols=c, ind=hang, W=W)); i += n; continue
+        if OPT.match(s) and oe.split(s):
+            B.append(dict(t="opts", items=[s], cols=1, ind=hang, W=W)); i += 1; continue
         i += 1
         if s.startswith("## "):
             m = re.match(r"^(.*?)([（(].*)?$", s[3:]); B.append(dict(t="part", s=s[3:]) if s.endswith("部分") else dict(t="big", a=m.group(1), b=m.group(2) or "")); hang = 1.0
@@ -315,13 +321,22 @@ class Html:
         # 空格线与紧跟的标点不拆开，避免“。”“，”单独落到下一行
         return re.sub(r'(<span class="(?:bk">▲|u1">)</span>)((?:</u>)?)((?:<span class="hp">)?[，。；：、,;.)](?:</span>)?)', r'<span class="nw">\1\3</span>\2', o)
 
+    def option(s, text):
+        parts = oe.split(text)
+        if not parts:
+            return s.rich(text)
+        lead, gap, reaction = parts
+        # 反应式作为一整块参与浏览器的实际断行。比整行还宽时，才允许在块内折行。
+        sep = ('<span class="gap"> </span>' if "　" in gap else html.escape(gap))
+        return s.rich(lead) + sep + '<wbr><span class="reaction">' + s.rich(reaction) + '</span>'
+
     def blocks(s, B, W):
         o = []; z = s.z
         for b in B:
             t = b["t"]
             if t == "p": x = s.rich(b["s"]); o.append(f'<p class="{tall(x)}" style="margin-left:{b["ind"]}em;text-indent:{b["first"]}em">{x}</p>')
             elif t == "opts":
-                c = b["cols"]; o.append(f'<div class="op" style="margin-left:{b["ind"]}em;grid-template-columns:repeat({c},1fr)">' + "".join(f'<div>{s.rich(x)}</div>' for x in b["items"]) + "</div>")
+                c = b["cols"]; o.append(f'<div class="op" style="margin-left:{b["ind"]}em;grid-template-columns:repeat({c},1fr)">' + "".join(f'<div>{s.option(x)}</div>' for x in b["items"]) + "</div>")
             elif t == "eqn": x = s.rich(b["a"]); o.append(f'<p class="eqn {tall(x)}" style="margin-left:{b["ind"]}em"><span style="min-width:{b.get("at", 0):.2f}em">{x}</span>' + "".join(f'<span style="min-width:{w:.2f}em;white-space:nowrap">{s.rich(x)}</span>' for x, w in zip(b["b"], b.get("cw", []))) + "</p>")
             elif t == "figs": o.append('<div class="figs">' + "".join(f'<figure>{s.img(g, W / 28.35 / len(b["imgs"]) - .2)}' + (f"<figcaption>{s.rich(g[0])}</figcaption>" if g[0] else "") + "</figure>" for g in b["imgs"]) + "</div>")
             elif t == "side": g = b["img"]; o.append(f'<div class="side"><div class="sb">{s.blocks(b["body"], W - b["w"] * 28.35)}</div><figure>{s.img((g[0], g[1], str(b["w"])))}' + (f"<figcaption>{s.rich(g[0])}</figcaption>" if g[0] else "") + "</figure></div>")
@@ -352,6 +367,7 @@ em{{font-style:normal;-webkit-text-emphasis:filled dot;-webkit-text-emphasis-pos
 .hp{{margin-right:-.38em}}.bk{{display:inline-block;width:4em;text-align:center;border-bottom:.5pt solid #000;line-height:1.05;font-size:1em;text-indent:0}}.u1{{display:inline-block;width:1em;height:1.02em;border-bottom:.5pt solid #000;vertical-align:-.22em}}
 h1.tt{{font-size:18pt;font-weight:normal;line-height:27pt;text-align:center;margin:0}}h1.sj{{font-size:20pt;font-weight:normal;line-height:32pt;text-align:center;margin:0}}h1.t{{font-size:14pt;font-weight:normal;text-align:center;margin:4pt 0 8pt}}h2.part{{font-size:14pt;font-weight:normal;text-align:center;margin:16pt 0 3pt;break-after:avoid}}.big{{margin-left:2em;text-indent:-2em;break-after:avoid}}
 .nw{{white-space:nowrap}}.tall{{padding-top:5pt;break-inside:avoid}}.ln{{display:inline-block;border-bottom:.5pt solid #000;text-decoration:none;height:.9em}}.op{{display:grid;text-align:left;break-inside:avoid}}.op>div{{padding-left:1.25em;text-indent:-1.25em}}.op:has(img.in){{align-items:center}}.op>div:has(.up:not(:empty)){{padding-top:3pt}}.op>div:has(.dn:not(:empty)){{padding-bottom:4pt}}p:has(em):has(+ .figs,+ .side,+ table){{margin-bottom:4pt;break-after:avoid}}
+.op>div{{min-width:0}}.gap{{word-spacing:.75em}}.reaction{{display:inline-block;text-indent:0;vertical-align:baseline;width:max-content;max-width:100%;text-align:left}}
 .eqn{{display:flex;text-align:left}}.eqn:has(.dn:not(:empty)){{padding-bottom:4pt}}
 .figs{{display:flex;justify-content:space-evenly;align-items:flex-end;margin:4pt 0;break-inside:avoid}}figure{{margin:0;text-align:center;line-height:1}}figure img{{display:block;margin:0 auto}}figcaption{{font-size:9pt;font-weight:bold;line-height:16pt;padding-top:2pt}}img.in{{vertical-align:middle}}
 .side{{display:flex;align-items:center;break-inside:avoid}}.sb{{flex:1;padding-right:1em}}
@@ -381,7 +397,34 @@ def to_pdf(doc, out):
 
 
 # ---------------------------------------------------------------- Word
-def to_docx(B, out, st, base, footer):
+def option_width(s, z):
+    """没有本地转换器时，按宋体汉字和 Times 常用字形的字宽换算，单位为磅。"""
+    def advance(v):
+        def char(c):
+            if c in "  .,:;": return .25
+            if c == " ": return .2
+            if c in "()[]ilItfr": return .33 if c not in "il" else .28
+            if c in "mwMW": return .78 if c not in "MW" else .91
+            if c in "+−=↑↓": return .58
+            if c in "CGHNOUADQ": return .71
+            if c in "BLFPTZSE": return .60
+            if c in "aceos": return .45
+            return 1 if ord(c) > 0x2e00 else .5
+        return sum(char(c) for c in half(v, z))
+    w = 0.
+    for k, v, state in layout_tokens(s):
+        if k == "pair":
+            base, sub, sup = v
+            w += advance(base) + .65 * max(sum(advance(t) for t,_ in row) for row in (sub,sup)) + .3
+        elif k in ("eq","arr","rev"):
+            w += .5 + max(1.6 if k == "arr" else 1.5, .8 * max(width(t) for t in v))
+        elif k == "blank": w += v or 4
+        elif k == "img": w += float(v[2] or 3) * 28.35 / z
+        else: w += advance(v) * (.61 if k in ("sub","sup") else 1.)
+    return w * z
+
+
+def to_docx(B, out, st, base, footer, fit_cache=None):
     try:
         from docx import Document
         from docx.enum.table import WD_TABLE_ALIGNMENT, WD_CELL_VERTICAL_ALIGNMENT as VA, WD_TABLE_ALIGNMENT as TA
@@ -608,6 +651,36 @@ def to_docx(B, out, st, base, footer):
 
     def loose(p): p.paragraph_format.line_spacing_rule = LS.SINGLE; return p
 
+    pending = []
+    def option(p, x, frame, available):
+        parts = oe.split(x)
+        if not parts:
+            rich(p, x)
+            return
+        lead, gap, reaction = parts
+        rich(p, lead)
+        sep = run(p, gap) if gap else p.add_run()
+        rich(p, reaction)
+        p.paragraph_format.keep_together = True
+        pending.append(((x, round(available, 3), z, st["lr"]), p, sep, frame))
+
+    def fit_options():
+        # 两套卷相同的选项只测一次。没有转换器时，仍可直接写出可编辑的 Word。
+        cache = fit_cache if fit_cache is not None else {}
+        samples = {key:(p, gap, frame) for key, p, gap, frame in pending if key not in cache}
+        if samples:
+            cache.update(oe.needs_breaks(samples, st))
+            if not all(key in cache for key in samples):
+                print("部分选项的方程式按字宽估算换行，请在本机查看版面。")
+                for key in samples:
+                    if key not in cache:
+                        x, available = key[:2]
+                        cache[key] = option_width(x, z) > available
+        for key, p, gap, _ in pending:
+            if cache[key]:
+                gap.clear()
+                gap.add_break()
+
     def render(B, box, W):
         first = [box.paragraphs[0]] if hasattr(box, "_tc") else []
         new_page = False
@@ -641,7 +714,10 @@ def to_docx(B, out, st, base, footer):
                 c = b["cols"]; A = W - b["ind"] * z
                 for k in range(0, len(b["items"]), c):
                     p = para(AL.LEFT); pf = p.paragraph_format; pf.left_indent = Pt((b["ind"] + (0 if c > 1 else 1.25)) * z); pf.first_line_indent = Pt(0 if c > 1 else -1.25 * z); [pf.tab_stops.add_tab_stop(Pt(b["ind"] * z + A / c * (j + 1))) for j in range(c - 1)]
-                    for j, x in enumerate(b["items"][k:k + c]): j and p.add_run("\t"); rich(p, x)
+                    for j, x in enumerate(b["items"][k:k + c]):
+                        if j: p.add_run("\t")
+                        if c == 1: option(p, x, W, A)
+                        else: rich(p, x)
             elif t == "eqn":
                 p = para(AL.LEFT); p.paragraph_format.left_indent = Pt(b["ind"] * z); [p.paragraph_format.tab_stops.add_tab_stop(Pt((b["ind"] + b["at"] + sum(b["cw"][:j])) * z)) for j in range(len(b["b"]))]; rich(p, b["a"])
                 for x in b["b"]: p.add_run("\t"); rich(p, x)
@@ -687,20 +763,21 @@ def to_docx(B, out, st, base, footer):
                 elif k == "notice": rich(p, x, {"h": True}, 10.5)
                 elif k == "note": pf.first_line_indent = Pt(2 * z); rich(p, f"<k>{x}</k>")
                 elif k == "mass": pf.first_line_indent = Pt(2 * z); p.alignment = AL.LEFT; rich(p, f"<k>{str(b['n']) + '.' if b.get('n', 0) > 1 else ''}可能用到的相对原子质量：</k>"); run(p, "　".join(re.sub(r"\s", "\u00a0", y) for y in re.split(r"\s{2,}|　+", x)))
-    render(B, d, FW); align_pictures(); align_connections(); d.save(out); print(f"已生成 {out}")
+    render(B, d, FW); align_pictures(); align_connections(); fit_options(); d.save(out); print(f"已生成 {out}")
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); ap.add_argument("src"); ap.add_argument("-o", "--out", nargs="+", required=True); ap.add_argument("--style", choices=list(STYLES), default="zhejiang"); ap.add_argument("--footer", default="化学试题"); ap.add_argument("--edition", choices=["student", "teacher"]); a = ap.parse_args()
     st = STYLES[a.style]; base = os.path.dirname(os.path.abspath(a.src)); src = open(a.src, encoding="utf-8").read()
     two = bool(re.search(r"(?m)^\s*%[ts](?:\{|\s)|\[\[.+?\]\]", src))
+    fit_cache = {}
     for o in a.out:
         t = a.edition == "teacher" if a.edition else bool(re.search(r"教师|答案|teacher", os.path.basename(o), re.I)); foot = a.footer + ("" if not two or re.search(r"[学教][生师]版", a.footer) else "　教师版" if t else "　学生版")
         global TEACHER; TEACHER = True if t or not two and not a.edition else None          # None：学生版，不许出现教师版的图
         B, _ = parse((edition(src, t) if two else src).split("\n"), (595.3 - 2 * st["lr"]) / st["size"])
         if two: print("教师版（含答案）：" if t else "学生版（不含答案）：", end="")
         if o.lower().endswith(".pdf"): to_pdf(Html(st, base, foot).page(B), o)
-        elif o.lower().endswith(".docx"): to_docx(B, o, st, base, foot)
+        elif o.lower().endswith(".docx"): to_docx(B, o, st, base, foot, fit_cache)
         elif o.lower().endswith(".html"): open(o, "w", encoding="utf-8").write(Html(st, base, foot).page(B)); print(f"已生成 {o}")
         else: sys.exit(f"不支持的输出格式：{o}")
 

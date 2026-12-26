@@ -1,10 +1,12 @@
 # NBchem 更新记录
 
-[国内下载最新版 ZIP](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@latest/dist/nbchem-exam-design.zip)　·　[WorkBuddy 五页图解](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@latest/docs/workbuddy-guide.pdf)　·　[教师手册 PDF](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@latest/docs/teacher-guide.pdf)　·　[扫码下载](docs/images/nbchem-download.png)　·　[GitHub 正式版](https://github.com/wmuminglz-max/nbchem-exam-design/releases/latest)
+[国内下载最新版 ZIP](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/dist/nbchem-exam-design.zip)　·　[WorkBuddy 五页图解](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/docs/workbuddy-guide.pdf)　·　[教师手册 PDF](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/docs/teacher-guide.pdf)　·　[扫码下载](docs/images/nbchem-download.png)　·　[GitHub 正式版](https://github.com/wmuminglz-max/nbchem-exam-design/releases/latest)
 
-## 1.1.0 至 2.1.3 更新清单
+## 1.1.0 至 2.1.4 更新清单
 
 ### 试卷排版
+
+- **选项中的方程式**　能放下就接在说明后面。空间不足时，整条反应式移到下一行，与选项正文左对齐。各选项单独判断，保留原字号、系数和反应条件。
 
 - **图文对齐**　电子式和轨道框对齐文字中线。离子上下角标同列，反应条件贴近反应符号，否定词逐字加下点。
 
@@ -19,6 +21,17 @@
 - **配合物与晶胞**　比较配合物的顺反异构，按均摊法复核晶胞中的粒子数。
 
 [WorkBuddy 安装与改题](docs/workbuddy.md)　·　[师生卷排版对照](docs/images/route-pair.png)　·　[配合物与晶胞示例](docs/images/structure-checks.png)
+
+## v2.1.4　2026 年 12 月 26 日
+
+- **选项中的方程式**　能放下就接在说明后面。空间不足时，整条反应式移到下一行，与选项正文左对齐。各选项单独判断，保留原字号、系数和反应条件。
+- **旧稿兼容**　选项说明下一行若用 `@ ` 写了一个反应式，程序也会尝试同行。题干里的独立方程式、连续多条反应和带 ΔH、K 对齐列的方程式保留原排法。
+- **化学核对**　检查选项时一并读取下一行的反应式。若选项不守恒，提示检查是否有意设置干扰项。答案、解析里的不守恒仍要求修正。
+- **成品检查**　检查行尾明显有余量却被手动换行的选项。没有 LibreOffice 或 PyMuPDF 时，Word 按字宽估算，打印前请看一下临界行。
+
+[可编辑的 Word 样张](docs/examples/option-layout.docx)　·　[打印版 PDF](docs/examples/option-layout.pdf)　·　[固定版本 v2.1.4](https://github.com/wmuminglz-max/nbchem-exam-design/releases/tag/v2.1.4)
+
+本地 300 项回归测试通过，新增 24 项。50 个绘图示例重绘成功，随包样题 15 项验收通过，17 个故障副本都被检出。[验收报告](skills/nbchem-exam-design/references/自动化测试与质量验收报告.md)
 
 ## v2.1.3　2026 年 12 月 26 日
 
@@ -54,7 +67,7 @@
 
 ### 安装与验收
 
-WorkBuddy 可把 ZIP 拖入新任务，先请助手备份旧版再安装。也可从「技能」→「添加技能」→「上传技能」导入。请在「已安装」确认已启用，再新建会话。[配套练习与提示词](docs/workbuddy.md) · [两种装法和使用例子](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@latest/docs/workbuddy-guide.pdf) · [固定版本 v2.1.2](https://github.com/wmuminglz-max/nbchem-exam-design/releases/tag/v2.1.2) · [校验值](dist/SHA256SUMS)
+WorkBuddy 可把 ZIP 拖入新任务，先请助手备份旧版再安装。也可从「技能」→「添加技能」→「上传技能」导入。请在「已安装」确认已启用，再新建会话。[配套练习与提示词](docs/workbuddy.md) · [两种装法和使用例子](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/docs/workbuddy-guide.pdf) · [固定版本 v2.1.2](https://github.com/wmuminglz-max/nbchem-exam-design/releases/tag/v2.1.2) · [校验值](dist/SHA256SUMS)
 
 本次本地复跑通过 241 项回归测试，25 类绘图的 50 份示例全部重绘完成。随包练习验收 15 项通过，17 个故意改坏的副本全部被识别。试做与复核在同一会话完成。三个安装目录的识别和接力在隔离环境验证，未逐款测评各客户端模型。[测试说明与原始记录](skills/nbchem-exam-design/references/自动化测试与质量验收报告.md)
 

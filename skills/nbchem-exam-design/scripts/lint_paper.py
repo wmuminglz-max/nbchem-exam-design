@@ -28,6 +28,40 @@ def emphasized(path):
     return R
 
 
+def option_breaks(tree):
+    """只查单栏正文中明确写入的换行，给不同字体留足误差。边界情况留给逐页复核。"""
+    from build_paper import option_width
+    from nbflow import option_equations as oe
+    from readdoc import W, _para
+    body = tree.find(W + "body")
+    if body is None or len(list(tree.iter(W + "sectPr"))) != 1: return []
+    sec = body.find(W + "sectPr")
+    if sec is None: return []
+    def number(el, key, default=0):
+        if el is None: return default
+        token = el.get(W + key, "")
+        return int(token) if re.fullmatch(r"-?\d+", token) else default
+    if number(sec.find(W+"cols"),"num",1) != 1: return []
+    mar = sec.find(W+"pgMar")
+    width = (number(sec.find(W+"pgSz"),"w") - number(mar,"left") - number(mar,"right")) / 20
+    if width < 100: return []
+    errors = []
+    for p in body.findall(W+"p"):
+        if p.find(".//"+W+"br") is None or p.find(".//"+W+"drawing") is not None: continue
+        if any(br.get(W+"type","textWrapping") != "textWrapping" for br in p.iter(W+"br")): continue
+        lines = _para(p).strip().split("\n")
+        if len(lines) != 2 or not oe.OPTION.match(lines[0]) or not oe.reaction(lines[1].strip()): continue
+        line = lines[0].rstrip() + "　" + lines[1].lstrip()
+        if not oe.split(line): continue
+        z = number(p.find(W+"r/"+W+"rPr/"+W+"sz"), "val") / 2
+        if not 8 <= z <= 14: continue
+        ind = p.find(W+"pPr/"+W+"ind")
+        inset = number(ind,"left") + number(ind,"right") + number(ind,"firstLine") - number(ind,"hanging")
+        if option_width(line,z) + 3*z < width - inset/20:
+            errors.append("选项“"+lines[0][:20]+"”的方程式被手动换行，行尾仍有空间。请放在说明后并重排。")
+    return errors
+
+
 def position_errors(path):
     """复核成品本身。新版排版器明确写出的属性必须保留，不根据源稿里有图就判定居中。"""
     if not str(path).lower().endswith(".docx"): return []
@@ -48,6 +82,7 @@ def position_errors(path):
     with ZipFile(path) as z:
         tree = ET.fromstring(z.read("word/document.xml"))
         files = set(z.namelist())
+        out.extend(option_breaks(tree))
         assets = {}
         if "word/_rels/document.xml.rels" in files:
             assets = {i.get("Id"): "word/" + i.get("Target", "") for i in ET.fromstring(z.read("word/_rels/document.xml.rels"))

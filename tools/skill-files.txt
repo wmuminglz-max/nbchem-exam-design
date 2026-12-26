@@ -299,6 +299,7 @@ scripts/nbflow/host.py
 scripts/nbflow/look.py
 scripts/nbflow/needs.py
 scripts/nbflow/network.py
+scripts/nbflow/option_equations.py
 scripts/nbflow/probe.py
 scripts/nbflow/publish.py
 scripts/nbflow/rendering.py

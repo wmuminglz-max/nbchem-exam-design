@@ -1,6 +1,6 @@
-# NBchem 2.1.3 更新清单与 WorkBuddy 教程
+# NBchem 2.1.4 更新清单与 WorkBuddy 教程
 
-[下载 WorkBuddy](https://www.workbuddy.cn/)　·　[通用安装包](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@latest/dist/nbchem-exam-design.zip)　·　[五页实机图解](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@latest/docs/workbuddy-guide.pdf)　·　[随文练习包](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/docs/examples/workbuddy-practice.zip)　·　[分版本记录](../CHANGELOG.md)
+[下载 WorkBuddy](https://www.workbuddy.cn/)　·　[通用安装包](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/dist/nbchem-exam-design.zip)　·　[五页实机图解](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/docs/workbuddy-guide.pdf)　·　[随文练习包](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@v2.1.3/docs/examples/workbuddy-practice.zip)　·　[分版本记录](../CHANGELOG.md)
 
 **第一次用**，先看安装和选技能。**已经装好**，从下面选一件事开始。
 
@@ -10,25 +10,33 @@
 
 解压后用浏览器打开 HTML。选一个任务，点「复制指令」，粘贴到 WorkBuddy。页内可以展开参考答案、保存题图和师生卷。安装 NBchem 时请用页首的「通用安装包」，保留 ZIP。
 
-[下载本课完整练习包](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@57ba296d/docs/examples/workbuddy-practice.zip)　·　[GitHub 备用下载](https://github.com/wmuminglz-max/nbchem-exam-design/raw/refs/heads/main/docs/examples/workbuddy-practice.zip)
+[下载本课完整练习包](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@v2.1.3/docs/examples/workbuddy-practice.zip)　·　[GitHub 备用下载](https://github.com/wmuminglz-max/nbchem-exam-design/raw/refs/heads/main/docs/examples/workbuddy-practice.zip)
 
 解压后先看 00 里的 12 段提示词。01、02 配套第 18 题，03 是三张组卷题图，04 是 10 分钟小测，05 是可编辑的绘图素材。若旧缓存中只有 01、02，请点上方的完整练习包。
 
 ## 试卷排版与化学工具
 
-以下为 1.1.0 至 2.1.3 的主要变化。WorkBuddy、Claude Code 和 Codex 共用同一个安装包。
+以下为 1.1.0 至 2.1.4 的主要变化。WorkBuddy、Claude Code 和 Codex 共用同一个安装包。
 
 ### 用一句话重排一份试卷
 
 把试卷和原图一并发给 WorkBuddy，选中 NBchem，粘贴下面这段话。
 
-> 用 NBchem 只重排这份卷，保留题号、原文、分值和干扰项。将电子式和轨道方框对齐选项文字中线，2s、2p 放在框下。离子上下角标同列，“电解”贴近等号，“不正确”逐字加下点。把学生卷和教师卷分别导出为 Word 和 PDF。运行检查，打开两版逐页核对，标明仍需要我看的地方。
+> 用 NBchem 只重排这份卷，保留题号、原文、分值和干扰项。方程式接在选项说明后，放不下才整式换行。将电子式和轨道方框对齐选项文字中线，2s、2p 放在框下。离子上下角标同列，“电解”贴近等号，“不正确”逐字加下点。把学生卷和教师卷分别导出为 Word 和 PDF。运行检查，打开两版逐页核对，标明仍需要我看的地方。
+
+**选项中的方程式**　能放下就接在说明后面。空间不足时，整条反应式移到下一行，与选项正文左对齐。各选项单独判断，保留原字号、系数和反应条件。
+
+<img src="images/option-layout.png" width="590" alt="同一条离子方程式在短说明后同行，较长说明下整式换行，并对齐正文。">
+
+[可编辑的 Word 样张](examples/option-layout.docx)　·　[打印版 PDF](examples/option-layout.pdf)
+
+旧稿里，紧跟选项说明的一行 `@ 反应式` 也能自动排到文字后。若使用不同电脑打开 Word，打印前请再看一眼行尾。
 
 <img src="images/ion-layout.png" width="530" alt="水的电子式、基态碳原子的轨道表示式与正文居中，另有五种离子和三条方程式排版示例">
 
 [可编辑的 Word 样张](examples/ion-layout.docx)　·　[打印版 PDF](examples/ion-layout.pdf)
 
-下面是 2.1.3 的排版变化。
+2.1.3 的四项排版改动继续保留。
 
 - **行内图居中**　电子式中的原子、轨道图中的方框对齐选项文字的中线，2s、2p 标签留在框下。
 - **离子角标**　CO₃²⁻、SO₄²⁻、NH₄⁺ 的下标和电荷从同一列起排。Word 里仍可编辑。
@@ -78,7 +86,7 @@
 
 <img src="images/workbuddy-upload.png" width="670" alt="WorkBuddy 添加技能的菜单里有上传技能选项。">
 
-在「已安装」里搜索 **nbchem**，确认开关已打开。若下载后仍是旧版，请用 [GitHub 最新版](https://github.com/wmuminglz-max/nbchem-exam-design/releases/latest/download/nbchem-exam-design.zip) 或[国内 v2.1.3 备用下载](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@v2.1.3/dist/nbchem-exam-design.zip)。
+在「已安装」里搜索 **nbchem**，确认开关已打开。若下载后仍是旧版，请用 [GitHub 最新版](https://github.com/wmuminglz-max/nbchem-exam-design/releases/latest/download/nbchem-exam-design.zip) 或[国内 v2.1.4 备用下载](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@v2.1.4/dist/nbchem-exam-design.zip)。
 
 <img src="images/workbuddy-installed.png" width="620" alt="已安装技能中有 NBchem，右侧开关已打开。">
 
@@ -126,7 +134,7 @@
 
 这份练习保留前五问，只改第（6）问。原题给定原料 X，改后由学生选料并说明理由，再画出合成路线。第（6）问仍为 4 分，第 18 题共 12 分。
 
-[下载练习包](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/docs/examples/workbuddy-practice.zip)，也可用[只含第 18 题的旧版](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@39c2fb1/docs/examples/workbuddy-practice.zip)或 [GitHub 备用入口](https://github.com/wmuminglz-max/nbchem-exam-design/raw/refs/heads/main/docs/examples/workbuddy-practice.zip)。把 01 文件夹里的 Word 拖进新任务，等文件名出现后再发。
+[下载练习包](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@v2.1.3/docs/examples/workbuddy-practice.zip)，也可用[只含第 18 题的旧版](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@39c2fb1/docs/examples/workbuddy-practice.zip)或 [GitHub 备用入口](https://github.com/wmuminglz-max/nbchem-exam-design/raw/refs/heads/main/docs/examples/workbuddy-practice.zip)。把 01 文件夹里的 Word 拖进新任务，等文件名出现后再发。
 
 > 请用 NBchem 改这道高三有机题，用于选必 3 复习，浙江选考风格，中档难度。只改第（6）问，保留前五问和图 1。保留原料 X 和目标物水杨酸，增加一种有迷惑性的备选原料。要求学生先选料并说明另一种原料为何不可用，再用结构式画出合成路线。仅用题给反应和试剂，最多 3 步，仍为 4 分。请先设计三个方案，等我选定再改。
 
@@ -181,7 +189,7 @@
 
 ## 7　组一份 10 分钟小测
 
-[下载题图、Word 和 PDF](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@57ba296d/docs/examples/workbuddy-practice.zip)。新建任务，选中 NBchem，从 **03** 一起拖入三张题图。等文件名都已显示，再发送第一段。
+[下载题图、Word 和 PDF](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@v2.1.3/docs/examples/workbuddy-practice.zip)。新建任务，选中 NBchem，从 **03** 一起拖入三张题图。等文件名都已显示，再发送第一段。
 
 > 请用 NBchem 给高三组一份浙江风格的课堂小测，选必 1 和选必 3，基础难度，10 分钟。三道题共 10 分。读滴定图 2 分，补全链状酯 4 分，比较耗碱量 4 分。先给三个组卷方案，等我选。
 
@@ -193,7 +201,7 @@
 
 <img src="images/workbuddy-test.png" width="620" alt="课堂小测学生卷实页。滴定曲线 2 分、补画结构 4 分、比较耗碱量 4 分。">
 
-行内图和离子排版样张由 NBchem 2.1.3 生成。原有绘图、结构核对和练习示例保留 2.1.2 版。10 分钟为建议用时。第 18 题和小测没有使用学生作答数据。
+选项方程式样张由 2.1.4 生成，行内图和离子排版样张由 2.1.3 生成。原有绘图、结构核对和练习示例保留 2.1.2 版。10 分钟为建议用时。第 18 题和小测没有使用学生作答数据。
 
 练习底稿由 NBchem 化学团队随包第 18 题简化而来。参考稿是原样题，题号沿用练习编号。模型选择仅作演示，实机截图以客户端版本为准。正式使用前，请教师核对题干、反应条件和评分细则。
 

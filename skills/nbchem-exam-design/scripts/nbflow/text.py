@@ -1,6 +1,7 @@
 """把 试题.md 读成有结构的内容：题、分问、空、选项、答案表、解析。检查程序都从这里取，不各写一套。"""
 import os, re
 from .store import Stop
+from .option_equations import join_lines
 
 IMG = re.compile(r"!\[([^\]]*)\]\(([^)]+)\)(?:\{cm=([\d.]+)\})?")
 BLANK = re.compile(r"\[\[(.+?)(?:\|\|(\d+))?\]\](?!\])")
@@ -29,7 +30,7 @@ def width(s): return sum(1 if ord(c) > 0x2e00 else .5 for c in norm(s))
 class Item:
     def __init__(self, no, text):
         self.no, self.text = no, text; self.options, self.parts, self.blanks = {}, {}, []
-        for l in text.split("\n"):
+        for l in join_lines(text.split("\n")):
             m = re.match(r"^\s*([A-D])\s*[．.、]\s*(.*)$", l)
             if m and m.group(1) not in self.options: self.options[m.group(1)] = m.group(2)
         n = None; circ = ""

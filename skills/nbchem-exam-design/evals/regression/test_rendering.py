@@ -389,3 +389,186 @@ class PairedScripts(unittest.TestCase):
         self.assertEqual(len(lines),1)
         self.assertEqual(lines[0].find(W+"pPr/"+W+"textAlignment").get(W+"val"),"center")
         self.assertEqual(len(list(lines[0].iter(W+"drawing"))),4)
+
+
+class OptionEquations(unittest.TestCase):
+    """选项说明后的单个反应式优先同行。独立数据、反应组和图片仍按原样排。"""
+    reaction = "ce{H^+} + ce{OH^-} = ce{H2O}"
+    heat = "ce{2H2O} =[电解]= ce{2H2}↑ + ce{O2}↑"
+    ester = "ce{C2H4} + ce{H2O} →[催化剂|△]→ ce{C2H5OH}"
+    charged = "ce{Ba^2+} + ce{SO4^2-} = ce{BaSO4}↓"
+
+    def setUp(self):
+        import build_paper as bp
+        from nbflow import option_equations
+        self.bp, self.oe = bp, option_equations
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.path = Path(self.tmp.name)/"选项.docx"
+        self.lines = ["A．酸碱中和", "@ "+self.reaction, "B. 电解水　"+self.heat,
+                      "C．乙烯与水反应："+self.ester, "D．生成白色沉淀", "@ "+self.charged]
+
+    def blocks(self, lines):
+        return self.bp.parse(lines, 41.53)[0]
+
+    def doc(self, lines, style="zhejiang", cache=None):
+        from zipfile import ZipFile
+        from readdoc import read
+        self.bp.to_docx(self.blocks(lines), str(self.path), self.bp.STYLES[style], self.tmp.name, "化学", cache)
+        with ZipFile(self.path) as z: xml = ET.fromstring(z.read("word/document.xml"))
+        return xml, read(str(self.path))
+
+    def test_group_mixed_writing(self):
+        b = self.blocks(self.lines)
+        self.assertEqual([(v["t"],v["cols"]) for v in b], [("opts",1)])
+        self.assertEqual([self.oe.split(x)[2] for x in b[0]["items"]], [self.reaction,self.heat,self.ester,self.charged])
+
+    def test_same_as_inline(self):
+        inline = "\n".join(self.lines).replace("\n@ ","　").splitlines()
+        self.assertEqual(self.blocks(inline), self.blocks(self.lines))
+
+    def test_plain_fullwidth_and_colon(self):
+        for sep in ["", " ", "：", "　", ": ", "  "]:
+            line = "A. 气体反应"+sep+"2ce{H2} + ce{O2} =[点燃]= 2ce{H2O}"
+            parts = self.oe.split(line)
+            self.assertEqual("".join(parts), line)
+            self.assertTrue(parts[-1].startswith("2ce"))
+
+    def test_lead_ends_with_reagent(self):
+        lead = "B．滴加 NaOH"
+        self.assertEqual(self.oe.split(lead+"　"+self.reaction), (lead,"　",self.reaction))
+
+    def test_prompt_is_not_an_option(self):
+        b = self.blocks(["5．已知反应如下","@ "+self.reaction])
+        self.assertEqual([x["t"] for x in b], ["p","eqn"])
+
+    def test_thermal_data(self):
+        lines = ["A．以此为例","@ "+self.reaction+"｜ΔH＝−57.3 kJ/mol"]
+        self.assertEqual(self.oe.join_lines(lines), lines)
+        self.assertTrue(self.blocks(lines)[1]["b"])
+
+    def test_multiple_reactions(self):
+        lines = ["B．连续两步","@ "+self.heat,"@ "+self.ester]
+        self.assertEqual(self.oe.join_lines(lines), lines)
+
+    def test_do_not_cross_boundary(self):
+        for middle in ["", "---", ":::","%space 1","%t{","|名称|式子|"]:
+            lines=["A．加碱",middle,"@ "+self.reaction]
+            self.assertEqual(self.oe.join_lines(lines),lines)
+
+    def test_no_math_or_images(self):
+        for eq in ["K = 2", "c(A) = 1 mol/L", "pH = 7","2 × 3 = 6","![](a.png)", "见答案图 1", "[[反应物]] = ce{H2O}"]:
+            raw=["A. 计算","@ "+eq]
+            self.assertEqual(self.oe.join_lines(raw),raw)
+
+    def test_secondary_numbered_group(self):
+        b = self.blocks(["（3）根据图判断"]+self.lines[:4])
+        self.assertEqual(len(b[1]["items"]),3)
+        self.assertEqual(b[1]["ind"],3)
+
+    def test_single_option(self):
+        b = self.blocks(self.lines[-2:])
+        self.assertEqual(len(b),1)
+        self.assertIn(self.charged,b[0]["items"][0])
+
+    def test_columns_preserved_for_short_options(self):
+        b = self.blocks([x+"．"+v for x,v in zip("ABCD",["甲","乙","丙","丁"])])
+        self.assertEqual(b[0]["cols"],4)
+
+    def test_single_choice_content(self):
+        from nbflow.text import Item
+        i=Item("5","\n".join(self.lines))
+        self.assertEqual(i.options["A"], "酸碱中和　"+self.reaction)
+        self.assertIn(self.charged,i.options["D"])
+
+    def test_trap_not_misclassified_as_answer(self):
+        from nbflow import checks
+        from types import SimpleNamespace
+        raw = "A．气体燃烧\n@ ce{H2} + ce{O2} = ce{H2O}"
+        doc = SimpleNamespace(q=raw,key="",ana="")
+        must,ask,_=checks.equations(doc)
+        self.assertFalse(must)
+        self.assertTrue(any("故意设错" in x for x in ask))
+        doc.q,doc.ana="",raw.split("@ ")[1]
+        self.assertTrue(checks.equations(doc)[0])
+
+    def test_html_reaction_box(self):
+        page = self.bp.Html(self.bp.STYLES["zhejiang"], ".", "化学").page(self.blocks(self.lines))
+        self.assertEqual(page.count('<wbr><span class="reaction">'),4)
+        self.assertNotIn('class="eqn ',page)
+        self.assertIn("width:max-content;max-width:100%",page)
+
+    def test_estimate_when_no_office(self):
+        import lint_paper
+        from readdoc import W,M
+        with patch.object(render,"office",return_value=None):
+            xml,body=self.doc(self.lines)
+        self.assertNotIn("NBmeasure",body)
+        self.assertEqual(len(body.splitlines()),4)
+        self.assertFalse(list(xml.iter(W+"br")))
+        self.assertEqual(len(list(xml.iter(M+"sSubSup"))),1)
+        self.assertIn("=[电解]=",body)
+        self.assertIn("→[催化剂|△]→",body)
+        self.assertFalse(lint_paper.position_errors(self.path))
+
+    def test_long_placement_and_alignment(self):
+        from readdoc import W
+        import lint_paper
+        lines=["B．"+"乙"*29+"　"+self.ester]
+        with patch.object(render,"office",return_value=None):
+            xml,body=self.doc(lines)
+        self.assertEqual(len(list(xml.iter(W+"br"))),1)
+        self.assertEqual(len(list(xml.iter(W+"keepLines"))),1)
+        self.assertIn("\nC_{2}H_{4}",body)
+        self.assertFalse(lint_paper.position_errors(self.path))
+
+    def test_wide_and_narrow(self):
+        from readdoc import W
+        lines=["B．"+"乙"*30+"　"+self.charged]
+        self.assertGreater(self.bp.option_width(lines[0],10),405.3)
+        self.assertLess(self.bp.option_width(lines[0][3:],10),405.3)
+        self.assertLess(self.bp.option_width(lines[0],10.5),488.8)
+        with patch.object(render,"office",return_value=None):
+            narrow,_=self.doc(lines)
+            wide,_=self.doc(lines, "nbchem")
+        self.assertEqual(len(list(narrow.iter(W+"br"))),1)
+        self.assertFalse(list(wide.iter(W+"br")))
+
+    def test_manual_break_warns(self):
+        import lint_paper
+        with patch.object(self.oe,"needs_breaks",side_effect=lambda ss,st:{k:True for k in ss}):
+            self.doc(self.lines)
+        warnings=lint_paper.position_errors(self.path)
+        self.assertEqual(len([x for x in warnings if "方程式被手动换行" in x]),4)
+
+    def test_measure_cache_is_shared_by_two_editions(self):
+        cache={}
+        with patch.object(self.oe,"needs_breaks",side_effect=lambda ss,st:{k:False for k in ss}) as probe:
+            for _ in range(2):self.doc(self.lines,cache=cache)
+        self.assertEqual(probe.call_count,1)
+        self.assertEqual(len(cache),4)
+
+    def test_narrow_side_table(self):
+        from PIL import Image
+        from readdoc import W
+        Image.new("RGB",(210,80),"white").save(Path(self.tmp.name)/"图.png")
+        lines=["::: ![](图.png){cm=5.1}","D．"+"乙"*17,"@ "+self.charged,":::"]
+        with patch.object(render,"office",return_value=None):
+            xml,_=self.doc(lines)
+        self.assertEqual(len(list(xml.iter(W+"br"))),1)
+
+    def test_office_error_falls_back(self):
+        from readdoc import W
+        with patch.object(render,"office",return_value="/nonexistent/nbchem-test-office"):
+            xml,_=self.doc(self.lines[:2])
+        self.assertFalse(list(xml.iter(W+"br")))
+
+    def test_reversible_pair(self):
+        eq="ce{N2} + 3ce{H2} ⇌[催化剂|加热]⇌ 2ce{NH3}"
+        self.assertEqual(self.oe.split("B．可逆反应："+eq),("B．可逆反应：","",eq))
+
+    def test_no_technical_marker_in_print(self):
+        self.assertIsNone(self.oe.split("A．反应式如图 ![](图/图.png)　"+self.reaction))
+        self.assertIsNone(self.oe.split("B．B→C 为氧化反应"))
+        raw = ["B．生成盐和水", "@ "+self.reaction, "", "@ "+self.heat]
+        self.assertEqual([b["t"] for b in self.blocks(raw)], ["opts","eqn"])

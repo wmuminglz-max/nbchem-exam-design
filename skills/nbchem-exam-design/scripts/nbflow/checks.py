@@ -167,7 +167,8 @@ def consistent(doc):
 
 def equations(doc):
     from chemcheck import scan
-    must, ask = [], []; body = T.flat(re.sub(r"</?(?:i|b|k|em|u|h)>", "", "\n".join([doc.q, doc.key, doc.ana]))); body = re.sub(r"=\[[^\]]*\]=", " = ", body); body = re.sub(r"⇌\[[^\]]*\]⇌", " ⇌ ", body); body = re.sub(r"→\[[^\]]*\]→", " → ", body); L = body.split("\n")
+    questions = "\n".join(T.join_lines(doc.q.split("\n")))
+    must, ask = [], []; body = T.flat(re.sub(r"</?(?:i|b|k|em|u|h)>", "", "\n".join([questions, doc.key, doc.ana]))); body = re.sub(r"=\[[^\]]*\]=", " = ", body); body = re.sub(r"⇌\[[^\]]*\]⇌", " ⇌ ", body); body = re.sub(r"→\[[^\]]*\]→", " → ", body); L = body.split("\n")
     rows, skip = scan(body)
     for ln, s, ok, msg, sug in rows:
         if ok: continue
