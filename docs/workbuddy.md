@@ -6,6 +6,10 @@
 
 [画图并命题](#draw)　·　[查漏写的酯](#isomers)　·　[只改一道小问](#revise)　·　[用错答讲评](#review)　·　[组 10 分小测](#quiz)
 
+**想直接试一遍？** [下载离线练习页](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/docs/examples/workbuddy-offline.zip)　·　[GitHub 备用](https://github.com/wmuminglz-max/nbchem-exam-design/raw/refs/heads/main/docs/examples/workbuddy-offline.zip)
+
+解压后用浏览器打开 HTML。选一个任务，点「复制指令」，粘贴到 WorkBuddy。页内可以展开参考答案、保存题图和师生卷。安装 NBchem 时请用页首的「通用安装包」，保留 ZIP。
+
 [下载本课完整练习包](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@57ba296d/docs/examples/workbuddy-practice.zip)　·　[GitHub 备用下载](https://github.com/wmuminglz-max/nbchem-exam-design/raw/refs/heads/main/docs/examples/workbuddy-practice.zip)
 
 解压后先看 00 里的 12 段提示词。01、02 配套第 18 题，03 是三张组卷题图，04 是 10 分钟小测，05 是可编辑的绘图素材。若旧缓存中只有 01、02，请点上方的完整练习包。
