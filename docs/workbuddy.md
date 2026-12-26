@@ -1,6 +1,14 @@
 # NBchem 2.1.2 更新清单与 WorkBuddy 教程
 
-[下载 WorkBuddy](https://www.workbuddy.cn/)　·　[通用安装包](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@latest/dist/nbchem-exam-design.zip)　·　[五页实机图解](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@latest/docs/workbuddy-guide.pdf)　·　[改题练习包](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/docs/examples/workbuddy-practice.zip)　·　[分版本记录](../CHANGELOG.md)
+[下载 WorkBuddy](https://www.workbuddy.cn/)　·　[通用安装包](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@latest/dist/nbchem-exam-design.zip)　·　[五页实机图解](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@latest/docs/workbuddy-guide.pdf)　·　[随文练习包](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/docs/examples/workbuddy-practice.zip)　·　[分版本记录](../CHANGELOG.md)
+
+**第一次用**，先看安装和选技能。**已经装好**，从下面选一件事开始。
+
+[画图并命题](#draw)　·　[查漏写的酯](#isomers)　·　[只改一道小问](#revise)　·　[用错答讲评](#review)　·　[组 10 分小测](#quiz)
+
+[下载本课完整练习包](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@57ba296d/docs/examples/workbuddy-practice.zip)　·　[GitHub 备用下载](https://github.com/wmuminglz-max/nbchem-exam-design/raw/refs/heads/main/docs/examples/workbuddy-practice.zip)
+
+解压后先看 00 里的 12 段提示词。01、02 配套第 18 题，03 是三张组卷题图，04 是 10 分钟小测，05 是可编辑的绘图素材。若旧缓存中只有 01、02，请点上方的完整练习包。
 
 ## 试卷排版与化学工具
 
@@ -29,7 +37,7 @@
 | 文件 | 用法 |
 | --- | --- |
 | **nbchem-exam-design.zip** | 用来安装技能。直接交给助手或在「技能」里上传，保留 ZIP。 |
-| **workbuddy-practice.zip** | 用来跟做练习。先解压，打开 00 提示词。只把 01 里的 Word 底稿发给助手，02 里的参考稿留给自己。 |
+| **workbuddy-practice.zip** | 用来跟做练习。先解压，改题时只发 01 的 Word，组卷时只发 03 的三张题图。 |
 
 ## 1　装好 NBchem
 
@@ -57,11 +65,45 @@
 
 <img src="images/workbuddy-select.png" width="680" alt="实机界面。左下角用加号选择技能，右下角选择模型。">
 
-## 3　用练习底稿改题
+<a id="draw"></a>
 
-这份练习保留前五问，只改第（6）问。原题给定原料 X，改后由学生选料并说明理由，再画出合成路线。总分仍是 4 分。
+## 3　画图后，接着出一道题
 
-[下载练习包](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/docs/examples/workbuddy-practice.zip)，也可用[本课练习固定版](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@39c2fb1/docs/examples/workbuddy-practice.zip)或 [GitHub 备用入口](examples/workbuddy-practice.zip)。把 01 文件夹里的 Word 拖进新任务，等文件名出现后再发。
+在新任务里选择 NBchem，不用发附件。向助手交代浓度、体积、线型和导出格式。
+
+> 请用 NBchem 只画一张黑白滴定图。25 ℃，用 0.100 mol/L NaOH 溶液分别滴定同浓度的盐酸和醋酸溶液，各 20.00 mL。盐酸用实线甲，醋酸用虚线乙，图上不写酸名。导出 PNG 和 SVG。
+
+<img src="images/workbuddy-titration.png" width="420" alt="同浓度盐酸和醋酸溶液的滴定曲线，实线甲初始 pH 较低。">
+
+图用 PNG 插入 Word，SVG 留作编辑。在同一个对话中继续。
+
+> 用这张滴定图出一道高三课堂基础说理题，2 分。写清两种酸的浓度和体积，让学生判断哪条曲线对应醋酸，并说明依据。
+
+<details><summary>看 2 分怎么给</summary>
+
+判断乙为醋酸，得 1 分。等浓度下乙的初始 pH 更高，符合醋酸只部分电离的特点，得 1 分。两种一元酸的物质的量相等，达到化学计量点时加碱的体积相同，仅靠这个体积无法区分。
+
+</details>
+
+<a id="isomers"></a>
+
+## 4　查出漏写的同分异构体
+
+另开任务，先给出自己已有的答案。核对结构时，还可以让助手检查两种写法是否重复。
+
+> 请用 NBchem 核对 C₄H₈O₂ 的链状酯。我写了甲酸正丙酯、乙酸乙酯、丙酸甲酯。漏了哪一种？画出全部键线式，按羧酸一侧的碳数分类。
+
+<img src="images/workbuddy-esters.png" width="435" alt="第一行甲酸正丙酯和甲酸异丙酯，第二行乙酸乙酯和丙酸甲酯。">
+
+右上角的**甲酸异丙酯**漏了。按羧酸与醇的碳原子数分成 1＋3、2＋2、3＋1，依次有 2 种、1 种、1 种。让学生再看一眼，3 个碳的醇有哪两种？
+
+<a id="revise"></a>
+
+## 5　用练习底稿改题
+
+这份练习保留前五问，只改第（6）问。原题给定原料 X，改后由学生选料并说明理由，再画出合成路线。第（6）问仍为 4 分，第 18 题共 12 分。
+
+[下载练习包](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/docs/examples/workbuddy-practice.zip)，也可用[只含第 18 题的旧版](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@39c2fb1/docs/examples/workbuddy-practice.zip)或 [GitHub 备用入口](https://github.com/wmuminglz-max/nbchem-exam-design/raw/refs/heads/main/docs/examples/workbuddy-practice.zip)。把 01 文件夹里的 Word 拖进新任务，等文件名出现后再发。
 
 > 请用 NBchem 改这道高三有机题，用于选必 3 复习，浙江选考风格，中档难度。只改第（6）问，保留前五问和图 1。保留原料 X 和目标物水杨酸，增加一种有迷惑性的备选原料。要求学生先选料并说明另一种原料为何不可用，再用结构式画出合成路线。仅用题给反应和试剂，最多 3 步，仍为 4 分。请先设计三个方案，等我选定再改。
 
@@ -73,7 +115,7 @@
 
 > 请打开最终文件，逐项核对前五问、图 1、末问分值和两版结构图。改过的地方重新检查，附验收单。没有实际运行或没看过的页面，请标明待核。
 
-## 4　拿到两份卷子后
+### 拿到两份卷子后
 
 看学生卷有没有泄露 B 的结构，教师卷是否给出了每步的结构和条件，第（6）问是否仍为 4 分。确认后再打开 02 文件夹，看看参考稿怎么处理。若教师卷用名称或字母代替结构图，可以补发下面这句话。
 
@@ -94,8 +136,46 @@
 
 [参考学生卷](../skills/nbchem-exam-design/evals/验收样题/第18题/成品/命题-第18题-学生版.pdf)　·　[参考教师卷](../skills/nbchem-exam-design/evals/验收样题/第18题/成品/命题-第18题-教师版.pdf)　·　[更新记录](../CHANGELOG.md)
 
+<a id="review"></a>
+
+## 6　审题、讲评和变式
+
+回到练习第 18 题，使用第（5）问的模拟错答。
+
+> 请用 NBchem 审核第（5）问的错答“1 mol E 只有一个酯基，只耗 1 mol NaOH”。指出漏看的结构，画出正确的方程式，写明这 2 分怎么给。
+
+<img src="../skills/nbchem-exam-design/evals/验收样题/第18题/图/碱解-教师.png" width="630" alt="耗碱量来自酯基水解与酚羟基中和，NaOH 的系数为 2。">
+
+产物结构正确，写出水解和中和，得 1 分。NaOH 的系数为 2 且方程式配平，得 1 分。接着在同一对话补一句。
+
+> 把 E 和苯甲酸乙酯 F 的结构画在一起。两者各取 1 mol，分别与足量 NaOH 溶液共热。设计一句课堂追问，让学生自己解释耗碱量为什么不同。
+
+<img src="images/workbuddy-compare.png" width="565" alt="两种酯都含酯基，E 额外含酚羟基。">
+
+**课堂追问**　先圈出两者都有的酯基，再看看，哪个羟基直接连在苯环上？各取 1 mol，E 消耗 2 mol NaOH，F 消耗 1 mol NaOH。
+
+<a id="quiz"></a>
+
+## 7　组一份 10 分钟小测
+
+[下载题图、Word 和 PDF](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@57ba296d/docs/examples/workbuddy-practice.zip)。新建任务，选中 NBchem，从 **03** 一起拖入三张题图。等文件名都已显示，再发送第一段。
+
+> 请用 NBchem 给高三组一份浙江风格的课堂小测，选必 1 和选必 3，基础难度，10 分钟。三道题共 10 分。读滴定图 2 分，补全链状酯 4 分，比较耗碱量 4 分。先给三个组卷方案，等我选。
+
+确认分值和题序，选择合适的方案后再发第二段。
+
+> 按读图、补结构、比较耗碱量的顺序排。第 2 题补画漏写的酯并说明分类依据。学生卷留足空白，教师卷附评分细则和追问，各给 Word 和 PDF。
+
+**示例成品**　打开 **04**，学生卷 1 页，教师卷 2 页。第 1 页给出三个问题和参考答案，第 2 页分题列出给分点、追问与讲评。05 里附有绘图配置、SVG 和结构式 CDXML，便于改成其他题。
+
+<img src="images/workbuddy-test.png" width="620" alt="课堂小测学生卷实页。滴定曲线 2 分、补画结构 4 分、比较耗碱量 4 分。">
+
+示例由 NBchem 2.1.2 的绘图、结构核对和排版工具生成。10 分钟为建议用时。第 18 题和小测没有使用学生作答数据。
+
 练习底稿由 NBchem 化学团队随包第 18 题简化而来。参考稿是原样题，题号沿用练习编号。模型选择仅作演示，实机截图以客户端版本为准。正式使用前，请教师核对题干、反应条件和评分细则。
 
 [保存安装包、图解和练习的下载图](images/workbuddy-practice.png)
 
-<img src="images/workbuddy-practice.png" width="490" alt="上方为改题练习包，左下为 NBchem 技能安装包，右下为五页图解。">
+<img src="images/workbuddy-practice.png" width="490" alt="上方为随文练习包，左下为 NBchem 技能安装包，右下为五页图解。">
+
+示例作者为 NBchem 化学团队。第 18 题练习底稿只简化第（6）问和原料图。图例和原创试题按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 许可使用。
