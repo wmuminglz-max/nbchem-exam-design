@@ -40,6 +40,23 @@ python3 scripts/install.py --apply --backup-existing
 
 `~` 表示当前用户主目录。WorkBuddy 的本地路径取自本机已有安装。三端共用安装包不代表某个客户端会替其他客户端注册技能。需要一次装三端时，用上面的安装命令。本包用于本地使用，未走 [WorkBuddy 市场发布](https://open.workbuddy.cn/docs/skill) 审核。
 
+### 使用时检查更新
+
+从 2.1.5 起，使用 NBchem 时会查一次新版。有更新就给出两个带版本号的下载地址。老师可以先做完手头的试卷，想升级时再把新 ZIP 拖给助手，请它备份后安装。已经生成的文件保持原样，旧题要使用新版排版请重新导出。
+
+| 对助手说 | 实际动作 |
+|---|---|
+| 现在用的是哪一版 NBchem？ | `python3 scripts/nb.py --version`，只看本机 |
+| 帮我检查 NBchem 有没有新版 | `python3 scripts/nb.py update`，立即查询，跳过缓存 |
+| 关闭 NBchem 自动检查 | `python3 scripts/nb.py update --off`，仍可手动查 |
+| 重新开启 NBchem 自动检查 | `python3 scripts/nb.py update --on` |
+
+同一用户、同一本地版本共用一次检查结果。普通 `setup_env.py` 以及命令行 `nb.py start`、`nb.py next` 触发检查。核对成功后 24 小时内不重复检查。网络异常时静默继续，一小时后再用才重试。没有定时任务。仅打开聊天窗口、读取文档、运行 `setup_env.py --check`、`audit`、`ask` 或查看版本号都不会触发更新检查。
+
+检查先看 [GitHub 正式版](https://github.com/wmuminglz-max/nbchem-exam-design/releases/latest)。主站较慢时会查 [GitHub 发布接口](https://docs.github.com/en/rest/releases/releases#get-the-latest-release) 和国内镜像。国内版本记录须与固定标签下的校验清单相符。仅镜像相同或落后时，程序保留当前版本，不宣称已核实最新正式版。检查只请求公开信息，不发送试题、附件、路径、密钥、模型或当前版本，不执行返回内容。检查器不会下载、安装或替换 ZIP。
+
+偏好和缓存位于 `~/.nbchem/updates/`，可随 `NBCHEM_HOME` 改位置。设置 `NBCHEM_UPDATE_CHECK=0` 或 `NBCHEM_OFFLINE=1` 禁止版本查询，包括手动查询。这两个设置仅约束更新检查，不控制另行请求的联网检索或依赖安装。查询命令可加 `--json`，返回 `new`、`current`、`unconfirmed`、`unknown` 或 `off`。
+
 ## 2　可以直接发给模型的提示词
 
 **改最后一问**

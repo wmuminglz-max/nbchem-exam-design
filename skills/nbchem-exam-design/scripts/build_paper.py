@@ -179,7 +179,7 @@ def edition(src, teacher):
 # ---------------------------------------------------------------- 版面解析：源文本 → 块列表
 def parse(L, W):
     """W：可用宽度（字）。"""
-    L = oe.join_lines(L)
+    L = oe.join_lines(L, stems=True)
     B, i, hang, known = [], 0, 1.0, False
     while i < len(L):
         s = L[i].strip()
@@ -321,8 +321,8 @@ class Html:
         # 空格线与紧跟的标点不拆开，避免“。”“，”单独落到下一行
         return re.sub(r'(<span class="(?:bk">▲|u1">)</span>)((?:</u>)?)((?:<span class="hp">)?[，。；：、,;.)](?:</span>)?)', r'<span class="nw">\1\3</span>\2', o)
 
-    def option(s, text):
-        parts = oe.split(text)
+    def inline_reaction(s, text, *, stem=False):
+        parts = oe.split(text, stem=stem)
         if not parts:
             return s.rich(text)
         lead, gap, reaction = parts
@@ -334,9 +334,9 @@ class Html:
         o = []; z = s.z
         for b in B:
             t = b["t"]
-            if t == "p": x = s.rich(b["s"]); o.append(f'<p class="{tall(x)}" style="margin-left:{b["ind"]}em;text-indent:{b["first"]}em">{x}</p>')
+            if t == "p": x = s.inline_reaction(b["s"], stem=True); o.append(f'<p class="{tall(x)}" style="margin-left:{b["ind"]}em;text-indent:{b["first"]}em">{x}</p>')
             elif t == "opts":
-                c = b["cols"]; o.append(f'<div class="op" style="margin-left:{b["ind"]}em;grid-template-columns:repeat({c},1fr)">' + "".join(f'<div>{s.option(x)}</div>' for x in b["items"]) + "</div>")
+                c = b["cols"]; o.append(f'<div class="op" style="margin-left:{b["ind"]}em;grid-template-columns:repeat({c},1fr)">' + "".join(f'<div>{s.inline_reaction(x)}</div>' for x in b["items"]) + "</div>")
             elif t == "eqn": x = s.rich(b["a"]); o.append(f'<p class="eqn {tall(x)}" style="margin-left:{b["ind"]}em"><span style="min-width:{b.get("at", 0):.2f}em">{x}</span>' + "".join(f'<span style="min-width:{w:.2f}em;white-space:nowrap">{s.rich(x)}</span>' for x, w in zip(b["b"], b.get("cw", []))) + "</p>")
             elif t == "figs": o.append('<div class="figs">' + "".join(f'<figure>{s.img(g, W / 28.35 / len(b["imgs"]) - .2)}' + (f"<figcaption>{s.rich(g[0])}</figcaption>" if g[0] else "") + "</figure>" for g in b["imgs"]) + "</div>")
             elif t == "side": g = b["img"]; o.append(f'<div class="side"><div class="sb">{s.blocks(b["body"], W - b["w"] * 28.35)}</div><figure>{s.img((g[0], g[1], str(b["w"])))}' + (f"<figcaption>{s.rich(g[0])}</figcaption>" if g[0] else "") + "</figure></div>")
@@ -367,7 +367,7 @@ em{{font-style:normal;-webkit-text-emphasis:filled dot;-webkit-text-emphasis-pos
 .hp{{margin-right:-.38em}}.bk{{display:inline-block;width:4em;text-align:center;border-bottom:.5pt solid #000;line-height:1.05;font-size:1em;text-indent:0}}.u1{{display:inline-block;width:1em;height:1.02em;border-bottom:.5pt solid #000;vertical-align:-.22em}}
 h1.tt{{font-size:18pt;font-weight:normal;line-height:27pt;text-align:center;margin:0}}h1.sj{{font-size:20pt;font-weight:normal;line-height:32pt;text-align:center;margin:0}}h1.t{{font-size:14pt;font-weight:normal;text-align:center;margin:4pt 0 8pt}}h2.part{{font-size:14pt;font-weight:normal;text-align:center;margin:16pt 0 3pt;break-after:avoid}}.big{{margin-left:2em;text-indent:-2em;break-after:avoid}}
 .nw{{white-space:nowrap}}.tall{{padding-top:5pt;break-inside:avoid}}.ln{{display:inline-block;border-bottom:.5pt solid #000;text-decoration:none;height:.9em}}.op{{display:grid;text-align:left;break-inside:avoid}}.op>div{{padding-left:1.25em;text-indent:-1.25em}}.op:has(img.in){{align-items:center}}.op>div:has(.up:not(:empty)){{padding-top:3pt}}.op>div:has(.dn:not(:empty)){{padding-bottom:4pt}}p:has(em):has(+ .figs,+ .side,+ table){{margin-bottom:4pt;break-after:avoid}}
-.op>div{{min-width:0}}.gap{{word-spacing:.75em}}.reaction{{display:inline-block;text-indent:0;vertical-align:baseline;width:max-content;max-width:100%;text-align:left}}
+p:has(> .reaction){{text-align:left}}p .gap{{word-spacing:.25em}}.op>div{{min-width:0}}.gap{{word-spacing:.75em}}.reaction{{display:inline-block;text-indent:0;vertical-align:baseline;width:max-content;max-width:100%;text-align:left}}
 .eqn{{display:flex;text-align:left}}.eqn:has(.dn:not(:empty)){{padding-bottom:4pt}}
 .figs{{display:flex;justify-content:space-evenly;align-items:flex-end;margin:4pt 0;break-inside:avoid}}figure{{margin:0;text-align:center;line-height:1}}figure img{{display:block;margin:0 auto}}figcaption{{font-size:9pt;font-weight:bold;line-height:16pt;padding-top:2pt}}img.in{{vertical-align:middle}}
 .side{{display:flex;align-items:center;break-inside:avoid}}.sb{{flex:1;padding-right:1em}}
@@ -652,8 +652,8 @@ def to_docx(B, out, st, base, footer, fit_cache=None):
     def loose(p): p.paragraph_format.line_spacing_rule = LS.SINGLE; return p
 
     pending = []
-    def option(p, x, frame, available):
-        parts = oe.split(x)
+    def inline_reaction(p, x, frame, available, *, stem=False):
+        parts = oe.split(x, stem=stem)
         if not parts:
             rich(p, x)
             return
@@ -662,24 +662,41 @@ def to_docx(B, out, st, base, footer, fit_cache=None):
         sep = run(p, gap) if gap else p.add_run()
         rich(p, reaction)
         p.paragraph_format.keep_together = True
-        pending.append(((x, round(available, 3), z, st["lr"]), p, sep, frame))
+        pending.append(((x, round(available, 3), z, st["lr"], frame, p.paragraph_format.first_line_indent), p, sep, frame))
 
-    def fit_options():
-        # 两套卷相同的选项只测一次。没有转换器时，仍可直接写出可编辑的 Word。
+    def fit_reactions():
+        # 两套卷相同的题干与选项只测一次。没有转换器时，仍可直接写出可编辑的 Word。
         cache = fit_cache if fit_cache is not None else {}
         samples = {key:(p, gap, frame) for key, p, gap, frame in pending if key not in cache}
         if samples:
             cache.update(oe.needs_breaks(samples, st))
             if not all(key in cache for key in samples):
-                print("部分选项的方程式按字宽估算换行，请在本机查看版面。")
+                print("部分方程式按字宽估算换行，请在本机查看版面。")
                 for key in samples:
                     if key not in cache:
                         x, available = key[:2]
-                        cache[key] = option_width(x, z) > available
+                        lead, gap, eq = oe.split(x, stem=True)
+                        # 极长说明已占满若干行时，利用最后一行的余量。
+                        width_lead = option_width(lead, z)
+                        if width_lead > available:
+                            para = samples[key][0].paragraph_format
+                            hanging = (para.first_line_indent or Pt(0)).pt
+                            rest = max(z, available + hanging)
+                            used = (width_lead - available) % rest
+                            available = (rest - used) if used else 0
+                        else:
+                            available -= width_lead
+                        cache[key] = option_width(gap + eq, z) > available
+                        if cache[key] and gap == "　" and option_width(" " + eq, z) <= available:
+                            cache[key] = "compact"
         for key, p, gap, _ in pending:
-            if cache[key]:
+            if cache[key] == "compact":
+                gap.text = " "
+            elif cache[key]:
                 gap.clear()
                 gap.add_break()
+                # 两端对齐会把手动断行前的说明拉满整行。
+                p.alignment = AL.LEFT
 
     def render(B, box, W):
         first = [box.paragraphs[0]] if hasattr(box, "_tc") else []
@@ -709,14 +726,18 @@ def to_docx(B, out, st, base, footer, fit_cache=None):
                 if previous._p in marked_paragraphs:
                     previous.paragraph_format.space_after = Pt(4)
                     previous.paragraph_format.keep_with_next = True
-            if t == "p": p = para(); p.paragraph_format.left_indent = Pt(b["ind"] * z); p.paragraph_format.first_line_indent = Pt(b["first"] * z); rich(p, b["s"])
+            if t == "p":
+                p = para()
+                p.paragraph_format.left_indent = Pt(b["ind"] * z)
+                p.paragraph_format.first_line_indent = Pt(b["first"] * z)
+                inline_reaction(p, b["s"], W, W - (b["ind"] + b["first"]) * z, stem=True)
             elif t == "opts":
                 c = b["cols"]; A = W - b["ind"] * z
                 for k in range(0, len(b["items"]), c):
                     p = para(AL.LEFT); pf = p.paragraph_format; pf.left_indent = Pt((b["ind"] + (0 if c > 1 else 1.25)) * z); pf.first_line_indent = Pt(0 if c > 1 else -1.25 * z); [pf.tab_stops.add_tab_stop(Pt(b["ind"] * z + A / c * (j + 1))) for j in range(c - 1)]
                     for j, x in enumerate(b["items"][k:k + c]):
                         if j: p.add_run("\t")
-                        if c == 1: option(p, x, W, A)
+                        if c == 1: inline_reaction(p, x, W, A)
                         else: rich(p, x)
             elif t == "eqn":
                 p = para(AL.LEFT); p.paragraph_format.left_indent = Pt(b["ind"] * z); [p.paragraph_format.tab_stops.add_tab_stop(Pt((b["ind"] + b["at"] + sum(b["cw"][:j])) * z)) for j in range(len(b["b"]))]; rich(p, b["a"])
@@ -763,7 +784,7 @@ def to_docx(B, out, st, base, footer, fit_cache=None):
                 elif k == "notice": rich(p, x, {"h": True}, 10.5)
                 elif k == "note": pf.first_line_indent = Pt(2 * z); rich(p, f"<k>{x}</k>")
                 elif k == "mass": pf.first_line_indent = Pt(2 * z); p.alignment = AL.LEFT; rich(p, f"<k>{str(b['n']) + '.' if b.get('n', 0) > 1 else ''}可能用到的相对原子质量：</k>"); run(p, "　".join(re.sub(r"\s", "\u00a0", y) for y in re.split(r"\s{2,}|　+", x)))
-    render(B, d, FW); align_pictures(); align_connections(); fit_options(); d.save(out); print(f"已生成 {out}")
+    render(B, d, FW); align_pictures(); align_connections(); fit_reactions(); d.save(out); print(f"已生成 {out}")
 
 
 def main():

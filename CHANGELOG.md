@@ -2,9 +2,11 @@
 
 [国内下载最新版 ZIP](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/dist/nbchem-exam-design.zip)　·　[WorkBuddy 五页图解](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/docs/workbuddy-guide.pdf)　·　[教师手册 PDF](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/docs/teacher-guide.pdf)　·　[扫码下载](docs/images/nbchem-download.png)　·　[GitHub 正式版](https://github.com/wmuminglz-max/nbchem-exam-design/releases/latest)
 
-## 1.1.0 至 2.1.4 更新清单
+## 1.1.0 至 2.1.5 更新清单
 
 ### 试卷排版
+
+- **题干和小问**　单个反应式能放下就跟在说明后面。只差一点空间时，Word 会先收窄式前的空格。放不下才把整式移到下一行，左端对齐正文，字号不变。
 
 - **选项中的方程式**　能放下就接在说明后面。空间不足时，整条反应式移到下一行，与选项正文左对齐。各选项单独判断，保留原字号、系数和反应条件。
 
@@ -21,6 +23,17 @@
 - **配合物与晶胞**　比较配合物的顺反异构，按均摊法复核晶胞中的粒子数。
 
 [WorkBuddy 安装与改题](docs/workbuddy.md)　·　[师生卷排版对照](docs/images/route-pair.png)　·　[配合物与晶胞示例](docs/images/structure-checks.png)
+
+## v2.1.5　2026 年 12 月 26 日
+
+- **题干和小问**　单个反应式能放下就跟在说明后面。只差一点空间时，Word 会先收窄式前的空格。放不下才把整式移到下一行，左端对齐正文，字号不变。
+- **保留多行排法**　连续多条反应、带 ΔH 或 K 数据列的方程式、用空行明确隔开的独立式维持原排法。检查时区分化学反应与浓度、平衡常数等算式。
+- **自动检查新版**　用 NBchem 开工或续做时，有新版才提醒。三端共用检查结果，正常查过后 24 小时内不再查。断网可以继续命题，检查不会自动安装。
+- **国内下载**　提醒提供带版本号的下载地址。公开发布页较慢时，程序会核对国内版本记录与该版本的 ZIP 校验清单。不会把镜像里的旧包推荐为升级目标。
+
+[题干排版对照 Word](docs/examples/stem-layout.docx)　·　[打印版 PDF](docs/examples/stem-layout.pdf)
+
+344 项回归测试通过，其中新增 44 项。50 个绘图示例重新绘制成功。第 18 题通过 15 项验收，17 个故障副本均被识别。[完整记录](skills/nbchem-exam-design/references/自动化测试与质量验收报告.md)
 
 ## v2.1.4　2026 年 12 月 26 日
 

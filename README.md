@@ -20,11 +20,17 @@ NBchem 化学团队办了三届联考。一道题从哪里立意，在哪里设�
 
 ![把三届联考的命题智慧，蒸馏成一个 Skill。原料是联考经验、课程标准和五册教材，产物是一套能反复使用的命题方法。](docs/images/distill.png)
 
-## 2.1.4 更新清单
+## 2.1.5 更新清单
 
 以下汇总 1.1.0 以来的变化。[分版本记录](CHANGELOG.md)　·　[WorkBuddy 安装与改题](docs/workbuddy.md)　·　[下载练习包](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@v2.1.3/docs/examples/workbuddy-practice.zip)
 
 ### 试卷排版
+
+**题干和小问**　单个反应式能放下就跟在说明后面。只差一点空间时，Word 会先收窄式前的空格。放不下才把整式移到下一行，左端对齐正文，字号不变。
+
+<img src="docs/images/stem-layout.png" width="610" alt="同一个硫酸钡沉淀反应，题干短时同行，较长时在第一种反应物前换行。">
+
+[题干排版对照 Word](docs/examples/stem-layout.docx)　·　[打印版 PDF](docs/examples/stem-layout.pdf)
 
 **选项中的方程式**　能放下就接在说明后面。空间不足时，整条反应式移到下一行，与选项正文左对齐。各选项单独判断，保留原字号、系数和反应条件。
 
@@ -40,6 +46,14 @@ NBchem 化学团队办了三届联考。一道题从哪里立意，在哪里设�
 <img src="docs/images/ion-layout.png" width="530" alt="水的电子式、基态碳原子的轨道表示式与正文居中，另有五种离子和三条方程式排版示例">
 
 [可编辑的 Word 样张](docs/examples/ion-layout.docx)　·　[打印版 PDF](docs/examples/ion-layout.pdf)
+
+### 检查更新
+
+**自动检查新版**　用 NBchem 开工或续做时，有新版才提醒。三端共用检查结果，正常查过后 24 小时内不再查。断网可以继续命题，检查不会自动安装。
+
+已经装了 2.1.4 或更早版本的老师，先安装一次 2.1.5，之后就能收到新版提醒。已生成的试卷需要重新导出。
+
+只想看版本，问助手“本机的 NBchem 是哪一版？” 想立即查新版，说“帮我检查 NBchem 更新”。也可以说“关闭 NBchem 自动检查”或“重新开启 NBchem 自动检查”。 [查看使用说明](skills/nbchem-exam-design/references/Skills强化与优化说明.md)
 
 ### 路线与结构式
 
@@ -124,7 +138,7 @@ NBchem 化学团队办了三届联考。一道题从哪里立意，在哪里设�
 
 [保存高清三码图](docs/images/nbchem-download.png)　·　[国内安装包](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/dist/nbchem-exam-design.zip)　·　[国内教师手册](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/docs/teacher-guide.pdf)　·　[校验值](dist/SHA256SUMS)
 
-微信内打不开时，请复制链接到浏览器。上图的安装包沿用国内原链接 `@main`，以后换版可继续使用。镜像有时会暂存旧文件，若安装后版本偏旧，可用 [GitHub 最新版](https://github.com/wmuminglz-max/nbchem-exam-design/releases/latest/download/nbchem-exam-design.zip) 或[国内 v2.1.4 备用下载](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@v2.1.4/dist/nbchem-exam-design.zip)。早期带 `@e046077e` 的二维码固定在 1.1.0，请改用上图。
+微信内打不开时，请复制链接到浏览器。上图的安装包沿用国内原链接 `@main`，以后换版可继续使用。镜像有时会暂存旧文件，若安装后版本偏旧，可用 [GitHub 最新版](https://github.com/wmuminglz-max/nbchem-exam-design/releases/latest/download/nbchem-exam-design.zip) 或[国内 v2.1.5 备用下载](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@v2.1.5/dist/nbchem-exam-design.zip)。早期带 `@e046077e` 的二维码固定在 1.1.0，请改用上图。
 
 **2. 安装并新建会话。** 一个 ZIP 适用于 WorkBuddy、Claude Code 和 Codex。
 

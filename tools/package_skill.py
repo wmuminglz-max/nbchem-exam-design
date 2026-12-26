@@ -1,5 +1,7 @@
 """Build one NBchem skill and its byte-identical .skill alias from the public file list."""
 import hashlib
+import json
+import re
 from pathlib import Path, PurePosixPath
 from stat import S_IFREG
 from tempfile import TemporaryDirectory
@@ -54,7 +56,13 @@ def build():
         sums = ''.join(f'{digest}  {p.name}\n' for p in [alias, archive])
         checksum = temp / 'SHA256SUMS'
         checksum.write_bytes(sums.encode('ascii'))
-        for p in [alias, archive, checksum]:
+        version = re.search(r'^VERSION = "([0-9]+[.][0-9]+[.][0-9]+)"$', (SKILL / "scripts/nbflow/__init__.py").read_text(encoding="utf-8"), re.M)
+        if not version:
+            raise ValueError("Missing stable package version")
+        meta = temp / "version.json"
+        info = {"name": SKILL.name, "version": version[1], "sha256": digest}
+        meta.write_bytes((json.dumps(info, separators=(",", ":")) + "\n").encode("ascii"))
+        for p in [alias, archive, checksum, meta]:
             p.replace(output / p.name)
         print(sums, end='')
 

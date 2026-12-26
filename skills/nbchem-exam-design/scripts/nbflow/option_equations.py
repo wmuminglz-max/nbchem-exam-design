@@ -1,4 +1,4 @@
-"""把选择项的说明和紧随它的一条反应式一起排。题干、数据列及多行方程式不合并。"""
+"""单个反应式优先跟在题干或选项说明后。保留独立数据列、多式和明确分段。"""
 import re
 
 OPTION = re.compile(r"^\s*([A-D])\s*[．.、]\s*(.*)$")
@@ -20,49 +20,83 @@ def reaction(text):
     a, b = text[:op.start()].strip(), text[op.end():].strip().rstrip("。；")
     if re.search(f"[{HAN}，。；：|]", a + b):
         return False
+    # 浓度、物质的量、平衡常数等算式不是单个反应。条件中的压强和温度不受影响。
+    if re.search(r"(?<![A-Za-z])(?:[cnmVpwx]\s*\(|K_\{?[a-z]|pH\b|Δ[HGS])|[×÷≈]", a+" "+b):
+        return False
     if not re.search(r"[A-Z]", a) or not re.search(r"[A-Z]", b):
         return False
     return bool(re.search(r"ce\{|[+⁺⁻↑↓]|[_^]\{|[₀-₉]|[A-Z][a-z]?[A-Z0-9]|[→⇌⟶]", text))
 
 
-def join_lines(lines):
-    """旧稿 A．说明 + 下一行 @ 单个反应。空行隔开时保留作者指定的独立行。"""
+# 正文只在引出反应的明确位置试排。遇到未标 @ 的独立式，要求上文确实有引导词。
+CUE = re.compile(r"(?:(?:反应|方程式|反应式|电极式)(?:可|可以)?(?:如下(?:所示)?|为|是|表示为|写作|写成)?"
+                 r"|已知|发生如下反应|可用下式表示|可表示为|如下所示)[：:]?$")
+
+
+def lead_in(s, marked=False):
+    if (not s or s.startswith(("#", "%", ">", "@", ":", "|", "｜", "---"))
+            or s.endswith(("。", "？", "！", "；", "的有", "的是", "?", "!", ";"))
+            or any(x in s for x in ("![", "[[", "⟦", "▲", "｜", "\t"))
+            or LINK.search(s) or not re.search(f"[{HAN}]", s)):
+        return False
+    return marked or bool(CUE.search(s)) or s.endswith(("：", ":"))
+
+
+def plain_formula(row):
+    # 不能把下一个题号、选项或小问吞进正文，即使后面只有方程式。
+    return (not re.match(r"(?:[A-D]|\d{1,2})\s*[．.、]|[（(]\d+[）)]|[①-⑩#%>|@]", row)
+            and reaction(row))
+
+
+def join_lines(lines, *, stems=False):
+    """源稿审题仅还原跨行选项。排版时也接上题干的单式，不改原稿和守恒检查的行号。"""
     out = []
     for i, raw in enumerate(lines):
         row = raw.strip()
-        if row.startswith("@ ") and out and (m := OPTION.match(out[-1])):
-            lead = m[2].strip()
-            eq = row[2:].strip()
-            next_eq = i + 1 < len(lines) and lines[i + 1].lstrip().startswith("@ ")
-            if (not next_eq and lead and not lead.endswith(("。","？","；","！"))
-                    and "![" not in lead and not LINK.search(lead) and reaction(eq)):
-                out[-1] = out[-1].rstrip() + ("" if lead.endswith(("：",":")) else "　") + eq
+        marked = row.startswith("@ ")
+        eq = row[2:].strip() if marked else row
+        if out and ((marked and reaction(eq)) or (stems and not marked and plain_formula(row))):
+            previous = out[-1].strip()
+            m = OPTION.match(previous)
+            lead = m[2].strip() if m else previous
+            following = lines[i+1].strip() if i+1 < len(lines) else ""
+            group = following.startswith("@ ") or plain_formula(following)
+            if m:
+                eligible = (marked and lead and not lead.endswith(("。", "？", "；", "！"))
+                            and "![" not in lead and not LINK.search(lead))
+            else:
+                eligible = stems and not reaction(lead) and lead_in(lead, marked)
+            if eligible and not group:
+                out[-1] = out[-1].rstrip() + ("" if lead.endswith(("：", ":")) else "　") + eq
                 continue
         out.append(raw)
     return out
 
 
-def split(text):
-    """返回（含标号的说明、原间隔、完整方程式）。其余选项不变。"""
+def split(text, *, stem=False):
+    """返回（带编号的说明、原间隔、完整方程式）。题干不套用选项缩进。"""
     m = OPTION.match(text)
-    if not m or "![" in text or "\n" in text or "\t" in text:
+    if (not m and not stem) or "![" in text or "\n" in text or "\t" in text:
         return None
     op = LINK.search(text)
     if not op:
         return None
-    # 说明本身也可能以物质名结束。全角间隔、冒号优先于中西文之间的普通空格。
-    matches = GAP.finditer(text, m.start(2), op.start())
+    start = m.start(2) if m else 0
+    # 说明可能包含化学式。先看作者指定的全角间隔、冒号，再看中西文交界。
+    matches = GAP.finditer(text, start, op.start())
     for g in sorted(matches, key=lambda g: not ("　" in g.group() or text[g.start()-1] in "：:" or len(g.group()) > 1)):
-        if g.start() <= m.start(2):
+        if g.start() <= start:
             continue
-        part = text[g.end():]
+        lead, gap, part = text[:g.start()], g.group(), text[g.end():]
+        if not m and not lead_in(lead, "　" in gap or len(gap) > 1):
+            continue
         if reaction(part):
-            return text[:g.start()], g.group(), part
+            return lead, gap, part
     return None
 
 
 def needs_breaks(samples, style):
-    """近行尾的选项一次试排。对照同一段有、无反应式时的行数，不在成品中插入测量文字。"""
+    """题干与选项一起试排。对照同一段有、无反应式时的行数，不在成品中插入测量文字。"""
     if not samples:
         return {}
     from . import rendering
@@ -83,7 +117,7 @@ def needs_breaks(samples, style):
         import pymupdf
     except ImportError:
         return {}
-    # 测量副本只含待测选项的字和公式，不复制原卷、图片、页眉或其他附件。
+    # 测量副本只含待测段落的字和公式，不复制原卷、图片、页眉或其他附件。
     doc = Document()
     sec = doc.sections[0]
     sec.page_width, sec.page_height = Pt(595.3), Pt(841.9)
@@ -97,13 +131,20 @@ def needs_breaks(samples, style):
         pf.page_break_before = new_page
         pf.space_before = pf.space_after = Pt(0)
         pf.line_spacing = Pt(16)
-    for i, (p, gap, frame) in enumerate(samples.values()):
+    compact = set()
+    for i, (key, (p, gap, frame)) in enumerate(samples.items()):
         marker(i > 0)
-        for short in (False, True):
+        index = p._p.index(gap._r)
+        if gap.text == "　":
+            compact.add(key)
+        # 用正常间隔、窄间隔、只有说明三种样本对照。只调分隔空白，不压字形。
+        for variant in (("normal", "compact", "lead") if key in compact else ("normal", "lead")):
             node = deepcopy(p._p)
-            if short:
-                for child in list(node)[p._p.index(gap._r):]:
+            if variant == "lead":
+                for child in list(node)[index:]:
                     node.remove(child)
+            elif variant == "compact":
+                node[index].text = " "
             doc._element.body.insert_element_before(node, "w:sectPr")
             clone = Paragraph(node, doc)
             pf = clone.paragraph_format
@@ -129,8 +170,12 @@ def needs_breaks(samples, style):
                     return {}
                 for key, page in zip(samples, pdf):
                     pos = [r.y0 for r in page.search_for("NBmeasure")]
-                    if len(pos) == 3:
-                        found[key] = (pos[1]-pos[0]) - (pos[2]-pos[1]) > style["pitch"] / 2
+                    if len(pos) == (4 if key in compact else 3):
+                        heights = [end-start for start, end in zip(pos, pos[1:])]
+                        threshold = heights[-1] + style["pitch"] / 2
+                        found[key] = heights[0] > threshold
+                        if found[key] and key in compact and heights[1] <= threshold:
+                            found[key] = "compact"
     except (OSError, RuntimeError, ValueError, subprocess.TimeoutExpired):
         return {}
     return found

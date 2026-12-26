@@ -440,7 +440,9 @@ class OptionEquations(unittest.TestCase):
 
     def test_prompt_is_not_an_option(self):
         b = self.blocks(["5．已知反应如下","@ "+self.reaction])
-        self.assertEqual([x["t"] for x in b], ["p","eqn"])
+        self.assertEqual([x["t"] for x in b], ["p"])
+        self.assertTrue(b[0]["q"])
+        self.assertEqual(self.oe.split(b[0]["s"],stem=True)[-1], self.reaction)
 
     def test_thermal_data(self):
         lines = ["A．以此为例","@ "+self.reaction+"｜ΔH＝−57.3 kJ/mol"]
@@ -572,3 +574,118 @@ class OptionEquations(unittest.TestCase):
         self.assertIsNone(self.oe.split("B．B→C 为氧化反应"))
         raw = ["B．生成盐和水", "@ "+self.reaction, "", "@ "+self.heat]
         self.assertEqual([b["t"] for b in self.blocks(raw)], ["opts","eqn"])
+
+    def test_stem_and_following_question(self):
+        data = ["4．除去废水中的铜离子，反应如下","@ Fe + ce{Cu^2+} = ce{Fe^2+} + Cu","下列说法不正确的是"]
+        short = self.blocks(data)
+        self.assertEqual(len(short),2)
+        self.assertTrue(short[0]["q"])
+        self.assertEqual(short[0]["first"],-1)
+        self.assertEqual(short[1]["s"],data[2])
+        self.assertEqual(self.oe.split(short[0]["s"],stem=True)[2],data[1][2:])
+
+    def test_stem_colon_and_space(self):
+        for sep in (""," ", "：", "　",": "):
+            s = "11．发生反应如下"+sep+self.heat
+            parts = self.oe.split(s,stem=True)
+            self.assertEqual("".join(parts),s)
+            self.assertEqual(parts[2],self.heat)
+
+    def test_stem_unmarked_equation(self):
+        lead = "7．已知反应如下"
+        self.assertEqual(self.blocks([lead,self.reaction]),self.blocks([lead,"@ "+self.reaction]))
+        self.assertEqual(len(self.blocks(["8．观察实验现象",self.reaction])),2)
+
+    def test_stem_not_next_item(self):
+        for prefix in ["A．","7．","（3）","①"]:
+            self.assertEqual(len(self.blocks(["6．已知反应如下",prefix+self.reaction])),2)
+
+    def test_stem_option_still_single_row(self):
+        data = ["4．已知如下反应","@ "+self.heat,"A．"+self.reaction,"B．"+self.charged,"C．甲","D．乙"]
+        self.assertEqual([b["t"] for b in self.blocks(data)],["p","opts"])
+
+    def test_stem_subquestion_hang(self):
+        for start, indent, first in [("1．",1,-1),("12．",1.5,-1.5),("（2）",3,-1.5),("①",4,-1)]:
+            b=self.blocks([start+"反应的化学方程式为","@ "+self.heat])
+            self.assertEqual(len(b),1)
+            self.assertEqual((b[0]["ind"],b[0]["first"]),(indent,first))
+
+    def test_stem_long_in_word(self):
+        from readdoc import W
+        with patch.object(render,"office",return_value=None):
+            xml,txt=self.doc(["15．"+"甲"*27+"反应如下","@ "+self.heat])
+        self.assertEqual(len(list(xml.iter(W+"br"))),1)
+        self.assertIn("\n2H",txt)
+        self.assertIn("=[电解]=",txt)
+        self.assertEqual(next(xml.iter(W+"jc")).get(W+"val"),"left")
+        self.assertEqual(next(xml.iter(W+"ind")).get(W+"hanging"),"300")
+
+    def test_stem_short_in_word(self):
+        from readdoc import W,M
+        with patch.object(render,"office",return_value=None):
+            xml,body=self.doc(["2．生成白色沉淀，反应如下","@ "+self.charged,"下列说法不正确的是"])
+        self.assertEqual(len(body.splitlines()),2)
+        self.assertEqual(len(list(xml.iter(W+"br"))),0)
+        self.assertEqual(len(list(xml.iter(M+"sSubSup"))),1)
+        self.assertEqual(next(xml.iter(W+"em")).get(W+"val"),"underDot")
+
+    def test_stem_compact_gap_does_not_change_equation(self):
+        from readdoc import W
+        with patch.object(self.oe,"needs_breaks",side_effect=lambda ss,st:{k:"compact" for k in ss}):
+            xml,body=self.doc(["3．发生反应如下","@ "+self.heat])
+        self.assertFalse(list(xml.iter(W+"br")))
+        self.assertIn("如下 2H",body)
+        self.assertIn("=[电解]=",body)
+
+    def test_stem_html(self):
+        data=["4．已知以下反应","@ "+self.ester]
+        page=self.bp.Html(self.bp.STYLES["zhejiang"],".","化学").page(self.blocks(data))
+        self.assertEqual(page.count('<wbr><span class="reaction">'),1)
+        self.assertNotIn('class="eqn ',page)
+        self.assertIn("催化剂",page)
+
+    def test_stem_blank_and_table(self):
+        for middle in ["","---","%space 3","|试剂|现象|","> 注意事项","## 实验部分","![](图.png)"]:
+            raw=["4．已知以下反应",middle,"@ "+self.reaction]
+            self.assertEqual(self.oe.join_lines(raw,stems=True),raw)
+
+    def test_stem_thermochemistry_and_groups(self):
+        lead=["4．已知反应如下"]
+        for group in [["@ "+self.heat+" ｜ΔH = +4 kJ"], ["@ "+self.reaction,"@ "+self.heat],
+                      [self.heat,self.reaction],["@ "+self.heat, self.reaction]]:
+            self.assertEqual(self.oe.join_lines(lead+group,stems=True),lead+group)
+
+    def test_stem_calculation_and_ending(self):
+        for item in ("pH = 4", "c(A) + c(B) = c(C)", "K_{a} = K_{w}/K_{b}", "▲ + Cu = Fe", "A = B"):
+            self.assertEqual(len(self.blocks(["17．已知如下反应","@ "+item])),2)
+        for end in ("。","？","！","；","的是"):
+            self.assertEqual(len(self.blocks(["12．下列反应"+end,"@ "+self.charged])),2)
+
+    def test_stem_keep_checks_separate(self):
+        from types import SimpleNamespace
+        from nbflow import checks
+        lines=["9．发生的反应如下","@ ce{H2} + ce{O2} = ce{H2O}"]
+        self.assertEqual(self.oe.join_lines(lines),lines)
+        self.assertTrue(checks.equations(SimpleNamespace(q="\n".join(lines),key="",ana=""))[0])
+
+    def test_stem_detect_waste(self):
+        import lint_paper
+        with patch.object(self.oe,"needs_breaks",side_effect=lambda ss,st:{k:True for k in ss}):
+            self.doc(["4．发生反应如下","@ "+self.reaction])
+        self.assertTrue(any("正文" in s and "方程式被手动换行" in s for s in lint_paper.position_errors(self.path)))
+
+    def test_stem_inside_side(self):
+        from PIL import Image
+        from readdoc import W
+        Image.new("RGB",(210,80),"white").save(Path(self.tmp.name)/"图.png")
+        raw=["11．"+"甲"*14+"反应如下","@ "+self.charged]
+        with patch.object(render,"office",return_value=None):
+            wide,_=self.doc(raw)
+            narrow,_=self.doc(["::: ![](图.png){cm=5.5}",*raw,":::"])
+        self.assertFalse(list(wide.iter(W+"br")))
+        self.assertEqual(len(list(narrow.iter(W+"br"))),1)
+
+    def test_stem_potassium_subscript(self):
+        eq="K_{2}O + H_{2}O = 2KOH"
+        self.assertTrue(self.oe.reaction(eq))
+        self.assertTrue(self.oe.reaction("2K(s) + 2ce{H2O}(l) = 2KOH(aq) + ce{H2}(g)"))

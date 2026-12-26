@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """NBchem 流程入口。一条命令走到底：反复运行 next，它会检查上一步、说清当前这一步，全部通过才放行交付。
+  nb.py update [--check | --on | --off] [--json]             查新版或开关自动检查，不安装
   nb.py start "老师的原话" [--file 试卷.docx …] [--auto]     开工：问清需求，建任务文件夹
   nb.py answer "1A 2C" [--set 范围=选必1第三章]               老师回答以后
   nb.py next                                                检查刚做的，给出下一步（平时只用这一条）
@@ -522,8 +523,16 @@ def doctor(a):
 
 
 def main(argv=None):
+    cli = argv is None  # 程序内显式传参调用时，由上层决定何时查新版
     argv = sys.argv[1:] if argv is None else argv; ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); sp = ap.add_subparsers(dest="cmd", required=True, metavar="命令")
     def P(n, **k): x = sp.add_parser(n, **k); x.add_argument("--dir", help="任务文件夹；不写时自动找"); return x
+    ap.add_argument("--version", action="version", version="NBchem " + VERSION)
+    u = sp.add_parser("update", help="查正式版或开关自动检查，不安装")
+    group = u.add_mutually_exclusive_group()
+    group.add_argument("--check", action="store_true", help="立即联网核对正式版（默认）")
+    group.add_argument("--on", action="store_true", help="开启自动检查")
+    group.add_argument("--off", action="store_true", help="关闭自动检查，仍可手动检查")
+    u.add_argument("--json", action="store_true", help="以 JSON 输出")
     s=P("doctor"); s.add_argument("--host",choices=list(host.WAY))
     s = P("start"); s.add_argument("text"); s.add_argument("--file", nargs="*", default=[]); s.add_argument("--auto", action="store_true", help="不能提问的场合"); s.add_argument("--answers"); s.add_argument("--set", nargs="*", default=[]); s.add_argument("--task", choices=list(gates.PLAN)); s.add_argument("--host", choices=list(host.WAY)); s.add_argument("--model", help="只作记录"); s.add_argument("--old", nargs="*", default=[], help="老师的旧卷，用来查撞题")
     s = P("answer"); s.add_argument("text", nargs="?", default=""); s.add_argument("--set", nargs="*", default=[])
@@ -532,6 +541,12 @@ def main(argv=None):
     s = P("blind"); s.add_argument("--judge"); s.add_argument("--redo", action="store_true"); s = P("look"); s.add_argument("--redo", action="store_true"); s.add_argument("--cannot", nargs="?", const="当前模型不能查看图片"); s = P("review"); s.add_argument("--after", default="")
     s = P("deliver"); s.add_argument("--draft", action="store_true"); s = P("probe"); s.add_argument("--submit", action="store_true"); s = P("level"); s.add_argument("tier", choices=[*adapt.TIERS, "自动"]); a = ap.parse_args(argv)
     try:
+        if a.cmd == "update":
+            from nbflow import updates
+            return updates.command(a)
+        if a.cmd in ("start", "next") and cli:
+            from nbflow import updates
+            updates.automatic()
         if a.cmd=="doctor": return doctor(a)
         if a.cmd == "start": start(a); return 0
         t = store.find(a.dir)

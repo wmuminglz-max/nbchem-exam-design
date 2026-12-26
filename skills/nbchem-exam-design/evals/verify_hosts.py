@@ -15,6 +15,7 @@ def main_test():
     for k in ("CLAUDECODE","CODEX_THREAD_ID","NBCHEM_HOST","NBCHEM_HOP","NBCHEM_PYTHON"):
         env.pop(k,None)
     env["PYTHONDONTWRITEBYTECODE"]="1"
+    env["NBCHEM_UPDATE_CHECK"]="0"  # 隔离测试不联网，不碰实际版本缓存
     def load(p):return json.loads(p.read_text(encoding="utf-8"))
     def filemap(path):
         return {a.relative_to(path).as_posix():hashlib.sha256(a.read_bytes()).hexdigest()

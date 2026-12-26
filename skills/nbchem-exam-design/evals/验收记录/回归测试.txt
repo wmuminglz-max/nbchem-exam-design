@@ -150,6 +150,23 @@ test_same_as_inline (test_rendering.OptionEquations) ... ok
 test_secondary_numbered_group (test_rendering.OptionEquations) ... ok
 test_single_choice_content (test_rendering.OptionEquations) ... ok
 test_single_option (test_rendering.OptionEquations) ... ok
+test_stem_and_following_question (test_rendering.OptionEquations) ... ok
+test_stem_blank_and_table (test_rendering.OptionEquations) ... ok
+test_stem_calculation_and_ending (test_rendering.OptionEquations) ... ok
+test_stem_colon_and_space (test_rendering.OptionEquations) ... ok
+test_stem_compact_gap_does_not_change_equation (test_rendering.OptionEquations) ... ok
+test_stem_detect_waste (test_rendering.OptionEquations) ... ok
+test_stem_html (test_rendering.OptionEquations) ... ok
+test_stem_inside_side (test_rendering.OptionEquations) ... ok
+test_stem_keep_checks_separate (test_rendering.OptionEquations) ... ok
+test_stem_long_in_word (test_rendering.OptionEquations) ... ok
+test_stem_not_next_item (test_rendering.OptionEquations) ... ok
+test_stem_option_still_single_row (test_rendering.OptionEquations) ... ok
+test_stem_potassium_subscript (test_rendering.OptionEquations) ... ok
+test_stem_short_in_word (test_rendering.OptionEquations) ... ok
+test_stem_subquestion_hang (test_rendering.OptionEquations) ... ok
+test_stem_thermochemistry_and_groups (test_rendering.OptionEquations) ... ok
+test_stem_unmarked_equation (test_rendering.OptionEquations) ... ok
 test_thermal_data (test_rendering.OptionEquations) ... ok
 test_trap_not_misclassified_as_answer (test_rendering.OptionEquations) ... ok
 test_wide_and_narrow (test_rendering.OptionEquations) ... ok
@@ -269,6 +286,33 @@ test_41_manual_replaces_other_image (test_routes.TestRoute) ... ok
 test_42_no_placeholder (test_routes.TestRoute) ... ok
 test_43_answer_link_and_real_molecule (test_routes.TestRoute) ... ok
 test_44_molecule_sanity (test_routes.TestRoute) ... ok
+test_api_stable_only (test_updates.PublicMetadata) ... ok
+test_github_redirect (test_updates.PublicMetadata) ... ok
+test_mirror_limits (test_updates.PublicMetadata) ... ok
+test_release_mirror (test_updates.PublicMetadata) ... ok
+test_version_path_never_follows_remote_link (test_updates.PublicMetadata) ... ok
+test_cli_hooks (test_updates.Update) ... ok
+test_clock_rolls_back_and_expires (test_updates.Update) ... ok
+test_corrupt_record_is_replaced (test_updates.Update) ... ok
+test_corrupt_version_cannot_form_link (test_updates.Update) ... ok
+test_equal_silent (test_updates.Update) ... ok
+test_manual_bypasses_off_and_cache (test_updates.Update) ... ok
+test_mirror_cannot_mask_release (test_updates.Update) ... ok
+test_mirror_offers_versioned_link (test_updates.Update) ... ok
+test_new_once (test_updates.Update) ... ok
+test_no_downgrade (test_updates.Update) ... ok
+test_no_network_when_disabled (test_updates.Update) ... ok
+test_numeric_order (test_updates.Update) ... ok
+test_offline_backoff (test_updates.Update) ... ok
+test_older_mirror_is_inconclusive (test_updates.Update) ... ok
+test_only_release_tags (test_updates.Update) ... ok
+test_readonly_cache_skips_automatic (test_updates.Update) ... ok
+test_setup_and_start_shared (test_updates.Update) ... ok
+test_setup_check_only (test_updates.Update) ... ok
+test_simultaneous_start (test_updates.Update) ... ok
+test_stale_lock_recovery (test_updates.Update) ... ok
+test_switch_persists_in_all_hosts (test_updates.Update) ... ok
+test_timeout_includes_resolution (test_updates.Update) ... ok
 test_adapt_level_output (test_workflow.Installation) ... ok
 test_cards_exist (test_workflow.Installation) ... ok
 test_cross_host_resume (test_workflow.Installation) ... ok
@@ -301,6 +345,6 @@ test_new_file (test_workflow.Receipt) ... ok
 test_preserves_manual (test_workflow.Receipt) ... ok
 
 ----------------------------------------------------------------------
-Ran 300 tests in 12.550s
+Ran 344 tests in 12.484s
 
 OK

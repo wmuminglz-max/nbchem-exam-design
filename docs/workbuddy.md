@@ -1,4 +1,4 @@
-# NBchem 2.1.4 更新清单与 WorkBuddy 教程
+# NBchem 2.1.5 更新清单与 WorkBuddy 教程
 
 [下载 WorkBuddy](https://www.workbuddy.cn/)　·　[通用安装包](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/dist/nbchem-exam-design.zip)　·　[五页实机图解](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/docs/workbuddy-guide.pdf)　·　[随文练习包](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@v2.1.3/docs/examples/workbuddy-practice.zip)　·　[分版本记录](../CHANGELOG.md)
 
@@ -16,13 +16,19 @@
 
 ## 试卷排版与化学工具
 
-以下为 1.1.0 至 2.1.4 的主要变化。WorkBuddy、Claude Code 和 Codex 共用同一个安装包。
+以下为 1.1.0 至 2.1.5 的主要变化。WorkBuddy、Claude Code 和 Codex 共用同一个安装包。
 
 ### 用一句话重排一份试卷
 
 把试卷和原图一并发给 WorkBuddy，选中 NBchem，粘贴下面这段话。
 
-> 用 NBchem 只重排这份卷，保留题号、原文、分值和干扰项。方程式接在选项说明后，放不下才整式换行。将电子式和轨道方框对齐选项文字中线，2s、2p 放在框下。离子上下角标同列，“电解”贴近等号，“不正确”逐字加下点。把学生卷和教师卷分别导出为 Word 和 PDF。运行检查，打开两版逐页核对，标明仍需要我看的地方。
+> 用 NBchem 只重排这份卷，保留题号、原文、分值和干扰项。题干、小问和选项中的单个反应式优先接在文字后，放不下才整式换行。将电子式和轨道方框对齐选项文字中线，2s、2p 放在框下。离子上下角标同列，“电解”贴近等号，“不正确”逐字加下点。把学生卷和教师卷分别导出为 Word 和 PDF。运行检查，打开两版逐页核对，标明仍需要我看的地方。
+
+**题干和小问**　单个反应式能放下就跟在说明后面。只差一点空间时，Word 会先收窄式前的空格。放不下才把整式移到下一行，左端对齐正文，字号不变。
+
+<img src="images/stem-layout.png" width="610" alt="同一个硫酸钡沉淀反应，题干短时同行，较长时在第一种反应物前换行。">
+
+[题干排版对照 Word](examples/stem-layout.docx)　·　[打印版 PDF](examples/stem-layout.pdf)
 
 **选项中的方程式**　能放下就接在说明后面。空间不足时，整条反应式移到下一行，与选项正文左对齐。各选项单独判断，保留原字号、系数和反应条件。
 
@@ -86,9 +92,17 @@
 
 <img src="images/workbuddy-upload.png" width="670" alt="WorkBuddy 添加技能的菜单里有上传技能选项。">
 
-在「已安装」里搜索 **nbchem**，确认开关已打开。若下载后仍是旧版，请用 [GitHub 最新版](https://github.com/wmuminglz-max/nbchem-exam-design/releases/latest/download/nbchem-exam-design.zip) 或[国内 v2.1.4 备用下载](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@v2.1.4/dist/nbchem-exam-design.zip)。
+在「已安装」里搜索 **nbchem**，确认开关已打开。若下载后仍是旧版，请用 [GitHub 最新版](https://github.com/wmuminglz-max/nbchem-exam-design/releases/latest/download/nbchem-exam-design.zip) 或[国内 v2.1.5 备用下载](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@v2.1.5/dist/nbchem-exam-design.zip)。
 
 <img src="images/workbuddy-installed.png" width="620" alt="已安装技能中有 NBchem，右侧开关已打开。">
+
+### 装好以后怎么查版本？
+
+**自动检查新版**　用 NBchem 开工或续做时，有新版才提醒。三端共用检查结果，正常查过后 24 小时内不再查。断网可以继续命题，检查不会自动安装。
+
+只想看版本，问助手“本机的 NBchem 是哪一版？” 想立即查新版，说“帮我检查 NBchem 更新”。也可以说“关闭 NBchem 自动检查”或“重新开启 NBchem 自动检查”。
+
+已经装了 2.1.4 或更早版本的老师，先安装一次 2.1.5，之后就能收到新版提醒。已生成的试卷需要重新导出。
 
 ## 2　选模型、选技能
 
@@ -201,7 +215,7 @@
 
 <img src="images/workbuddy-test.png" width="620" alt="课堂小测学生卷实页。滴定曲线 2 分、补画结构 4 分、比较耗碱量 4 分。">
 
-选项方程式样张由 2.1.4 生成，行内图和离子排版样张由 2.1.3 生成。原有绘图、结构核对和练习示例保留 2.1.2 版。10 分钟为建议用时。第 18 题和小测没有使用学生作答数据。
+题干样张由 2.1.5 生成，选项方程式样张由 2.1.4 生成，行内图和离子排版样张由 2.1.3 生成。原有绘图、结构核对和练习示例保留 2.1.2 版。10 分钟为建议用时。第 18 题和小测没有使用学生作答数据。
 
 练习底稿由 NBchem 化学团队随包第 18 题简化而来。参考稿是原样题，题号沿用练习编号。模型选择仅作演示，实机截图以客户端版本为准。正式使用前，请教师核对题干、反应条件和评分细则。
 

@@ -50,15 +50,16 @@ def option_breaks(tree):
         if p.find(".//"+W+"br") is None or p.find(".//"+W+"drawing") is not None: continue
         if any(br.get(W+"type","textWrapping") != "textWrapping" for br in p.iter(W+"br")): continue
         lines = _para(p).strip().split("\n")
-        if len(lines) != 2 or not oe.OPTION.match(lines[0]) or not oe.reaction(lines[1].strip()): continue
+        if len(lines) != 2 or not oe.reaction(lines[1].strip()): continue
         line = lines[0].rstrip() + "　" + lines[1].lstrip()
-        if not oe.split(line): continue
+        if not oe.split(line, stem=True): continue
         z = number(p.find(W+"r/"+W+"rPr/"+W+"sz"), "val") / 2
         if not 8 <= z <= 14: continue
         ind = p.find(W+"pPr/"+W+"ind")
         inset = number(ind,"left") + number(ind,"right") + number(ind,"firstLine") - number(ind,"hanging")
         if option_width(line,z) + 3*z < width - inset/20:
-            errors.append("选项“"+lines[0][:20]+"”的方程式被手动换行，行尾仍有空间。请放在说明后并重排。")
+            kind = "选项" if oe.OPTION.match(lines[0]) else "正文"
+            errors.append(kind+"“"+lines[0][:20]+"”的方程式被手动换行，行尾仍有空间。请放在说明后并重排。")
     return errors
 
 

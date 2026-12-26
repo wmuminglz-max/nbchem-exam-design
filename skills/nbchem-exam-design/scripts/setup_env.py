@@ -114,6 +114,9 @@ def main():
         if hasattr(s, "reconfigure"): s.reconfigure(encoding="utf-8", errors="replace")
     v = sys.version_info; print(f"Python {v[0]}.{v[1]}.{v[2]}　{sys.executable}")
     if v < (3, 9): sys.exit("✗ Python 版本太旧，请换 3.10 至 3.13。")
+    if not a.check:
+        from nbflow import updates
+        updates.automatic()
     have = check(); miss = [m for m in have if not have[m]]
     if miss and not a.check: install(miss, a.private); have = check()
     for m, x in have.items(): print(("✓ " + nbenv.PKGS[m][0] + " " + x) if x else ("✗ 缺少 " if nbenv.PKGS[m][2] else "－ 未装（不影响画图和排版）") + nbenv.PKGS[m][0] + "：" + nbenv.PKGS[m][1])

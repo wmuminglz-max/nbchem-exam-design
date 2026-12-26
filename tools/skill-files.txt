@@ -131,6 +131,7 @@ evals/regression/test_quality.py
 evals/regression/test_rendering.py
 evals/regression/test_revisions.py
 evals/regression/test_routes.py
+evals/regression/test_updates.py
 evals/regression/test_workflow.py
 evals/review-flawed-draft/case.yaml
 evals/review-flawed-draft/place-files.sh
@@ -308,3 +309,4 @@ scripts/nbflow/review.py
 scripts/nbflow/scope.py
 scripts/nbflow/store.py
 scripts/nbflow/text.py
+scripts/nbflow/updates.py

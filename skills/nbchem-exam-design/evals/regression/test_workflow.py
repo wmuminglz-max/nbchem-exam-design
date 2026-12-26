@@ -69,7 +69,7 @@ class Installation(Case):
             p=self.base/where/"skills"/install.NAME
             self.assertTrue(install.same(SRC,p))
             script=p/"scripts"/"nb.py"
-            env={**os.environ,"NBCHEM_HOST":"","CLAUDECODE":"0"}
+            env={**os.environ,"NBCHEM_HOST":"","CLAUDECODE":"0","NBCHEM_UPDATE_CHECK":"0"}
             res=subprocess.run([sys.executable,"-B",str(script),"doctor"],capture_output=True,encoding="utf-8",env=env)
             self.assertIn(install.LABELS[name],res.stdout)
             path=self.base/name
