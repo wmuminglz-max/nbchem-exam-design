@@ -12,6 +12,8 @@
 
 # NBchem 高中化学命题 Skill
 
+**安装只需 `nbchem-exam-design.zip`**。图册、师生版练习、说明书、二维码和校验文件均可按需选用。[查看中文下载清单](docs/下载清单.md)
+
 **好题是磨出来的。磨题的功夫，现在可以直接拿走。**
 
 NBchem 化学团队办了三届联考。一道题从哪里立意，在哪里设问，错误选项怎样布，哪句话该给分，都在一轮轮命题、审校和阅卷里反复推敲过。我们把这些命题智慧整理成一个 Skill，装进 AI 助手就能用。
@@ -30,7 +32,7 @@ NBchem 化学团队办了三届联考。一道题从哪里立意，在哪里设�
 
 ![双温区管式炉组合装置，标出气路、液面和瓷舟所在温区](docs/images/lab-train.png)
 
-[下载离线图册](https://github.com/wmuminglz-max/nbchem-exam-design/releases/download/v2.2.0/nbchem-lab.html)　·　[组合图 SVG](docs/examples/lab-train.svg)　·　[改图配置](docs/examples/lab-train.json)　·　[学生读图练习](docs/examples/lab-sheet-student.pdf)　·　[教师版](docs/examples/lab-sheet.pdf)
+[打印图册 · 19 页 PDF](docs/NBchem-实验装置图册-2.2.0.pdf)　·　[下载离线图册](https://github.com/wmuminglz-max/nbchem-exam-design/releases/download/v2.2.0/nbchem-lab.html)　·　[组合图 SVG](docs/examples/lab-train.svg)　·　[改图配置](docs/examples/lab-train.json)　·　[学生读图练习](docs/examples/lab-sheet-student.pdf)　·　[教师版](docs/examples/lab-sheet.pdf)
 
 > 用 NBchem 画电热套蒸馏装置。画出铁架台、温度计、冷凝管内外壁和接收瓶。学生版让学生标进出水，教师版补齐。给我两版 PNG、分组 SVG 和可重画的 JSON。
 

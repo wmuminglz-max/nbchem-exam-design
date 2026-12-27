@@ -2,6 +2,8 @@
 
 [下载 WorkBuddy](https://www.workbuddy.cn/)　·　[通用安装包](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/dist/nbchem-exam-design.zip)　·　[五页实机图解](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/docs/workbuddy-guide.pdf)　·　[随文练习包](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@v2.1.3/docs/examples/workbuddy-practice.zip)　·　[分版本记录](../CHANGELOG.md)
 
+安装时只需 `nbchem-exam-design.zip`。[按用途选图册、师生练习与说明书](下载清单.md)
+
 **第一次用**，先看安装和选技能。**已经装好**，从下面选一件事开始。
 
 [实验装置图](#lab)　·　[画图并命题](#draw)　·　[查漏写的酯](#isomers)　·　[只改一道小问](#revise)　·　[用错答讲评](#review)　·　[组 10 分小测](#quiz)
@@ -21,7 +23,7 @@
 <a id="lab"></a>
 ### 先画一组实验装置
 
-**选一张图。** [下载离线图册](https://github.com/wmuminglz-max/nbchem-exam-design/releases/download/v2.2.0/nbchem-lab.html)，用电脑浏览器打开。安装包解压后的 `nbchem-exam-design/references/实验装置图册.html` 也是同一份。13 类 171 项中有 153 个单件、变体及读数图，另有 18 套装置。
+**选一张图。** [下载离线图册](https://github.com/wmuminglz-max/nbchem-exam-design/releases/download/v2.2.0/nbchem-lab.html)，用电脑浏览器打开。安装包解压后的 `nbchem-exam-design/references/实验装置图册.html` 也是同一份。13 类 171 项中有 153 个单件、变体及读数图，另有 18 套装置。[打开 19 页打印图册](NBchem-实验装置图册-2.2.0.pdf)，第 3 页看冷凝管，第 15 至 19 页看成套装置。
 
 **做一道辨认题。** 搜「冷凝」，点开球形、直形、蛇形冷凝管和冷指冷凝器，依次点「加入对照」。点「生成对照图」，取消「显示仪器名称」就只留编号。
 
