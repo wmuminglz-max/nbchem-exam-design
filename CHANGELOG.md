@@ -2,7 +2,7 @@
 
 [国内下载最新版 ZIP](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/dist/nbchem-exam-design.zip)　·　[WorkBuddy 五页图解](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/docs/workbuddy-guide.pdf)　·　[教师手册 PDF](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/docs/teacher-guide.pdf)　·　[扫码下载](docs/images/nbchem-download.png)　·　[GitHub 正式版](https://github.com/wmuminglz-max/nbchem-exam-design/releases/latest)
 
-## 1.1.0 至 2.1.5 更新清单
+## 1.1.0 至 2.2.0 更新清单
 
 ### 试卷排版
 
@@ -14,15 +14,27 @@
 
 - **路线换行**　默认每行从左往右读，换行用横箭头，条件随箭头排。学生卷隐去待推结构，教师卷画全。
 - **方程式**　可逆号上方的箭头指向生成物。支持化学计量数和 —ONa、—COONa 的写法，检查误用的键盘箭头。
-- **绘图**　新增反应机理弯箭头和配合物构型。绘图从 23 类扩至 25 类，示例从 43 份增至 50 份。
+- **绘图**　新增反应机理弯箭头和配合物构型。绘图从 23 类扩至 25 类，示例从 43 份增至 70 份。
 
 ### 化学工具
+
+- **实验装置**　新增写实黑白线稿、仪器辨认对照、滴定与温度读数图。离线图册可按中文名和编号检索，支持下载 SVG、PNG 和绘图配置。
 
 - **有机结构与反应**　新增 173 条物质记录、51 条反应记录，可回查结构与分子式，核对反应中的结构变化。
 - **同分异构体**　按分子式、官能团和等效氢筛选，支持立体异构体核对。
 - **配合物与晶胞**　比较配合物的顺反异构，按均摊法复核晶胞中的粒子数。
 
 [WorkBuddy 安装与改题](docs/workbuddy.md)　·　[师生卷排版对照](docs/images/route-pair.png)　·　[配合物与晶胞示例](docs/images/structure-checks.png)
+
+## v2.2.0　2026 年 12 月 27 日
+
+- **仪器线稿**　按器形绘出磨口、双层管壁、球泡、活塞、铁架台、夹具、电热套和升降台。液体、颗粒、塞子和炉壁用不同线纹区分，便于黑白打印。
+- **组合装置**　图册共 13 类 171 项，其中 153 个单件、变体和局部读数，18 套装置。覆盖蒸馏、回流、索氏提取、抽滤、分液、双温区管式炉、排水量气、盐桥原电池和隔膜电解池等。
+- **读数与辨认**　滴定前后图、量筒和温度计可显示刻度及液面。支持选取 2 至 6 件仪器并排，学生保留编号，教师补上名称、进出水或读数辅助线。
+- **装配和排版**　可查看接口，核对错接、端口占用、液位和部分方向错误。装置 PNG 配套导出分组 SVG。保留 JSON 可重画，改动后需复验，手改矢量图另存保护。
+- **示例与验收**　25 类 70 份示例重绘通过，其中 27 份为装置。解压通用包运行 413 项回归测试，全部通过。使用 LibreOffice 逐页检查两份三页课堂样张。
+
+[图册](https://github.com/wmuminglz-max/nbchem-exam-design/releases/download/v2.2.0/nbchem-lab.html)　·　[组合装置](docs/images/lab-train.png)　·　[教师样张](docs/examples/lab-sheet.pdf)　·　[学生样张](docs/examples/lab-sheet-student.pdf)　·　[验证范围](skills/nbchem-exam-design/references/自动化测试与质量验收报告.md)
 
 ## v2.1.5　2026 年 12 月 26 日
 

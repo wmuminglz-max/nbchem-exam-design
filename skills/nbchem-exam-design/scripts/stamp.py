@@ -7,6 +7,9 @@
 import hashlib, json, struct, sys, zipfile, zlib
 import xml.etree.ElementTree as ET
 
+from nbflow import VERSION
+TOOL = "NBchem "+VERSION.rsplit(".",1)[0]
+
 SIG, KEY = b"\x89PNG\r\n\x1a\n", b"NBchem"
 
 
@@ -23,6 +26,15 @@ def painter():
         if os.path.exists(f):
             with open(f, "rb") as x: h.update(x.read())
     _PAINT.append(h.hexdigest()[:12]); return _PAINT[0]
+
+
+def vector_key(png):
+    """同名装置 SVG 与 PNG 要成对，含任一手改时都应重出图。"""
+    from pathlib import Path
+    try:
+        return hashlib.sha256(Path(png).with_suffix(".svg").read_bytes()).hexdigest()
+    except OSError:
+        return None
 
 
 def canon(x): return hashlib.sha256(json.dumps(x, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()[:16]

@@ -5,6 +5,8 @@
 # ///
 """化学试题配图统一入口。
   python draw.py spec.json -o 图1.png      # 按 JSON 说明作图（.png/.svg/.pdf，结构式类建议 png）
+  python draw.py --parts 冷凝              # 按图册编号、中文名或 kind 查仪器，不填关键词可列全册
+  python draw.py --new 球形冷凝管 -o 管.json  # 也可以用双温区管式炉等成套名称
   python draw.py --list                    # 列出图类型与示例文件
   python draw.py --new cell -o 我的图.json  # 取一份能直接改的说明书；不带 -o 时打印到屏幕
   python draw.py --selftest                # 把全部样例画一遍，检查工具是否正常
@@ -136,7 +138,10 @@ def selftest():
             raw = json.load(open(f, encoding="utf-8")); n = os.path.basename(f); two = versions(raw, False)[1]; iss = []
             for t in ((False, True) if two else (False,)):
                 guard.ISSUES.clear(); guard.NOTES.clear(); spec = versions(raw, t)[0]
-                try: iss += [] if spec.get("故意") else render(spec, os.path.join(d, "a.png"))[2]
+                try:
+                    # 故意设错的选项也实际绘图，只豁免预期的学科提示。渲染失败仍报错。
+                    rendered=render(spec,os.path.join(d,"a.png"))
+                    if not spec.get("故意"):iss+=rendered[2]
                 except Exception as e: iss.append(explain(e, spec))
             bad += bool(iss); print("✗" if iss else "✓", n, "；".join(iss))
     print(f"共 {len(examples())} 个样例，{bad} 个有问题"); return 1 if bad else 0
@@ -146,13 +151,33 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("spec", nargs="?"); ap.add_argument("-o", "--out")
     ap.add_argument("--list", action="store_true"); ap.add_argument("--doctor", action="store_true"); ap.add_argument("--selftest", action="store_true")
+    ap.add_argument("--parts",nargs="?",const="",metavar="名称",help="按编号、名称、类别或 kind 查实验装置")
     ap.add_argument("--new", metavar="类型", help="打印该类型的样例说明书")
     ap.add_argument("--export", action="store_true", help="另存可编辑文件（svg、cdxml、mol、cif）")
     a = ap.parse_args(); global EXPORT; EXPORT = a.export
     if a.doctor: sys.exit(doctor())
     if a.selftest: nbenv.need("numpy", "matplotlib", "PIL", "rdkit"); sys.exit(selftest())
+    if a.parts is not None:
+        from nbdraw.labcatalog import lookup
+        found=lookup(a.parts)
+        if not found: sys.exit("没有匹配的仪器。用 --parts 查看全册，或输入名称中的几个字。")
+        print("\n".join(found))
+        print(f"共 {len(found)} 项。可用 --new 中文名称 或 --new 编号 取配置，另加 -o 图.json 保存。")
+        return
+    if a.new and a.new not in TYPES:
+        from nbdraw.labcatalog import preset
+        try: data=preset(a.new)
+        except ValueError as exc: sys.exit(str(exc)+" 其他图种见 --list。")
+        body=json.dumps(data,ensure_ascii=False,indent=2)+"\n"
+        if not a.out: print(body,end="")
+        else:
+            try:
+                with open(a.out,"x",encoding="utf-8") as f: f.write(body)
+            except FileExistsError: sys.exit("模板文件已存在。请另取文件名。")
+            print(f"已写入 {a.out}。换成本题数据后用 draw.py 作图。")
+        return
     if a.new:
-        ex = examples(a.new)
+        ex = sorted(examples(a.new),key=lambda p:int(os.path.basename(p).rsplit("-",1)[-1].split(".")[0]) if re.search(r"-[0-9]+\.json$",p) else 9999)
         if not ex: sys.exit(f"没有这一类。可用：{'、'.join(TYPES)}")
         t = open(ex[0], encoding="utf-8").read()
         if a.out and os.path.exists(a.out): sys.exit("模板文件已存在。请另取文件名，避免覆盖已写的图说明。")
@@ -189,7 +214,8 @@ def retire(path):
 def seal(path, spec, src, edition, info):
     """给 PNG 盖来源戳（见 stamp.py）。"""
     B = [str(x["box"]) for _, _, b, _ in parts(spec) for x in b]
-    stamp.write(path, {"工具": "NBchem 2.1", "画法": stamp.painter(), "类型": spec.get("type"), "版本": edition, "源": stamp.canon(src), "空框": B, "故意": spec.get("故意") or "",
+    stamp.write(path, {**({"矢量":stamp.vector_key(path)} if spec.get("type")=="apparatus" else {}),
+                       "工具": stamp.TOOL, "画法": stamp.painter(), "类型": spec.get("type"), "版本": edition, "源": stamp.canon(src), "空框": B, "故意": spec.get("故意") or "",
                        "结构": [{"标签": i.get("label"), **({"SMILES": i["SMILES"]} if edition!="学生版" else {})} for i in info if isinstance(i, dict) and i.get("SMILES")]})
 
 
@@ -197,16 +223,29 @@ def make(spec, path, src=None, edition="通用"):
     """画一张并报告结果；有问题时只留草图。返回 0 或 2。"""
     from nbdraw import guard
     guard.ISSUES.clear(); guard.NOTES.clear(); root, ext = os.path.splitext(path); draft = f"{root}.待改{ext}"; tmp = f"{root}.tmp{ext}"
+    companion=spec.get("type")=="apparatus" and ext.lower()==".png"
+    if companion and os.path.exists(root+".svg"):
+        oldtag=stamp.read(path) if os.path.isfile(path) else {}
+        if (oldtag or {}).get("矢量")!=stamp.vector_key(path):
+            backup=root+".另存.svg"
+            i=1
+            while os.path.exists(backup):
+                i+=1
+                backup=f"{root}.另存{i}.svg"
+            os.replace(root+".svg",backup)
+            print("原有 SVG 与记录不一致，已保留到 "+backup)
     try: size, info, iss, notes = render(spec, tmp)
     except Exception as e:
         if os.path.exists(tmp): os.remove(tmp)
         if os.environ.get("NBDRAW_DEBUG"): raise
         retire(path)
+        if companion: retire(root+".svg")
         sys.exit("没有画成。" + explain(e, spec))
     why = spec.get("故意"); ok = not iss or bool(why); final = path if ok else draft
     os.replace(tmp, final)
-    if ok: seal(final, spec, spec if src is None else src, edition, info)
-    else: retire(path)
+    if not ok:
+        retire(path)
+        if companion: retire(root+".svg")
     if ok and os.path.exists(draft): os.remove(draft)               # 改好了，上一次的草图不再留着
     print(f"{'已生成' if ok else '没有生成正式图，草图在'} {final}（{size[0]:.1f} × {size[1]:.1f} cm）")
     if size[0] > 14.7: print(f"提示：图宽 {size[0]:.1f} cm，超过版心 14.6 cm，插入后字会变小。减少每行的项，或换行。")
@@ -214,7 +253,13 @@ def make(spec, path, src=None, edition="通用"):
     if why: print(f"故意画错的理由：{why}。答案和解析里要写明错在哪里。")
     if info or notes: print("核对信息：")
     for i in info + notes: print("  ", json.dumps(i, ensure_ascii=False) if isinstance(i, dict) else i)
-    if ok and EXPORT: export(spec, root)
+    if ok and (EXPORT or (spec.get("type")=="apparatus" and ext.lower()==".png")):
+        if spec.get("type")=="apparatus" and ext.lower()==".svg": pass
+        elif not export(spec,root) and spec.get("type")=="apparatus":
+            retire(path)
+            if companion: retire(root+".svg")
+            return 2
+    if ok: seal(final, spec, spec if src is None else src, edition, info)
     return 0 if ok else 2
 
 
@@ -227,14 +272,25 @@ def export(spec, root):
     from nbdraw import guard
     F = []; keep = len(guard.ISSUES), len(guard.NOTES)
     try:
-        render(spec, root + ".svg"); F.append(root + ".svg")
+        if spec.get("type")=="apparatus":
+            temporary=root+".tmp.svg"
+            try:
+                render(spec,temporary)
+                os.replace(temporary,root+".svg")
+            finally:
+                if os.path.isfile(temporary): os.remove(temporary)
+        else:
+            render(spec,root+".svg")
+        F.append(root+".svg")
         if spec["type"] in EDIT: F += importlib.import_module("nbdraw." + EDIT[spec["type"]]).export(guard.wrap(spec), root)
     except Exception as e: print("可编辑文件没有全部导出：" + explain(e, spec))
     finally: del guard.ISSUES[keep[0]:], guard.NOTES[keep[1]:]
     if F: print("可编辑文件：" + "、".join(os.path.basename(f) for f in F))
     tip = {".cdxml": "用 ChemDraw 打开 .cdxml 可整体修改；KingDraw、MarvinSketch 打开 .mol", ".cif": "用 VESTA、Mercury 打开 .cif 可旋转、换角度另出图", ".svg": "矢量图，用 WPS、Word、Inkscape、Illustrator 可改文字和线条；结构式部分仍是图片"}
     for k, v in tip.items():
-        if any(f.endswith(k) for f in F): print("  " + v)
+        if any(f.endswith(k) for f in F):
+            print("  按部件分组的矢量线稿。文字已转曲，修改标签请改 JSON 重画。" if spec.get("type")=="apparatus" else "  "+v)
+    return bool(F)
 
 
 if __name__ == "__main__":

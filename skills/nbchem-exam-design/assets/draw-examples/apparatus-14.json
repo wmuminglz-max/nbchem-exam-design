@@ -1,0 +1,26 @@
+{
+  "type": "apparatus",
+  "items": [
+    {
+      "id": "f",
+      "kind": "tube_furnace",
+      "zones": 3,
+      "boat": 2,
+      "zone_labels": [
+        "Ⅰ",
+        "Ⅱ",
+        "Ⅲ"
+      ]
+    }
+  ],
+  "notes": [
+    {
+      "at": "f.powder",
+      "to": [
+        23,
+        -36
+      ],
+      "text": "样品"
+    }
+  ]
+}

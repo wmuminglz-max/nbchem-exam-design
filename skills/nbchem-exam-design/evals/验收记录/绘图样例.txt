@@ -1,10 +1,30 @@
 ✓ apparatus-1.json 
+✓ apparatus-10.json 
+✓ apparatus-11.json 
+✓ apparatus-12.json 
+✓ apparatus-13.json 
+✓ apparatus-14.json 
+✓ apparatus-15.json 
+✓ apparatus-16.json 
+✓ apparatus-17.json 
+✓ apparatus-18.json 
+✓ apparatus-19.json 
 ✓ apparatus-2.json 
+✓ apparatus-20.json 
+✓ apparatus-21.json 
+✓ apparatus-22.json 
+✓ apparatus-23.json 
+✓ apparatus-24.json 
+✓ apparatus-25.json 
+✓ apparatus-26.json 
+✓ apparatus-27.json 
 ✓ apparatus-3.json 
 ✓ apparatus-4.json 
 ✓ apparatus-5.json 
 ✓ apparatus-6.json 
 ✓ apparatus-7.json 
+✓ apparatus-8.json 
+✓ apparatus-9.json 
 ✓ atom-1.json 
 ✓ ballstick-1.json 
 ✓ ballstick-2.json 
@@ -48,4 +68,4 @@
 ✓ tg-1.json 
 ✓ titration-1.json 
 ✓ valence-1.json 
-共 50 个样例，0 个有问题
+共 70 个样例，0 个有问题

@@ -20,6 +20,19 @@ def rdkit_needed(data):
     return isinstance(data,list) and any(rdkit_needed(v) for v in data)
 
 
+def requests_apparatus(request):
+    """只识别明确要求画仪器的分句。别处的“不要答案”等不应取消实物配图要求。"""
+    command=r"(?:绘制|绘出|画出|画|补上|配上|配一张|配图|需要|提供|附上|重绘|给出)"
+    picture=r"(?:(?:实验|制气|洗气|回流|分馏|抽滤|排水集气|蒸馏|管式炉|滴定|过滤|索氏提取)装置图|仪器(?:对照|辨认|识别|实物|线稿)?图|(?:球形冷凝管|直形冷凝管|蛇形冷凝管|洗气瓶|量筒|滴定管|温度计|恒压滴液漏斗|三颈烧瓶)(?:读数图|实物图|结构图|线稿|图|$))"
+    for part in re.split(r"[，。！？；,;\n]",request):
+        if re.search(r"(?:不用|不必|不要|不需|不再|无须|无需|免去|禁止|别|不).{0,4}"+command,part):
+            continue
+        if re.search(r"(?:电解|原电池|电化学)",part) and not re.search("写实|实物",part):
+            continue
+        if re.search(command+r".{0,18}"+picture,part):return True
+    return False
+
+
 def specs(task): return task.files("图/*.json")
 
 
@@ -53,7 +66,8 @@ def fresh(task, name, data):
         p=task.path(f)
         tag=stamp.read(p) if os.path.isfile(p) else None
         wanted="通用" if editions["教师"]==editions["学生"] else label+"版"
-        if not tag or tag.get("源")!=h or not tag.get("图像") or tag.get("版本")!=wanted or tag.get("画法")!=stamp.painter() or tag.get("工具")!="NBchem 2.1": return False
+        if not tag or tag.get("源")!=h or not tag.get("图像") or tag.get("版本")!=wanted or tag.get("画法")!=stamp.painter() or tag.get("工具")!=stamp.TOOL: return False
+        if data.get("type")=="apparatus" and (not tag.get("矢量") or tag["矢量"]!=stamp.vector_key(p)): return False
         if kind(data)=="route" and label=="学生" and sorted(tag.get("空框",[]))!=sorted(data.get("设空",[])): return False
     return True
 
@@ -162,6 +176,15 @@ def gate(task, doc=None, need=None):
         if not valid and not task.get("原图"): must.append("请用实际分子结构作图。名称、分子式或字母框无法通过。")
         if expect and not any((stamp.read(task.path(f)) or {}).get("类型")=="scheme" and kind(load_json(task.path(known[f][1])))=="route" and not load_json(task.path(known[f][1])).get("方程式") for f in valid):
             must.append("合成路线须有完整 scheme 教师图，不能用 flow、结构清单或通式代替。")
+    requested=task.get("原话","")
+    if (need.get("配图")!="不配图" and not task.get("原图") and
+        requests_apparatus(requested)):
+        def apparatus_spec(value):
+            if isinstance(value,list): return any(apparatus_spec(v) for v in value)
+            if isinstance(value,dict): return value.get("type")=="apparatus" or any(apparatus_spec(v) for v in value.values())
+            return False
+        if not any(apparatus_spec(load_json(task.path(name))) for name in {n for ed,n in known.values()}):
+            must.append("老师要求实验装置图。请用 apparatus 绘制实物轮廓，文字框或流程图不能代替。")
     if need.get("配图") == "不配图" and known: must.append("老师说过不配图")
     if need.get("配图") == "要配图" and not known and not (doc and doc.images(False)): must.append("老师要求配图，现在一张图也没有")
     return must, ask, organic

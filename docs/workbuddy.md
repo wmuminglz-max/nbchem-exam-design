@@ -1,10 +1,10 @@
-# NBchem 2.1.5 更新清单与 WorkBuddy 教程
+# NBchem 2.2.0 更新清单与 WorkBuddy 教程
 
 [下载 WorkBuddy](https://www.workbuddy.cn/)　·　[通用安装包](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/dist/nbchem-exam-design.zip)　·　[五页实机图解](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/docs/workbuddy-guide.pdf)　·　[随文练习包](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@v2.1.3/docs/examples/workbuddy-practice.zip)　·　[分版本记录](../CHANGELOG.md)
 
 **第一次用**，先看安装和选技能。**已经装好**，从下面选一件事开始。
 
-[画图并命题](#draw)　·　[查漏写的酯](#isomers)　·　[只改一道小问](#revise)　·　[用错答讲评](#review)　·　[组 10 分小测](#quiz)
+[实验装置图](#lab)　·　[画图并命题](#draw)　·　[查漏写的酯](#isomers)　·　[只改一道小问](#revise)　·　[用错答讲评](#review)　·　[组 10 分小测](#quiz)
 
 **想直接试一遍？** [下载离线练习页](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/docs/examples/workbuddy-offline.zip)　·　[GitHub 备用](https://github.com/wmuminglz-max/nbchem-exam-design/raw/refs/heads/main/docs/examples/workbuddy-offline.zip)
 
@@ -16,7 +16,45 @@
 
 ## 试卷排版与化学工具
 
-以下为 1.1.0 至 2.1.5 的主要变化。WorkBuddy、Claude Code 和 Codex 共用同一个安装包。
+以下为 1.1.0 至 2.2.0 的主要变化。WorkBuddy、Claude Code 和 Codex 共用同一个安装包。
+
+<a id="lab"></a>
+### 先画一组实验装置
+
+**选一张图。** [下载离线图册](https://github.com/wmuminglz-max/nbchem-exam-design/releases/download/v2.2.0/nbchem-lab.html)，用电脑浏览器打开。安装包解压后的 `nbchem-exam-design/references/实验装置图册.html` 也是同一份。13 类 171 项中有 153 个单件、变体及读数图，另有 18 套装置。
+
+**做一道辨认题。** 搜「冷凝」，点开球形、直形、蛇形冷凝管和冷指冷凝器，依次点「加入对照」。点「生成对照图」，取消「显示仪器名称」就只留编号。
+
+![离线图册实拍，四支冷凝器并排，右侧可复制给助手或保存图片](images/lab-atlas.png)
+
+**交给 WorkBuddy 改。** 点「复制给助手」粘贴到对话框，再补一句「学生只看编号，教师补全名称。按图上顺序给答案」。要换仪器，可重新点选，也可以直接说名称。下面三段分别复制使用。
+
+**蒸馏**
+
+> 请用 NBchem 画电热套蒸馏，标明混合液和馏分，保留感温泡、支管口和冷凝管水口。学生版留给学生标水流方向，教师版补全并解释。检查图片在 A4 纸上的大小。
+
+<img src="images/lab-distill.png" alt="电热套蒸馏教师图，冷却水下进上出" width="540">
+
+**读数**
+
+> 用 NBchem 画无色溶液滴定前后的局部读数图，依次为 0.48 mL、20.16 mL，每小格 0.1 mL。教师版加水平辅助线并计算消耗的体积。两版都要能看清凹液面。
+
+<img src="images/lab-readings.png" alt="滴定管局部读数学生图" width="350">
+
+**原电池**
+
+> 画锌铜原电池，左侧锌片浸在硫酸锌溶液中，右侧铜片浸在硫酸铜溶液中。学生图用①指向盐桥，教师图写全。追问电子在外电路中如何移动。
+
+<img src="images/lab-electric.png" alt="锌铜原电池及连接两杯溶液的盐桥" width="540">
+
+**取成品。** 图册能直接存图。正式入卷时，让助手根据配置重新出 PNG 和分组 SVG，保留 JSON。SVG 图内原有标签已转成轮廓，改药品名可让助手改配置重画。最后对照题目检查标注、进出水方向、读数和留空。
+
+| 三页课堂练习 | 可编辑 Word | 打印 PDF |
+|---|---|---|
+| 学生版 | [下载](examples/lab-sheet-student.docx) | [下载](examples/lab-sheet-student.pdf) |
+| 教师版 | [下载](examples/lab-sheet.docx) | [下载](examples/lab-sheet.pdf) |
+
+[组合管路示例](images/lab-train.png)　·　[更多仪器与连接方法](../skills/nbchem-exam-design/references/apparatus.md)
 
 ### 用一句话重排一份试卷
 
@@ -67,7 +105,7 @@
 
 <img src="images/structure-checks.png" width="680" alt="左图为铂配合物的反式和顺式，右图为氧化镁晶胞。">
 
-新增反应机理弯箭头和配合物构型图，绘图由 23 类增至 25 类，附 50 份示例。
+新增反应机理弯箭头和配合物构型图，绘图由 23 类增至 25 类，附 70 份示例。
 
 ## 使用前先分清两个 ZIP
 
@@ -92,7 +130,7 @@
 
 <img src="images/workbuddy-upload.png" width="670" alt="WorkBuddy 添加技能的菜单里有上传技能选项。">
 
-在「已安装」里搜索 **nbchem**，确认开关已打开。若下载后仍是旧版，请用 [GitHub 最新版](https://github.com/wmuminglz-max/nbchem-exam-design/releases/latest/download/nbchem-exam-design.zip) 或[国内 v2.1.5 备用下载](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@v2.1.5/dist/nbchem-exam-design.zip)。
+在「已安装」里搜索 **nbchem**，确认开关已打开。若下载后仍是旧版，请用 [GitHub 最新版](https://github.com/wmuminglz-max/nbchem-exam-design/releases/latest/download/nbchem-exam-design.zip) 或[国内 v2.2.0 备用下载](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@v2.2.0/dist/nbchem-exam-design.zip)。
 
 <img src="images/workbuddy-installed.png" width="620" alt="已安装技能中有 NBchem，右侧开关已打开。">
 
@@ -102,7 +140,7 @@
 
 只想看版本，问助手“本机的 NBchem 是哪一版？” 想立即查新版，说“帮我检查 NBchem 更新”。也可以说“关闭 NBchem 自动检查”或“重新开启 NBchem 自动检查”。
 
-已经装了 2.1.4 或更早版本的老师，先安装一次 2.1.5，之后就能收到新版提醒。已生成的试卷需要重新导出。
+从 2.1.5 起，开工时会自动检查新版。更新前请先备份旧版，安装后新开会话。旧试卷需要重新出图、排版。
 
 ## 2　选模型、选技能
 

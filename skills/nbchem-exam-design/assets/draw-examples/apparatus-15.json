@@ -1,0 +1,8 @@
+{
+  "type": "apparatus",
+  "仪器": "蛇形冷凝管",
+  "参数": {
+    "water": true,
+    "turns": 5
+  }
+}

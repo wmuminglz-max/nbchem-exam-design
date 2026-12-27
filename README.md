@@ -20,9 +20,21 @@ NBchem 化学团队办了三届联考。一道题从哪里立意，在哪里设�
 
 ![把三届联考的命题智慧，蒸馏成一个 Skill。原料是联考经验、课程标准和五册教材，产物是一套能反复使用的命题方法。](docs/images/distill.png)
 
-## 2.1.5 更新清单
+## 2.2.0 更新清单
 
 以下汇总 1.1.0 以来的变化。[分版本记录](CHANGELOG.md)　·　[WorkBuddy 安装与改题](docs/workbuddy.md)　·　[下载练习包](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@v2.1.3/docs/examples/workbuddy-practice.zip)
+
+### 新增实验装置线稿与离线图册
+
+**13 类 171 项**，包括 153 个单件、变体及读数图和 18 套装置。可用中文名称、别名或编号查找。下图从恒压滴液漏斗画到双温区管式炉，洗气瓶的长短管、三通、瓷舟和倒置漏斗均可辨认。
+
+![双温区管式炉组合装置，标出气路、液面和瓷舟所在温区](docs/images/lab-train.png)
+
+[下载离线图册](https://github.com/wmuminglz-max/nbchem-exam-design/releases/download/v2.2.0/nbchem-lab.html)　·　[组合图 SVG](docs/examples/lab-train.svg)　·　[改图配置](docs/examples/lab-train.json)　·　[学生读图练习](docs/examples/lab-sheet-student.pdf)　·　[教师版](docs/examples/lab-sheet.pdf)
+
+> 用 NBchem 画电热套蒸馏装置。画出铁架台、温度计、冷凝管内外壁和接收瓶。学生版让学生标进出水，教师版补齐。给我两版 PNG、分组 SVG 和可重画的 JSON。
+
+解压后也可直接打开 `references/实验装置图册.html`。选 2 至 6 件仪器，点「加入对照」再点「生成对照图」。[看 WorkBuddy 教程](docs/workbuddy.md#lab) 或查 [拼装与验图](skills/nbchem-exam-design/references/apparatus.md)。
 
 ### 试卷排版
 
@@ -51,7 +63,7 @@ NBchem 化学团队办了三届联考。一道题从哪里立意，在哪里设�
 
 **自动检查新版**　用 NBchem 开工或续做时，有新版才提醒。三端共用检查结果，正常查过后 24 小时内不再查。断网可以继续命题，检查不会自动安装。
 
-已经装了 2.1.4 或更早版本的老师，先安装一次 2.1.5，之后就能收到新版提醒。已生成的试卷需要重新导出。
+从 2.1.5 起，开工时会自动检查新版。更新前请先备份旧版，安装后新开会话。旧试卷需要重新出图、排版。
 
 只想看版本，问助手“本机的 NBchem 是哪一版？” 想立即查新版，说“帮我检查 NBchem 更新”。也可以说“关闭 NBchem 自动检查”或“重新开启 NBchem 自动检查”。 [查看使用说明](skills/nbchem-exam-design/references/Skills强化与优化说明.md)
 
@@ -73,7 +85,7 @@ NBchem 化学团队办了三届联考。一道题从哪里立意，在哪里设�
 
 <img src="docs/images/structure-checks.png" width="680" alt="左图为铂配合物的反式和顺式，右图为氧化镁晶胞。">
 
-新增反应机理弯箭头和配合物构型图，绘图从 23 类增至 [25 类，含 50 份示例](skills/nbchem-exam-design/assets/draw-examples)。反应条件是否相容、产物是否唯一，仍需教师结合题干判断。
+新增反应机理弯箭头和配合物构型图，绘图从 23 类增至 [25 类，含 70 份示例](skills/nbchem-exam-design/assets/draw-examples)。反应条件是否相容、产物是否唯一，仍需教师结合题干判断。
 
 **浙江卷题型**　实验和有机大题增加说法题检查。有机题中，联系路线所给物质或步骤的选项不足三项时提示核对。[三套试卷研读](skills/nbchem-exam-design/references/zhejiang-papers.md)中的 2026 年 6 月卷采用教师还原稿。
 
@@ -121,7 +133,7 @@ NBchem 化学团队办了三届联考。一道题从哪里立意，在哪里设�
 | 能力 | 能替老师做的事 |
 | --- | --- |
 | **命题** | 命新题、改旧题、出变式，把文献和时事改成高中生能做的题。命新题先列三种推理方案，再动笔 |
-| **绘图** | 实验装置、有机结构式、合成路线、晶胞、电子式、滴定曲线、工艺流程等 25 类化学图，附 50 份示例 |
+| **绘图** | 实验装置、有机结构式、合成路线、晶胞、电子式、滴定曲线、工艺流程等 25 类化学图，附 70 份示例 |
 | **核查** | 核对配平和电荷守恒，复算 pH 与离子分布，查有效数字、分值合计，与旧卷比对防止撞题 |
 | **组卷** | 编双向细目表，按浙江选考卷的版式排出 Word 和 PDF，学生版、教师版同源生成 |
 | **评分** | 写答案、解析和评分细则，列出其他可以得分的说法和常见错答 |
@@ -138,7 +150,7 @@ NBchem 化学团队办了三届联考。一道题从哪里立意，在哪里设�
 
 [保存高清三码图](docs/images/nbchem-download.png)　·　[国内安装包](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/dist/nbchem-exam-design.zip)　·　[国内教师手册](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/docs/teacher-guide.pdf)　·　[校验值](dist/SHA256SUMS)
 
-微信内打不开时，请复制链接到浏览器。上图的安装包沿用国内原链接 `@main`，以后换版可继续使用。镜像有时会暂存旧文件，若安装后版本偏旧，可用 [GitHub 最新版](https://github.com/wmuminglz-max/nbchem-exam-design/releases/latest/download/nbchem-exam-design.zip) 或[国内 v2.1.5 备用下载](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@v2.1.5/dist/nbchem-exam-design.zip)。早期带 `@e046077e` 的二维码固定在 1.1.0，请改用上图。
+微信内打不开时，请复制链接到浏览器。上图的安装包沿用国内原链接 `@main`，以后换版可继续使用。镜像有时会暂存旧文件，若安装后版本偏旧，可用 [GitHub 最新版](https://github.com/wmuminglz-max/nbchem-exam-design/releases/latest/download/nbchem-exam-design.zip) 或[国内 v2.2.0 备用下载](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@v2.2.0/dist/nbchem-exam-design.zip)。早期带 `@e046077e` 的二维码固定在 1.1.0，请改用上图。
 
 **2. 安装并新建会话。** 一个 ZIP 适用于 WorkBuddy、Claude Code 和 Codex。
 

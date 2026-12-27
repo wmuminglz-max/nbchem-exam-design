@@ -196,6 +196,8 @@ python scripts/draw.py --selftest                 # 重画全部样例，换电�
 
 ## 十、装置 apparatus
 
+[中文图册](实验装置图册.html) 收录 13 类 171 项，其中 153 个单件、变体及读数图，18 套装置。辨认题用 `--new 仪器对照`，按顺序选 2 至 6 个单件。[拼装与验图](apparatus.md) 介绍中文取图、分区管式炉、三通、套管、分版和退回原因。要画球形冷凝管可直接写 `{"type":"apparatus","仪器":"球形冷凝管"}`。
+
 **先用成套模板**，仪器、导管、铁架台、塞子由程序搭好：
 
 ```json
@@ -207,9 +209,15 @@ python scripts/draw.py --selftest                 # 重画全部样例，换电�
 |---|---|
 | 制气 | `固体`、`液体`、`加热`、`净化`（列表）、`反应`、`反应加热`、`收集`（向上排空气／向下排空气／排水法）、`尾气`、`防倒吸`、`编号`、`标药品`、`气体` |
 | 回流 | `瓶内`、`加热`（水浴、油浴、电热套等）、`搅拌`、`滴加`、`温度计`、`通入`、`尾气` |
-| 蒸馏 | `瓶内`、`加热`、`接收` |
+| 蒸馏 | `瓶内`、`加热`、`接收`、`标水向`。回流也能设置 `标水向` |
 | 滴定 | `滴定管`、`锥形瓶`、`碱式` |
 | 抽滤 | `滤饼` |
+| 过滤、分液 | 过滤用 `玻璃棒`、`液面`，分液用 `上层`、`下层` |
+| 管式炉 | `温区`、`区名`、`舟位`、`液体`、`固体`、`洗气液`、`通入`、`样品`、`吸收液` |
+| 索氏提取、柱层析 | 前者用 `瓶内`、`样品`、`标水向`，后者用 `色带`。两者都有 `标仪器` |
+| 滴定前后读数、容量瓶定容、测定pH | 分别用 `初读数`、`终读数`、`量程`、`分度`、`辅助线` 或 `容量`、`偏差` 或 `示值`、`溶液` |
+| 盐桥原电池、隔膜电解池 | 共用 `左极`、`右极`、`左液`、`右液`。前者有 `盐桥`、`指针`，后者有 `膜名`、`标极性` |
+| 启普发生器对照、排水量气、加热固体排水集气 | 依次用 `左图`、`右图` 或 `通入`、`瓶内`、`量筒液位` 或 `固体`、`瓶内水面` |
 
 写上 `气体`，程序会核对干燥剂能否与它反应、收集方法与密度和溶解性是否相符、有毒气体有没有尾气处理。要在成套装置上添一件仪器，照下面的写法追加 `items`、`tubes`、`notes`。
 
@@ -219,7 +227,7 @@ python scripts/draw.py --selftest                 # 重画全部样例，换电�
 |---|---|
 | 反应容器 | round_flask（`necks:1–3`）、conical_flask、beaker、test_tube（`angle`）、hard_tube（`furnace`）、u_tube、dish、crucible（`heat`） |
 | 加液与测量 | sep_funnel（`pressure:true` 为恒压）、burette（`style:"acid"/"base"`）、thermometer、cylinder、volumetric_flask（`mL`）、gas_in |
-| 冷凝、干燥、过滤、分液 | condenser（`style:"straight"/"ball"`）、drying_tube、buchner、funnel、separation（`upper`、`lower`） |
+| 冷凝、干燥、过滤、分液 | condenser（`style:"straight"/"ball"/"coil"`）、drying_tube、buchner、funnel、separation（`upper`、`lower`） |
 | 洗气、收集 | gas_bottle（`liquid:0` 为空瓶）、trough（排水法） |
 | 加热、支撑 | 容器上写 `heat:"burner"/"bath"/"mantle"/"stirrer"`；stand（`clamps:[[高,长]]`） |
 

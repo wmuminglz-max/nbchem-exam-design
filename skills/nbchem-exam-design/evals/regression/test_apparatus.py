@@ -1,0 +1,411 @@
+"""实验线稿的端口、数据、分版、分组、错图拦截和批量渲染。"""
+from pathlib import Path
+import json
+import io
+import sys
+from xml.etree import ElementTree as ET
+import contextlib
+import tempfile
+import unittest
+from unittest.mock import patch
+import numpy as np
+
+ROOT=Path(__file__).resolve().parents[2]
+sys.path.insert(0,str(ROOT/'scripts'))
+import draw, stamp
+from nbdraw import apparatus as A, labcatalog as L, guard, labglass
+from nbdraw.labpen import Pen, smooth
+from nbdraw.common import Canvas, plt
+from nbflow import figures
+
+
+class Lab(unittest.TestCase):
+    def setUp(self):
+        guard.ISSUES.clear()
+        guard.NOTES.clear()
+        tmp=tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir=Path(tmp.name)
+        self.addCleanup(plt.close,"all")
+        self.addCleanup(guard.ISSUES.clear)
+        self.addCleanup(guard.NOTES.clear)
+
+    def pic(self,**spec):
+        return draw.render(dict(type="apparatus",**spec),str(self.dir/'图.svg'))
+
+    def test_single(self):
+        for title in ("球形冷凝管","三口烧瓶","恒压漏斗","锥形瓶","长颈漏斗"):
+            self.assertFalse(self.pic(仪器=title)[2])
+
+    def test_identifier(self):
+        with self.assertRaisesRegex(ValueError,"重复"):
+            self.pic(items=[dict(id="b",kind="烧杯")]*2)
+
+    def test_reserved(self):
+        with self.assertRaisesRegex(ValueError,"重复占用"):
+            self.pic(items=[dict(kind="洗气瓶"),dict(kind="洗气瓶")],tubes=[["a.out","b.in"],["a.out","b.out"]])
+
+    def test_unknown_port(self):
+        with self.assertRaisesRegex(ValueError,"找不到端口"):
+            self.pic(items=[dict(kind="洗气瓶")],tubes=[["a.bad","a.out"]])
+
+    def test_missing_apparatus(self):
+        with self.assertRaisesRegex(ValueError,"非空"): self.pic(items=[])
+
+    def test_fill(self):
+        with self.assertRaisesRegex(ValueError,"液面"): self.pic(仪器="烧杯",参数=dict(liquid=3))
+
+    def test_wrong_structure(self):
+        with self.assertRaisesRegex(ValueError,"冷凝管"): self.pic(items=[dict(kind="condenser",style="bad")])
+
+    def test_bulbs_guard(self):
+        with self.assertRaisesRegex(ValueError,"球泡"): self.pic(仪器="球形冷凝管",参数=dict(bulbs=0))
+
+    def test_bulb_pitch(self):
+        with self.assertRaisesRegex(ValueError,"过短"): self.pic(仪器="球形冷凝管",参数=dict(bulbs=11,L=60))
+
+    def test_open_bulbs(self):
+        for n in (3,4,6):
+            cv=Canvas()
+            labglass.condenser(cv,guard.Spec(dict(style="ball",bulbs=n,water=False)),0,0)
+            from matplotlib.path import Path as P
+            continuous=[p for p in cv.ax.patches if p.get_path().codes is not None and
+                        int((p.get_path().codes==P.CURVE4).sum())==6*n]
+            self.assertEqual(len(continuous),2)
+
+    def test_rotated_inlets(self):
+        for a in [-65,-20,0,20,55,90,123,182,270]:
+            for s in (1,-1):
+                cv=Canvas()
+                ports,_=A.condenser(cv,guard.Spec(dict(angle=a,water_side=s)),11,26)
+                self.assertLess(ports["water_in"][0][1],ports["water_out"][0][1])
+                plt.close(cv.fig)
+
+    def test_water_diff(self):
+        self.assertTrue(self.pic(仪器="球形冷凝管",参数=dict(angle=0,same_side=True,water=True))[2])
+
+    def test_column_turns(self):
+        self.assertFalse(self.pic(仪器="蛇形冷凝管",参数=dict(turns=7,angle=80))[2])
+
+    def test_wrong_side(self):
+        with self.assertRaisesRegex(ValueError,"water_side"): self.pic(仪器="球形冷凝管",参数=dict(water_side=2))
+
+    def test_feed(self):
+        self.assertTrue(self.pic(items=[dict(kind="洗气瓶"),dict(kind="洗气瓶")],tubes=[["a.in","b.out"]])[2])
+
+    def test_low_liquid(self):
+        self.assertTrue(self.pic(仪器="洗气瓶",参数=dict(liquid=.02))[2])
+
+    def test_inverted(self):
+        ports,_=A.beaker(Canvas(),guard.Spec(dict(funnel=True,liquid=.4)),0,0)
+        self.assertLess(abs(ports["rim"][0][1]-ports["surface"][0][1]),.1)
+
+    def test_sunk(self):
+        self.assertTrue(self.pic(仪器="倒置漏斗吸收",参数=dict(depth=5))[2])
+
+    def test_bad_zone(self):
+        with self.assertRaisesRegex(ValueError,"温区"): self.pic(成套="管式炉",温区=4)
+
+    def test_bad_crucible(self):
+        with self.assertRaisesRegex(ValueError,"瓷舟"): self.pic(成套="管式炉",舟位=3)
+
+    def test_zone_names(self):
+        with self.assertRaisesRegex(ValueError,"zone_labels"): self.pic(成套="管式炉",区名=["Ⅰ"])
+
+    def test_assembly(self):
+        dim,info,issues,_=self.pic(成套="双温区管式炉",样品="样品",洗气液="洗气液",液体="液体",固体="固体",通入="N2",吸收液="水",show_ports=True)
+        self.assertFalse(issues)
+        self.assertLess(dim[0],14.6)
+        self.assertIn("zone2"," ".join(info))
+        self.assertIn("branch"," ".join(info))
+
+    def test_zone_variants(self):
+        for n in (1,2,3):
+            for k in range(1,n+1):
+                self.assertFalse(self.pic(成套="管式炉",温区=n,舟位=k,样品="样品")[2])
+
+    def test_assembly_dims(self):
+        data=L.preset("双温区管式炉")
+        a=draw.render(data,str(self.dir/'a.png'))[0]
+        b=draw.render(dict(data,标药品=False),str(self.dir/'b.png'))[0]
+        self.assertTrue(np.allclose(a,b))
+
+    def test_no_silent_miss(self):
+        self.assertIn("bulbz"," ".join(self.pic(仪器="球形冷凝管",参数=dict(bulbz=5))[2]))
+
+    def test_sleeve(self):
+        with self.assertRaisesRegex(ValueError,"套管"):
+            self.pic(items=[dict(kind="洗气瓶"),dict(kind="洗气瓶")],tubes=[{"from":"a.out","to":"b.in","sleeve":[[1,.9,80]]}])
+
+    def test_smooth(self):
+        p,c=smooth([(0,0),(0,0),(0,3),(2,3)],5)
+        self.assertTrue(np.isfinite(p).all())
+        self.assertEqual(len(c),5)
+
+    def test_conflicting_route(self):
+        with self.assertRaisesRegex(ValueError,"via"):
+            self.pic(items=[dict(kind="洗气瓶"),dict(kind="洗气瓶")],tubes=[{"from":"a.out","to":"b.in","via":[[0,110]],"h":78}])
+
+    def test_curve_svg(self):
+        self.pic(成套="管式炉",温区=2)
+        root=ET.parse(self.dir/'图.svg')
+        self.assertFalse(root.findall(".//{*}image"))
+        ids=[x.get("id") for x in root.findall(".//*[@id]")]
+        self.assertEqual(len(ids),len(set(ids)))
+        self.assertGreaterEqual(len(root.findall(".//{*}g[@data-name]")),16)
+        self.assertGreater(len(root.findall(".//{*}clipPath")),5)
+
+    def test_dual(self):
+        raw=dict(type="apparatus",成套="管式炉",样品={"学生版":"①","教师版":"滤渣"})
+        import hashlib
+        answer=self.dir/'图.json'
+        answer.write_text(json.dumps(raw),encoding='utf-8')
+        with contextlib.redirect_stdout(io.StringIO()): ok,report=figures._one(str(answer),raw,None)
+        self.assertTrue(ok,report)
+        sta,tea=(self.dir/'图.png',self.dir/'图-答案.png')
+        self.assertEqual(stamp.read(sta)["版本"],"学生版")
+        self.assertEqual(stamp.read(tea)["版本"],"教师版")
+        self.assertNotEqual(stamp.image_key(sta.read_bytes()),stamp.image_key(tea.read_bytes()))
+        self.assertNotIn("滤渣",str(stamp.read(sta)))
+        self.assertNotIn("滤渣",sta.with_suffix('.svg').read_text(encoding='utf-8'))
+        T=type("X",(),dict(path=lambda _,name:self.dir/name))
+        self.assertTrue(figures.fresh(T(),'图.json',raw))
+        sta.with_suffix('.svg').write_bytes(b"<svg/>")
+        self.assertFalse(figures.fresh(T(),'图.json',raw))
+        with contextlib.redirect_stdout(io.StringIO()): ok,_=figures._one(str(answer),raw,None)
+        self.assertTrue(ok)
+        self.assertEqual((self.dir/'图.另存.svg').read_bytes(),b"<svg/>")
+
+    def test_draft(self):
+        bad=dict(type="apparatus",仪器="倒置漏斗吸收",参数=dict(depth=7))
+        with contextlib.redirect_stdout(io.StringIO()): code=draw.make(bad,str(self.dir/"q.png"))
+        self.assertEqual(code,2)
+        self.assertTrue((self.dir/"q.待改.png").is_file())
+        self.assertFalse((self.dir/"q.png").is_file())
+
+    def test_search(self):
+        self.assertEqual(len(L.lookup()),len(L.CATALOG))
+        self.assertIn("球形冷凝管",L.lookup("球型冷凝管")[0])
+
+    def test_all(self):
+        for name in L.CATALOG:
+            with self.subTest(name=name):
+                guard.ISSUES.clear()
+                spec=L.preset(name)
+                self.assertFalse(draw.render(spec,str(self.dir/"item.svg"))[2])
+                self.assertFalse(ET.parse(self.dir/"item.svg").findall(".//{*}image"))
+
+    def test_legacy(self):
+        for j in range(1,8):
+            d=json.loads((ROOT/f"assets/draw-examples/apparatus-{j}.json").read_text(encoding="utf-8"))
+            self.assertFalse(draw.render(d,str(self.dir/"item.png"))[2])
+
+    def test_no_overwrite(self):
+        path=self.dir/'保留.json'
+        path.write_bytes(b'keep')
+        with patch.object(sys,'argv',['draw.py','--new','冷凝管','-o',str(path)]):
+            with self.assertRaises(SystemExit): draw.main()
+        self.assertEqual(path.read_bytes(),b'keep')
+
+
+    def test_catalog_counts_and_template_identity(self):
+        groups={g for g,_ in L.CATALOG.values()}
+        self.assertEqual(len(groups),13)
+        self.assertEqual(sum(g=="成套装置" for g,_ in L.CATALOG.values()),18)
+        specs=[json.dumps(L.preset(name),sort_keys=True) for name in L.CATALOG]
+        self.assertEqual(len(specs),171)
+        self.assertEqual(len(set(specs)),171)
+        self.assertEqual(set(L.INDEX.values()),set(L.CATALOG))
+        for code,name in L.INDEX.items():
+            self.assertEqual(L.preset(code),L.preset(name))
+
+    def test_alias_search(self):
+        self.assertEqual(L.preset("a10"),L.preset("球形冷凝管"))
+        self.assertEqual(L.preset("ph计"),L.preset("台式pH计"))
+        self.assertEqual(L.preset("S08")["成套"],"双温区管式炉")
+        self.assertGreaterEqual(len(L.lookup("冷凝管")),4)
+        self.assertEqual(len(L.lookup("成套装置")),18)
+
+    def test_catalog_reuse(self):
+        data=L.preset("薄层色谱板")
+        data["items"][0]["spots"][0][0]=.54
+        self.assertNotEqual(data,L.preset("薄层色谱板"))
+
+    def test_set_not_part(self):
+        with self.assertRaisesRegex(ValueError,"成套"):
+            self.pic(仪器="柱层析")
+
+    def test_comparison(self):
+        raw=L.preset("仪器对照")
+        for teacher in (False,True):
+            v=draw.versions(raw,teacher)[0]
+            spec=A.expand(guard.wrap(v))
+            self.assertEqual(len(spec["items"]),4)
+            self.assertEqual([it["label"] for it in spec["items"]],list("ABCD"))
+            self.assertEqual(["content" in it for it in spec["items"]],[teacher]*4)
+            pos=[(it["x"],it["y"]) for it in spec["items"]]
+            if teacher:self.assertEqual(old,pos)
+            old=pos
+            self.assertFalse(draw.render(v,str(self.dir/"dual.svg"))[2])
+
+    def test_long_comparison(self):
+        self.assertFalse(self.pic(对照=["锥形瓶","碘量瓶","排水集气","干燥器","三阀吸球","气体注射器"],
+                                  编号="甲乙丙丁戊己",标名称=True)[2])
+
+    def test_bad_comparison(self):
+        for val in (["试管"],["试管"]*7,["试管","分液"],["试管","仪器对照"]):
+            with self.subTest(val=val),self.assertRaisesRegex(ValueError,"对照"):
+                self.pic(对照=val)
+
+    def test_mismatched_number_count(self):
+        with self.assertRaisesRegex(ValueError,"编号"):self.pic(对照=["试管","洗气瓶"],编号="ABC")
+        with self.assertRaisesRegex(ValueError,"编号"):self.pic(成套="制气",固体="试样",净化=["水"],编号="甲")
+
+    def test_no_caption_comparison(self):
+        self.assertFalse(self.pic(对照=["试管","漏斗架"],编号=False,标名称=False)[2])
+
+    def test_single_ph(self):
+        v=L.preset("测定pH")
+        self.assertFalse(draw.render(v,str(self.dir/'ph.svg'))[2])
+        v["示值"]=""
+        self.assertFalse(draw.render(v,str(self.dir/'blank.svg'))[2])
+        self.assertNotEqual((self.dir/'ph.svg').stat().st_size,(self.dir/'blank.svg').stat().st_size)
+
+    def test_bad_ph(self):
+        with self.assertRaisesRegex(ValueError,"示值"):
+            self.pic(成套="测定pH",示值="nan")
+
+    def test_titration_pairs(self):
+        self.assertFalse(self.pic(成套="滴定前后读数",初读数=0,终读数=25,辅助线=True)[2])
+        with self.assertRaisesRegex(ValueError,"终读数"):
+            self.pic(成套="滴定前后读数",初读数=18.2,终读数=2.3)
+
+    def test_scales(self):
+        from nbdraw.labmeasure import reading
+        for style,step,first in [("burette",.1,12.13),("pipette",.1,3.32),("cylinder",1,31.2)]:
+            for sign in ("凸","凹","平"):
+                def h(z):
+                    ps,_=reading(Canvas(),guard.Spec(dict(style=style,step=step,reading=z,meniscus=sign)),8,39)
+                    return ps["surface"][0][1]
+                self.assertAlmostEqual(h(first+step*.1)-h(first),.515 if style=="cylinder" else -.515)
+
+    def test_scale_bounds(self):
+        for key,val in [("reading",25.04),("reading",-1),("capacity",12.3),("major",4),("meniscus","倾斜")]:
+            with self.subTest(key=key),self.assertRaises(ValueError):
+                self.pic(仪器="滴定管读数",参数={key:val})
+
+    def test_temperature(self):
+        from nbdraw.labobserve import thermo_read
+        def height(a):
+            ps,_=thermo_read(Canvas(),guard.Spec(dict(step=.2,reading=a)),0,13)
+            return ps["surface"][0][1]
+        self.assertAlmostEqual(height(-.1),13+9+9.5*5.4)
+        self.assertAlmostEqual(height(.1)-height(-.1),5.4)
+        with self.assertRaisesRegex(ValueError,"分度"):self.pic(仪器="温度计读数",参数={"step":0})
+
+    def test_volumetric(self):
+        from nbdraw.labmeasure import volumetric_flask
+        for off in (-2,0,1):
+            ps,_=volumetric_flask(Canvas(),guard.Spec(dict(level=24+off)),44,6)
+            self.assertAlmostEqual(ps["surface"][0][1]-ps["mark"][0][1],off)
+        ps,_=volumetric_flask(Canvas(),guard.Spec(dict(liquid=0)),0,0)
+        self.assertNotIn("surface",ps)
+
+    def test_manometer_difference(self):
+        from nbdraw.labgas import manometer
+        for v in (-16,0,12):
+            ps,_=manometer(Canvas(),guard.Spec(dict(diff=v)),19,20)
+            self.assertEqual(ps["level1"][0][1]-ps["level2"][0][1],v)
+
+    def test_gas_levels(self):
+        from nbdraw.labgas import gas_meter
+        for v in (-10,0,9):
+            ps,_=gas_meter(Canvas(),guard.Spec(dict(diff=v,guide=True)),1,7)
+            self.assertAlmostEqual(ps["level"][0][1]-ps["surface"][0][1],v)
+        with self.assertRaisesRegex(ValueError,"液位"):
+            self.pic(仪器="量气管",参数=dict(level=.16,diff=-18))
+
+    def test_displacement(self):
+        self.assertFalse(self.pic(成套="排水量气")[2])
+        self.assertFalse(self.pic(items=[dict(kind="gas_bottle",purpose="displace"),dict(kind="cylinder")],
+                                  tubes=[{"from":"a.in","dir":"in","open":"left"},["a.out","b.top"]])[2])
+
+    def test_reverse_displacement(self):
+        result=self.pic(items=[dict(kind="gas_bottle",purpose="displace"),dict(kind="cylinder")],
+                        tubes=[["a.in","b.top"]])
+        self.assertIn("短进长出","".join(result[2]))
+
+    def test_external_feed(self):
+        result=self.pic(items=[dict(kind="洗气瓶")],tubes=[{"from":"a.out","dir":"in","open":"left"}])
+        self.assertIn("长进短出","".join(result[2]))
+
+    def test_empty_displacement(self):
+        self.assertTrue(self.pic(仪器="洗气瓶",参数=dict(liquid=0,purpose="displace"))[2])
+        with self.assertRaisesRegex(ValueError,"purpose"):
+            self.pic(仪器="洗气瓶",参数=dict(purpose="dry"))
+
+    def test_wash_disc(self):
+        self.assertTrue(self.pic(仪器="砂芯气体洗瓶",参数=dict(liquid=.01))[2])
+
+    def test_trough_level(self):
+        with self.assertRaisesRegex(ValueError,"水面"):self.pic(成套="加热固体排水集气",瓶内水面=68)
+        with self.assertRaisesRegex(ValueError,"夹持"):self.pic(仪器="试管",参数=dict(band=1))
+
+    def test_kipp_state(self):
+        self.assertFalse(self.pic(成套="启普发生器对照")[2])
+        with self.assertRaisesRegex(ValueError,"active"):
+            self.pic(仪器="启普发生器",参数=dict(active="开"))
+
+    def test_still(self):
+        for h in ("酒精灯","电热套"):
+            self.assertFalse(self.pic(成套="蒸馏",加热=h,标水向=False)[2])
+        with self.assertRaisesRegex(ValueError,"加热"):self.pic(成套="蒸馏",加热="未知热源")
+
+    def test_reflux_heaters(self):
+        for h in ("水浴","电热套","酒精灯","磁力搅拌"):
+            self.assertFalse(self.pic(成套="回流",加热=h,标水向=True,温度计=True,滴加="试液")[2])
+
+    def test_socket_limits(self):
+        with self.assertRaisesRegex(ValueError,"最多"):
+            self.pic(成套="回流",温度计=True,滴加="试液",通入="氮气")
+
+    def test_rf(self):
+        from nbdraw.labseparate import developing
+        for style in ("jar","paper","plate"):
+            ps,_=developing(Canvas(),guard.Spec(dict(style=style,spots=[[0,.35,1]])),10,12)
+            y0=ps['origin'][0][1]
+            travel=ps['front'][0][1]-y0
+            for j,v in enumerate((0,.35,1)):
+                self.assertAlmostEqual(ps[f"spot1_{j+1}"][0][1],y0+v*travel)
+
+    def test_spot_bounds(self):
+        with self.assertRaisesRegex(ValueError,"Rf"):self.pic(仪器="TLC",参数=dict(spots=[[1.25]]))
+        with self.assertRaisesRegex(ValueError,"色带"):self.pic(成套="柱层析",色带=[-.8])
+
+    def test_wire_not_hose(self):
+        with self.assertRaisesRegex(ValueError,"导线"):
+            self.pic(items=[dict(kind="电压表"),dict(kind="板状电极")],
+                     tubes=[{"from":"a.left","to":"b.contact","wire":True,"sleeve":True}])
+
+    def test_power_labels(self):
+        for rev in (False,True):
+            for show in (False,True):
+                self.assertFalse(self.pic(成套="隔膜电解池",左负=rev,标极性=show)[2])
+                names=[k.get("data-name","") for k in ET.parse(self.dir/"图.svg").findall(".//{*}g")]
+                self.assertEqual(len([v for v in names if v.startswith("导线 ")]),2)
+        with self.assertRaisesRegex(ValueError,"隔膜"):self.pic(成套="隔膜电解池",隔膜=False,膜名="X")
+
+    def test_meter(self):
+        with self.assertRaisesRegex(ValueError,"指针|needle"):
+            self.pic(成套="盐桥原电池",指针=1.2)
+
+    def test_device_request(self):
+        for text in ("要画一支球形冷凝管","请画滴定管读数图，不要答案","需要实验装置图"):
+            self.assertTrue(figures.requests_apparatus(text))
+        for text in ("不画实验装置图","补上滴定曲线","请绘制电化学实验装置图","无需画量筒"):
+            self.assertFalse(figures.requests_apparatus(text))
+
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,33 @@
+{
+  "type": "apparatus",
+  "items": [
+    {
+      "id": "w",
+      "仪器": "洗气瓶",
+      "x": 0
+    },
+    {
+      "id": "u",
+      "仪器": "U形干燥管",
+      "x": 91
+    },
+    {
+      "id": "s",
+      "仪器": "倒置漏斗吸收",
+      "x": 172
+    }
+  ],
+  "tubes": [
+    {
+      "from": "w.out",
+      "to": "u.left",
+      "h": 81,
+      "sleeve": true
+    },
+    [
+      "u.right",
+      "s.in"
+    ]
+  ],
+  "show_ports": true
+}

@@ -1,0 +1,8 @@
+{
+  "type": "apparatus",
+  "仪器": "球形冷凝管",
+  "参数": {
+    "bulbs": 4,
+    "water": false
+  }
+}

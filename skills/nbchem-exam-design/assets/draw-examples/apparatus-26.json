@@ -1,0 +1,12 @@
+{
+  "type": "apparatus",
+  "仪器": "温度计读数",
+  "参数": {
+    "reading": -3.6,
+    "step": 1,
+    "guide": {
+      "学生版": false,
+      "教师版": true
+    }
+  }
+}

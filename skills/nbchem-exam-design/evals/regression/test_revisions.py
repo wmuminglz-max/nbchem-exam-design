@@ -216,7 +216,7 @@ class Salt(Base):
         ed = figures.outputs("图/乙醇.json", data); f = ed["教师"]; png = t.path(f); os.makedirs(os.path.dirname(png))
         self.assertTrue(ed["学生"] in (None, f))
         Image.new("RGB", (4, 4), "white").save(png)
-        tag = {"工具": "NBchem 2.1", "类型": "structure", "版本": "通用" if ed["学生"] == f else "教师版", "源": stamp.canon(data), "空框": [], "故意": "", "结构": []}
+        tag = {"工具": stamp.TOOL, "类型": "structure", "版本": "通用" if ed["学生"] == f else "教师版", "源": stamp.canon(data), "空框": [], "故意": "", "结构": []}
         stamp.write(png, {**tag, "画法": stamp.painter()}); self.assertTrue(figures.fresh(t, "图/乙醇.json", data))
         stamp.write(png, {**tag, "画法": "旧画法"}); self.assertFalse(figures.fresh(t, "图/乙醇.json", data))
 

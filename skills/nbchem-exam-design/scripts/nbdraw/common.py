@@ -111,7 +111,7 @@ def runs(s):
             yield t, 0, it, bo
 
 
-def text_path(s, size=10):
+def text_path(s, size=10, regular=False):
     """把一行富文本排成矢量路径（单位：磅），返回 (Path, 宽度)。上下标紧跟时自动对齐成一列。"""
     x, verts, codes, prev, x0 = 0.0, [], [], 0, 0.0
     for txt, lv, it, bo in runs(s):
@@ -128,6 +128,17 @@ def text_path(s, size=10):
             while j < len(txt) and _font_for(txt[j]) == f:
                 j += 1
             seg = txt[i:j]
+            if regular and f==CN and not bo:
+                from .labtype import regular_run
+                result = regular_run(f, seg, sz)
+                if result is not None:
+                    tp,w = result
+                    if tp is not None:
+                        verts += [(vx + x, vy + dy) for vx, vy in tp.vertices]
+                        codes += list(tp.codes)
+                    x += w
+                    i = j
+                    continue
             p = _prop(f, it and f != CN, bo)
             tp = None if seg.isspace() else TextPath((0, 0), seg, size=sz, prop=p)   # 纯空格会触发 matplotlib 报错
             if tp is not None and len(tp.vertices):
@@ -144,18 +155,18 @@ def text_path(s, size=10):
     return (Path(verts, codes) if verts else None), x
 
 
-def text_size(s, size=10, leading=1.35):
+def text_size(s, size=10, leading=1.35, regular=False):
     ls = str(s).split("\n")
-    return max(text_path(l, size)[1] for l in ls), size * leading * (len(ls) - 1) + size
+    return max(text_path(l, size, regular)[1] for l in ls), size * leading * (len(ls) - 1) + size
 
 
 def rich(ax, x, y, s, size=10, ha="center", va="center", color="k", transform=None, dx=0, dy=0,
-         leading=1.35, zorder=10, rotation=0, bg=None, pad=1.2, fixed=False, over=None, inside=None):
+         leading=1.35, zorder=10, rotation=0, bg=None, pad=1.2, fixed=False, over=None, inside=None, regular=False):
     """在 (x, y)（数据坐标，或 transform 指定的坐标系）处写富文本；dx/dy 为磅偏移。支持 \\n 多行。
     fixed：不参与自动避让；over：允许压住的线条（True 为全部）；inside：避让时不得移出的坐标框。"""
     fig = ax.figure
     lines = str(s).split("\n")
-    W, H = text_size(s, size, leading)
+    W, H = text_size(s, size, leading, regular)
     top = {"center": H / 2, "top": 0, "bottom": H}[va]
     left = {"center": -W / 2, "left": 0, "right": -W}[ha]
     base = (transform or ax.transData)
@@ -167,7 +178,7 @@ def rich(ax, x, y, s, size=10, ha="center", va="center", color="k", transform=No
                           transform=tr, clip_on=False, zorder=zorder - 0.1)
         r._txt = True; ax.add_patch(r)
     for i, l in enumerate(lines):
-        p, w = text_path(l, size)
+        p, w = text_path(l, size, regular)
         if p is None:
             continue
         lx = {"center": -w / 2, "left": left, "right": -w}[ha]
