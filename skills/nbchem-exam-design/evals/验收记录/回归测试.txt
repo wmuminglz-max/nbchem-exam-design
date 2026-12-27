@@ -6,10 +6,12 @@ test_bad_comparison (test_apparatus.Lab) ... ok
 test_bad_crucible (test_apparatus.Lab) ... ok
 test_bad_ph (test_apparatus.Lab) ... ok
 test_bad_zone (test_apparatus.Lab) ... ok
+test_boat_visible_powder (test_apparatus.Lab) ... ok
 test_bulb_pitch (test_apparatus.Lab) ... ok
 test_bulbs_guard (test_apparatus.Lab) ... ok
 test_catalog_counts_and_template_identity (test_apparatus.Lab) ... ok
 test_catalog_reuse (test_apparatus.Lab) ... ok
+test_coil_open_tangent (test_apparatus.Lab) ... ok
 test_column_turns (test_apparatus.Lab) ... ok
 test_comparison (test_apparatus.Lab) ... ok
 test_conflicting_route (test_apparatus.Lab) ... ok
@@ -36,7 +38,10 @@ test_missing_apparatus (test_apparatus.Lab) ... ok
 test_no_caption_comparison (test_apparatus.Lab) ... ok
 test_no_overwrite (test_apparatus.Lab) ... ok
 test_no_silent_miss (test_apparatus.Lab) ... ok
+test_only_one_meniscus (test_apparatus.Lab) ... ok
 test_open_bulbs (test_apparatus.Lab) ... ok
+test_parts_share_svg_stacking_order (test_apparatus.Lab) ... ok
+test_pipette_capacity_rotates_with_glass (test_apparatus.Lab) ... ok
 test_power_labels (test_apparatus.Lab) ... ok
 test_reflux_heaters (test_apparatus.Lab) ... ok
 test_reserved (test_apparatus.Lab) ... ok
@@ -56,8 +61,10 @@ test_spot_bounds (test_apparatus.Lab) ... ok
 test_still (test_apparatus.Lab) ... ok
 test_sunk (test_apparatus.Lab) ... ok
 test_temperature (test_apparatus.Lab) ... ok
+test_titration_pair_on_scale (test_apparatus.Lab) ... ok
 test_titration_pairs (test_apparatus.Lab) ... ok
 test_trough_level (test_apparatus.Lab) ... ok
+test_tube_outer_margin (test_apparatus.Lab) ... ok
 test_unknown_port (test_apparatus.Lab) ... ok
 test_volumetric (test_apparatus.Lab) ... ok
 test_wash_disc (test_apparatus.Lab) ... ok
@@ -242,6 +249,7 @@ test_wide_and_narrow (test_rendering.OptionEquations) ... ok
 test_break_before_following_paragraph (test_rendering.PairedScripts) ... ok
 test_coefficient_and_multiple_sites (test_rendering.PairedScripts) ... ok
 test_condition_geometry (test_rendering.PairedScripts) ... ok
+test_editable_reversible_conditions_in_table (test_rendering.PairedScripts) ... ok
 test_four_input_forms (test_rendering.PairedScripts) ... ok
 test_gate_catches_teacher_picture_even_when_student_ok (test_rendering.PairedScripts) ... ok
 test_glyph_worker_failure_is_not_pass (test_rendering.PairedScripts) ... ok
@@ -259,15 +267,20 @@ test_lint_high_ruby (test_rendering.PairedScripts) ... ok
 test_lint_old_word_and_new (test_rendering.PairedScripts) ... ok
 test_local_baseline_for_multiple_ions (test_rendering.PairedScripts) ... ok
 test_lower_only_label (test_rendering.PairedScripts) ... ok
+test_math_uses_ephemeral_font_profile (test_rendering.PairedScripts) ... ok
 test_missing_emphasis_fallback (test_rendering.PairedScripts) ... ok
+test_mixed_chinese_and_ions (test_rendering.PairedScripts) ... ok
 test_mixed_conditions_not_concatenated (test_rendering.PairedScripts) ... ok
 test_mixed_styles (test_rendering.PairedScripts) ... ok
 test_no_cross_group_or_single (test_rendering.PairedScripts) ... ok
 test_orbital_axis_only_with_valid_origin (test_rendering.PairedScripts) ... ok
 test_ordinary_ruby_readback (test_rendering.PairedScripts) ... ok
 test_partial_mark_in_high_numbered_question (test_rendering.PairedScripts) ... ok
+test_plain_emphasis_no_paired_offset (test_rendering.PairedScripts) ... ok
 test_read_pdf_charges (test_rendering.PairedScripts) ... ok
 test_reject_emphasis_over_previous_line (test_rendering.PairedScripts) ... ok
+test_reversible_plain_and_lower_only (test_rendering.PairedScripts) ... ok
+test_reversible_width_and_direction (test_rendering.PairedScripts) ... ok
 test_side_by_side_illustrations_use_matching_centres (test_rendering.PairedScripts) ... ok
 test_stacked_width (test_rendering.PairedScripts) ... ok
 test_standalone_graph_unchanged (test_rendering.PairedScripts) ... ok
@@ -414,6 +427,6 @@ test_new_file (test_workflow.Receipt) ... ok
 test_preserves_manual (test_workflow.Receipt) ... ok
 
 ----------------------------------------------------------------------
-Ran 413 tests in 50.394s
+Ran 426 tests in 28.603s
 
 OK

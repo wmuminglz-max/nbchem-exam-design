@@ -42,7 +42,9 @@ def draw_tube(cv, P, w=TUBE, z=5, radius=5, wall=WALL):
         raise ValueError("导管太窄或太宽，建议 w 为 3.05，弯曲半径 radius 应非负")
     v, c = smooth(P, radius) if radius else (P, None)
     v = np.array(v)
-    cv.grow(*P)
+    # 中心线无宽度，玻璃管有。取最外壁和端口伸出量，旋转后也保留完整页边。
+    pad = w / 2 + .21
+    cv.grow(P.min(axis=0) - pad, P.max(axis=0) + pad)
     for a, width, color, delta in ((v.copy(), w, "k", 0), (v.copy(), w-2*wall, "white", .01)):
         for i, j in ((0, 1), (-1, -2)):
             d = P[i] - P[j]
@@ -66,7 +68,7 @@ class Pen:
         P = np.array([self.g(p) for p in pts])
         self.cv.line(P[:, 0], P[:, 1], lw=lw, zorder=self.z + dz, **k)
 
-    def shape(self, pts, fill="white", lw=LW, dz=0, open_top=False, ec="k", codes=None):
+    def shape(self, pts, fill="white", lw=LW, dz=0, open_top=False, ec="k", codes=None, capstyle="round"):
         P = [tuple(self.g(p)) for p in pts]
         pa = Path(P, codes) if codes is not None else Path(P + [P[0]], closed=True)
         if fill:
@@ -74,7 +76,7 @@ class Pen:
         if lw:
             edge = Path(P, codes) if open_top else pa
             self.cv.patch(PathPatch(edge, fc="none", ec=ec, lw=lw, zorder=self.z + dz + .02,
-                                    capstyle="round", joinstyle="round"), P)
+                                    capstyle=capstyle, joinstyle="round"), P)
         return pa
 
     def path(self, commands, **style):
@@ -104,6 +106,13 @@ class Pen:
         art._deco = True
         ax.add_patch(art)
         art.set_clip_path(PathPatch(clip, transform=ax.transData))
+        # 标记可能高于可见器壁（例如瓷舟内的粉末堆）。仅将裁剪后可能
+        # 有墨迹的范围计入画布，避免裁掉颗粒或把远伸的剖线计入留白。
+        vertices = art.get_path().vertices
+        low = np.maximum(vertices.min(axis=0) - .5*lw, clip.get_extents().min)
+        high = np.minimum(vertices.max(axis=0) + .5*lw, clip.get_extents().max)
+        if np.all(low <= high):
+            self.cv.grow(low, high)
 
     def hatch(self, pts, step=2.4, lw=.30, dz=0, edge=LW, reverse=False):
         """相对于本件仪器的斜线剖面，用线段而非设备相关的网纹图案。"""

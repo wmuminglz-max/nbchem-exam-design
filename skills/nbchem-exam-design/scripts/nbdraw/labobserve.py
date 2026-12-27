@@ -272,15 +272,16 @@ def setup_collect(s):
 
 
 def setup_column(s):
-    items=[dict(kind="stand",id="s",x=-37,H=158,base=64,
-                clamps=[[138,28.5,"jaw"],[86,28.5,"jaw"]]),
-           dict(kind="chromatography",id="a",x=0,y=47,bands=s.get("色带",[.23,.77])),
+    items=[dict(kind="stand",id="s",x=-37,H=166,base=64,
+                clamps=[[146,28.5,"jaw"],[94,28.5,"jaw"]]),
+           # 层析柱的斜口留在接收瓶口上方，避免瓶沿遮挡。
+           dict(kind="chromatography",id="a",x=0,y=55,bands=s.get("色带",[.23,.77])),
            dict(kind="conical_flask",id="b",x=0,y=4.5,H=36,W=18,liquid=.28)]
     notes=[]
     if s.get("标仪器",True):
-        notes=[dict(at=[4,139],to=[19,6],text="洗脱液"),
+        notes=[dict(at=[4,147],to=[19,6],text="洗脱液"),
                dict(at="a.bed",to=[16,5],text="固定相"),
-               dict(at=[2,63],to=[21,7],text="活塞"),
+               dict(at=[2,71],to=[21,7],text="活塞"),
                dict(at=[4.1,10],to=[19,6],text="流出液")]
     return items,[],notes
 

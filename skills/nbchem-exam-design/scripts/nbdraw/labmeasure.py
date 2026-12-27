@@ -12,15 +12,15 @@ def value(it, key, default, low, high):
 
 
 def meniscus(p,w,level,rise,kind="凹",dz=.35):
-    """凹面以最低点、凸面以最高点定位；两端与玻璃内壁相切。"""
+    """正视图只描一条液面轮廓。凹面以最低点、凸面以最高点定位，两端接内壁。"""
     if kind not in ("凹","凸","平"):
         raise ValueError("meniscus 写 凹、凸 或 平")
     a={"凹":1,"凸":-1,"平":0}[kind]*rise
+    if not a:
+        p.line([(-w,level),(w,level)],lw=.63,dz=dz)
+        return
     p.stroke([(-w,level+a),(-w,level+.11*a,-w*.43,level,0,level),
               (w*.43,level,w,level+.11*a,w,level+a)],lw=.63,dz=dz)
-    if a:
-        p.stroke([(-w+.25,level+a*.97),(-w*.64,level+.78*a,w*.64,level+.78*a,w-.25,level+.97*a)],
-                 lw=.33,dz=dz)
 
 
 def tick(p,x,y,length,lw=.42,dz=.26):
@@ -65,9 +65,11 @@ def reading(cv,it,x,y):
         tick(p,w-1.65,v,(13.4 if main else 9.2 if n==10 and i%5==0 else 5.55),.63 if main else .44)
         if main and labels:
             cv.text(x+w+4,y+v,f"{i*step:g}",10,ha="left",over=True,fixed=True)
-    meniscus(p,w-1.62,mark,4.6,it.get("meniscus","凹"))
+    meniscus(p,w-1.62,mark,3.7,it.get("meniscus","凹"))
     if it.get("guide"):
-        p.line([(-w-12,mark),(w+1.6,mark)],lw=.43,ls=(0,(3,2)),dz=.51)
+        # 向右延伸至刻度，保留中央一段实线的唯一读数位置。
+        p.line([(-w-12,mark),(-4,mark)],lw=.45,ls=(0,(2.4,1.65)),dz=.51)
+        p.line([(4,mark),(w+1.6,mark)],lw=.45,ls=(0,(2.4,1.65)),dz=.51)
     unit=it.get("unit","mL")
     if unit:cv.text(x-w-3.2,y+115,unit,8.6,ha="right",over=True,fixed=True)
     return {"surface":p.port(0,mark),"low":p.port(w,pos(offset),(1,0)),

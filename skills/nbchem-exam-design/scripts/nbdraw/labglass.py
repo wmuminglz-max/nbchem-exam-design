@@ -262,8 +262,11 @@ def condenser(cv,it,x,y):
     for s in (-1,1):
         p.stroke([(s*.74*outer,0),(s*.74*outer,lo)], dz=.08)
         p.stroke([(s*.9*outer,L-2),(s*.9*outer,hi)],dz=.08)
-    p.line([(-w+2,lo),(w-2,lo)],lw=.46)
-    p.line([(-w+2,hi),(w-2,hi)],lw=.46)
+    # 水套只在两肩收口，不用长横线封住冷凝通道。
+    bore = 1.17 if style == "coil" else inner+.97
+    for sign in (-1,1):
+        for u,neck in ((lo,.74*outer),(hi,.9*outer)):
+            p.line([(sign*max(w-2,neck),u),(sign*bore,u)],lw=.46)
     # 支管的缺口直接开在夹套上，管腔线不穿过支口。
     side = it.get("water_side",1)
     if side not in (1,-1): raise ValueError("water_side 只可取 1 或 -1")
@@ -281,14 +284,15 @@ def condenser(cv,it,x,y):
         p.stroke(path+[(s*w,hi-2.6),(s*w,hi,s*(w-2),hi)])
     ends=[_side_arm(p,s,t,w) for s,t in arms]
     if style == "coil":
-        path=[(0,lo),(0,lo+2)]
+        # 交替半周，转弯处两侧共用竖直切线。内外壁取同一条曲线描边。
         dy=(hi-lo-4)/(2*n)
-        for k in range(2*n):
-            u = lo+2+k*dy
-            span = (-1)**k*(w-1.75)
-            path.extend([(0,u), (span,u+.45*dy)])
-        path.extend([(0,hi-2),(0,hi)])
-        p.tube(path,w=2.34,radius=3.9,dz=.42)
+        turns=[(0,lo)]+[((-1)**k*(w-2.35),lo+2+(k+.5)*dy) for k in range(2*n)]+[(0,hi)]
+        path=turns[:1]
+        for (x0,y0),(x1,y1) in zip(turns,turns[1:]):
+            a=min(.51*dy,.54*(y1-y0))
+            path.append((x0,y0+a,x1,y1-a,x1,y1))
+        p.stroke(path,lw=2.34,dz=.42,capstyle="butt")
+        p.stroke(path,lw=1.22,dz=.43,ec="white",capstyle="butt")
     else:
         for s in (-1,1):
             path=[(s*(inner+.97),lo),(s*inner,lo+1.1,s*inner,lo+2.3)]

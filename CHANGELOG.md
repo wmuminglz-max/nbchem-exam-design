@@ -2,29 +2,25 @@
 
 [国内下载最新版 ZIP](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/dist/nbchem-exam-design.zip)　·　[WorkBuddy 五页图解](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/docs/workbuddy-guide.pdf)　·　[教师手册 PDF](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/docs/teacher-guide.pdf)　·　[扫码下载](docs/images/nbchem-download.png)　·　[GitHub 正式版](https://github.com/wmuminglz-max/nbchem-exam-design/releases/latest)
 
-## 1.1.0 至 2.2.0 更新清单
+## v2.2.1　2026 年 12 月 27 日
 
 ### 试卷排版
 
-- **题干和小问**　单个反应式能放下就跟在说明后面。只差一点空间时，Word 会先收窄式前的空格。放不下才把整式移到下一行，左端对齐正文，字号不变。
+- 修正一行中同时出现离子、汉字和着重号时的高低错位。下标和电荷同列，否定词逐字加下点。
+- 调整行内方程式与汉字的中线。Word 的元素符号、数字与公式角标指定 Times New Roman，LibreOffice 导出时用独立的公式字体配置。
+- 双条件可逆号按较长的一行确定宽度。上方箭头向右，条件文字可以编辑。读回 Word 时使用实际显示的条件。
 
-- **选项中的方程式**　能放下就接在说明后面。空间不足时，整条反应式移到下一行，与选项正文左对齐。各选项单独判断，保留原字号、系数和反应条件。
+[三行实排](docs/images/inline-layout.png) · [Word 样张](docs/examples/ion-layout.docx) · [PDF 样张](docs/examples/ion-layout.pdf)
 
-- **图文对齐**　电子式和轨道框对齐文字中线。离子上下角标同列，反应条件贴近反应符号，否定词逐字加下点。
+### 实验装置
 
-- **路线换行**　默认每行从左往右读，换行用横箭头，条件随箭头排。学生卷隐去待推结构，教师卷画全。
-- **方程式**　可逆号上方的箭头指向生成物。支持化学计量数和 —ONa、—COONa 的写法，检查误用的键盘箭头。
-- **绘图**　新增反应机理弯箭头和配合物构型。绘图从 23 类扩至 25 类，示例从 43 份增至 70 份。
+- 滴定管、量筒和刻度吸量管的读数图只绘制一条液面轮廓。教师版的辅助线避开弯月面的读数点。
+- 调整冷凝管的水套和盘管、蒸馏装置的接管、索氏提取器的磨口、柱层析的管尖。移液管转动时容量标记随管身旋转。
+- 修正瓷舟中颗粒和粗导管的画布边界，统一 SVG、PNG、PDF 的部件遮挡次序。
 
-### 化学工具
+[仪器图册](docs/NBchem-实验装置图册.pdf) · [学生版读图练习](docs/examples/lab-sheet-student.pdf) · [教师版](docs/examples/lab-sheet.pdf)
 
-- **实验装置**　新增写实黑白线稿、仪器辨认对照、滴定与温度读数图。离线图册可按中文名和编号检索，支持下载 SVG、PNG 和绘图配置。
-
-- **有机结构与反应**　新增 173 条物质记录、51 条反应记录，可回查结构与分子式，核对反应中的结构变化。
-- **同分异构体**　按分子式、官能团和等效氢筛选，支持立体异构体核对。
-- **配合物与晶胞**　比较配合物的顺反异构，按均摊法复核晶胞中的粒子数。
-
-[WorkBuddy 安装与改题](docs/workbuddy.md)　·　[师生卷排版对照](docs/images/route-pair.png)　·　[配合物与晶胞示例](docs/images/structure-checks.png)
+426 项回归测试通过，70 份绘图示例重画完成，171 项仪器图逐一比对三种格式。[验证范围](skills/nbchem-exam-design/references/自动化测试与质量验收报告.md)
 
 ## v2.2.0　2026 年 12 月 27 日
 

@@ -33,6 +33,90 @@ class Lab(unittest.TestCase):
     def pic(self,**spec):
         return draw.render(dict(type="apparatus",**spec),str(self.dir/'图.svg'))
 
+    def test_only_one_meniscus(self):
+        from nbdraw.labmeasure import meniscus
+        for kind, height in (("凹", 10), ("凸", 4), ("平", 7)):
+            cv = Canvas()
+            meniscus(Pen(cv), 13, 7, 3, kind)
+            self.assertEqual(len(cv.ax.lines)+len(cv.ax.patches),1)
+            if kind == "平":
+                np.testing.assert_allclose(cv.ax.lines[0].get_ydata(), [7,7])
+            else:
+                v = cv.ax.patches[0].get_path().vertices
+                np.testing.assert_allclose(v[[0,3,6]], [[-13,height],[0,7],[13,height]])
+                np.testing.assert_allclose(v[2:5,1],7)
+
+    def test_titration_pair_on_scale(self):
+        from nbdraw.labmeasure import reading
+        for value, start in ((.48,0), (20.16,19)):
+            cv = Canvas()
+            ports,_ = reading(cv,dict(reading=value,guide=True),10,12)
+            level = 12+113-103*(value-start)/2
+            self.assertAlmostEqual(ports["surface"][0][1],level)
+            self.assertGreater(ports["low"][0][1],ports["high"][0][1])
+            arcs = [a.get_path().vertices for a in cv.ax.patches if a.get_linewidth() > 0 and len(a.get_path().vertices) == 7]
+            self.assertEqual(len(arcs), 1)
+            self.assertAlmostEqual(arcs[0][3,1],level)
+            for part in cv.ax.lines[-2:]:
+                np.testing.assert_allclose(part.get_ydata(),level)
+                self.assertNotEqual(np.sign(part.get_xdata()[0]-10),0)
+                self.assertGreater(np.prod(part.get_xdata()-10),0)
+
+    def test_tube_outer_margin(self):
+        from nbdraw.labpen import draw_tube
+        cv=Canvas()
+        draw_tube(cv,[(0,0),(0,10),(15,10)],w=6)
+        self.assertLessEqual(cv.b[0],-3)
+        self.assertGreaterEqual(cv.b[3],13)
+
+    def test_boat_visible_powder(self):
+        from nbdraw.labtrain import boat
+        cv=Canvas()
+        boat(cv,{},0,0)
+        self.assertGreater(cv.b[3],9)
+        self.assertLessEqual(cv.b[3],10)
+        for w in (3.8,0,True,float("nan"),float("inf")):
+            with self.assertRaisesRegex(ValueError,"瓷舟"):
+                boat(cv,{"W":w},0,0)
+
+    def test_pipette_capacity_rotates_with_glass(self):
+        from nbdraw.labparts import pipette
+        cv=Canvas()
+        with patch.object(cv,"text",wraps=cv.text) as emit:
+            pipette(cv,dict(angle=-90,mL=25),8,10)
+        np.testing.assert_allclose(emit.call_args.args[:2],(62,10))
+        self.assertEqual(emit.call_args.args[2],"25 mL")
+        self.assertEqual(emit.call_args.kwargs["rotation"],0)
+
+    def test_parts_share_svg_stacking_order(self):
+        from nbdraw import labsvg
+        cv=Canvas()
+        cv.groups={}
+        before=set(cv.ax.get_children())
+        top,=cv.ax.plot([0,5],[0,3],zorder=7)
+        bottom,=cv.ax.plot([0,5],[0,3],zorder=1)
+        labsvg.tag(cv,before,"下磨口")
+        before=set(cv.ax.get_children())
+        overlay,=cv.ax.plot([1,6],[1,4],zorder=.2)
+        labsvg.tag(cv,before,"上磨口")
+        self.assertLess(bottom.get_zorder(),top.get_zorder())
+        self.assertLess(top.get_zorder(),overlay.get_zorder())
+
+    def test_coil_open_tangent(self):
+        cv=Canvas()
+        labglass.condenser(cv,dict(style="coil",turns=6),0,0)
+        walls=[a for a in cv.ax.patches if abs(a.get_linewidth()-2.34)<.01 or abs(a.get_linewidth()-1.22)<.01]
+        self.assertEqual(len(walls),2)
+        np.testing.assert_allclose(walls[0].get_path().vertices,walls[1].get_path().vertices)
+        for wall in walls:
+            self.assertEqual(wall.get_capstyle(),"butt")
+            v=wall.get_path().vertices
+            self.assertEqual(len(v),1+13*3)
+            for i in range(3,len(v)-1,3):
+                np.testing.assert_allclose(v[i-1:i+2,0],v[i,0])
+                self.assertLess(v[i-1,1],v[i,1])
+                self.assertLess(v[i,1],v[i+1,1])
+
     def test_single(self):
         for title in ("球形冷凝管","三口烧瓶","恒压漏斗","锥形瓶","长颈漏斗"):
             self.assertFalse(self.pic(仪器=title)[2])

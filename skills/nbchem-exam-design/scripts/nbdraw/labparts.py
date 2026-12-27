@@ -17,7 +17,7 @@ def pipette(cv,it,x,y):
     p.rim(0,106,w+.08,.84)
     if bulk:
         p.line([(-w-.32,84),(w+.32,84)],lw=.77)
-        if it.get("mL"):cv.text(x,y+54,str(it["mL"])+" mL",4.88,rotation=90,fixed=True,over=True)
+        if it.get("mL"):cv.text(*p.g((0,54)),str(it["mL"])+" mL",4.88,rotation=90+it.get("angle",0),fixed=True,over=True)
     else:
         for k in range(41):
             p.line([(-w if k%10==0 else -.6 if k%5==0 else .25,12+2.15*k),(w,12+2.15*k)],lw=.44)

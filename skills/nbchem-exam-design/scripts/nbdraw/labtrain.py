@@ -51,10 +51,10 @@ def stand(cv,it,x,y):
     ports={"top":p.port(0,h)}
     for i,clamp in enumerate(it.get("clamps",[])):
         if not isinstance(clamp,(tuple,list)) or len(clamp) not in (2,3):
-            raise ValueError("clamps 的一项写 [离底高度,伸出长度]，第三项可写 jaw、ring 或 rod")
+            raise ValueError("clamps 的一项写 [离底高度,伸出长度]，第三项可写 jaw、ring、saddle 或 rod")
         e,l=clamp[:2]
         mode=clamp[2] if len(clamp)==3 else "rod"
-        if mode not in ("jaw","ring","rod"): raise ValueError("夹头选 jaw、ring 或 rod")
+        if mode not in ("jaw","ring","rod","saddle"): raise ValueError("夹头选 jaw、ring、saddle 或 rod")
         if not 4.5<e<h:guard.issue("固定夹要在铁架台底座和立杆顶部之间")
         d=1 if l>=0 else -1
         p.shape([(-9*d,e-.81),(l,e-.81),(l,e+.81),(-9*d,e+.81)],lw=.53,dz=.1)
@@ -71,6 +71,13 @@ def stand(cv,it,x,y):
                 p.shape([(l-5.54*d,e),(l-1.2*d,e+s*3.23),(l+.3*d,e+s*3.23),
                          (l+.3*d,e+s*1.88),(l-1.35*d,e+s*1.88)],lw=.48,dz=.42)
                 p.rim(l-.04*d,e+s*2.59,.68,.96,.48)
+        if mode=="saddle":
+            # 斜置直形冷凝管下的转轴和托夹，托面随夹套倾斜。
+            arm=Pen(cv,x+l,y+e,ang=-20,z=1.72)
+            arm.shape([(-.88,0),(-.88,3.39),(.88,3.39),(.88,0)],lw=.48)
+            arm.shape([(-5,3.35),(-5,4.6),(5,4.6),(5,3.35)],lw=.47,dz=.08)
+            arm.circle((0,0),1.74,lw=.51,dz=.12)
+            arm.circle((0,0),.68,lw=.41,dz=.17)
         if mode=="ring":
             p.shape([(l-13*d,e-.82),(l+13*d,e-.82),(l+13*d,e+.82),
                      (l-13*d,e+.82)],dz=.28,lw=.51)
@@ -82,6 +89,8 @@ def boat(cv,it,x,y):
     """原点为舟底中心，载样堆按弧形包络铺出。"""
     p=Pen(cv,x,y,z=3.7)
     w=it.get("W",17)
+    if type(w) not in (int,float) or not math.isfinite(w) or not 3.8 < w <= 150:
+        raise ValueError("瓷舟半宽 W 应大于 3.8，且不超过 150")
     p.shape([(-w,3),(-w+3.8,0),(w-3.8,0),(w,3)],lw=.52)
     if it.get("solid",True):
         clip=p.shape([(-w+3,3),(-w+3,10),(w-3,10),(w-3,3)],fill=None,lw=0)

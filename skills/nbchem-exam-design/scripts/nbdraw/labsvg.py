@@ -10,8 +10,13 @@ def tag(cv, before, label):
     i=len(cv.groups)+1
     key=f"nb-{i:03d}"
     cv.groups[key]=label
-    for j,m in enumerate(t for t in cv.ax.get_children() if t not in before):
-        m.set_gid(key+f"-s{j}")
+    parts = [m for m in cv.ax.get_children() if m not in before]
+    for j, artist in enumerate(parts):
+        artist.set_gid(key + f"-s{j}")
+    # SVG 每件仪器是一个可移动的组。让 PNG、PDF 同样按装配顺序逐件绘制，
+    # 组内保留原有层次，同层按插入顺序，避免磨口被后绘制的白底覆盖。
+    for rank, artist in enumerate(sorted(parts, key=lambda a: a.get_zorder())):
+        artist.set_zorder(i + rank / len(parts))
 
 
 def group(path, labels):

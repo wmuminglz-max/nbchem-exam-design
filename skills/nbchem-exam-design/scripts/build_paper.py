@@ -314,7 +314,11 @@ class Html:
                      f'<sub>{level(sub)}</sub><sup>{level(sup)}</sup></span></span>')
             elif k == "blank": x = '<span class="u1"></span>' * v if v else '<span class="bk">▲</span>'
             elif k == "img": x = s.img(v, cls="in")
-            else: a, b = (s.rich(y) for y in v); w = max(1.7, .72 * max(width(v[0]), width(v[1])) + .7); x = f'<span class="ar" style="width:{w:.2f}em"><span class="up">{a}</span>{ARROW[k](w * s.z)}<span class="dn">{b}</span></span>'
+            else:
+                a, b = (s.rich(y) for y in v)
+                w = (oe.reversible_span(*v, s.z) / s.z if k == "rev" and any(v)
+                     else max(1.7, .72 * max(width(v[0]), width(v[1])) + .7))
+                x = f'<span class="ar{(" rev" if k == "rev" and any(v) else "")}" style="width:{w:.2f}em"><span class="up">{a}</span>{ARROW[k](w * s.z)}<span class="dn">{b}</span></span>'
             for f, tag in (("em", "em"), ("k", 'span class="k"'), ("h", 'span class="h"'), ("i", "i"), ("b", "b"), ("u", "u")):
                 if st.get(f): x = f"<{tag}>{x}</{tag.split()[0]}>"
             o += x
@@ -373,6 +377,7 @@ p:has(> .reaction){{text-align:left}}p .gap{{word-spacing:.25em}}.op>div{{min-wi
 .side{{display:flex;align-items:center;break-inside:avoid}}.sb{{flex:1;padding-right:1em}}
 table{{border-collapse:collapse;margin:4pt auto;border-top:1.3pt solid #000;border-bottom:1.3pt solid #000;line-height:16pt;break-inside:avoid}}td{{border:.5pt solid #000;padding:1.5pt 6pt;text-align:center;text-indent:0}}td:first-child{{border-left:0}}td:last-child{{border-right:0}}td.l{{text-align:left}}
 .ar{{display:inline-block;position:relative;height:1em;vertical-align:-.12em;margin:0 .4em;text-indent:0}}.ar svg{{position:absolute;left:0;top:.28em;overflow:visible}}.up,.dn{{position:absolute;left:0;right:0;text-align:center;white-space:nowrap;font-size:.8em;line-height:1}}.up{{bottom:.80em}}.dn{{top:.98em}}
+.ar.rev .up,.ar.rev .dn{{font-size:{.5*round(s.z*1.5)/s.z:.5f}em}}.ar.rev .up{{bottom:1.06em}}.ar.rev .dn{{top:1.28em}}.ar.rev .hp{{margin-right:0}}
 </style><body>{s.blocks(B, s.W)}</body></html>'''
 
 
@@ -416,6 +421,8 @@ def option_width(s, z):
         if k == "pair":
             base, sub, sup = v
             w += advance(base) + .65 * max(sum(advance(t) for t,_ in row) for row in (sub,sup)) + .3
+        elif k == "rev" and any(v):
+            w += .7 + oe.reversible_span(*v, z) / z
         elif k in ("eq","arr","rev"):
             w += .5 + max(1.6 if k == "arr" else 1.5, .8 * max(width(t) for t in v))
         elif k == "blank": w += v or 4
@@ -568,6 +575,8 @@ def to_docx(B, out, st, base, footer, fit_cache=None):
             obj = OE("m:oMath")
             # 公式和图使用上下居中。缺少一侧条件时用不换行空格平衡上下两侧的高度。
             limit(obj, core, a or "\u00a0", b or "\u00a0")
+            if kind == "rev":
+                obj = oe.reversible_node(a, b, z, d.part.next_id, obj)
             pos.getparent().replace(pos, obj)
         elif a:
             # hpsRaise 以半磅为单位；部分转换器忽略它，按基字符字号算批注高度。
@@ -585,15 +594,60 @@ def to_docx(B, out, st, base, footer, fit_cache=None):
     def align_connections():
         for p, items in connections.items():
             annotated = any(a or b for _, _, a, b in items)
-            center = p in inline or p._p.find(qn("m:oMath")) is not None or any(b for _, _, _, b in items)
+            reversible = any(k == "rev" and (a or b) for _, k, a, b in items)
+            center = reversible or p in inline or p._p.find(qn("m:oMath")) is not None or any(b for _, _, _, b in items)
             if center and annotated: center_line(p)
             for pos, kind, a, b in items:
                 add_connection(pos, kind, a, b, center)
             if annotated:
                 pf = p.paragraph_format
                 height = pitch + (9 if center else 3)
-                if pf.line_spacing_rule != LS.AT_LEAST: pf.line_spacing_rule = LS.EXACTLY
+                if reversible:
+                    pf.line_spacing_rule = LS.AT_LEAST
+                elif pf.line_spacing_rule != LS.AT_LEAST:
+                    pf.line_spacing_rule = LS.EXACTLY
                 pf.line_spacing = Pt(max((pf.line_spacing or Pt(0)).pt, height))
+
+    def align_chemistry():
+        """让同段的汉字、标点、带点文字和原生上下标使用同一行中线。"""
+        from copy import deepcopy
+        from docx.text.paragraph import Paragraph
+
+        cjk = re.compile(r" *[\u3400-\u9fff\uf900-\ufaff\u3001-\u303f\uff01-\uff60“”‘’]+ *")
+        for par in d._element.body.iter(qn("w:p")):
+            align = par.find(qn("w:pPr") + "/" + qn("w:textAlignment"))
+            if (align is None or align.get(qn("w:val")) != "center" or
+                    par.find(".//" + qn("m:oMath")) is None or par.find(".//" + qn("pic:pic")) is not None):
+                continue
+            # 固定值行距会使下着重号挤占公式的下方空间。保留原行距为最小值，
+            # 让布局引擎按该行实际内容留足高度，表格、双条件也保留各自的最小值。
+            pf = Paragraph(par, d).paragraph_format
+            if pf.line_spacing_rule != LS.AT_LEAST:
+                height = pf.line_spacing if pf.line_spacing_rule == LS.EXACTLY else None
+                pf.line_spacing_rule = LS.AT_LEAST
+                pf.line_spacing = height or Pt(pitch)
+            for old in par.findall(qn("w:r")):
+                pr = old.find(qn("w:rPr"))
+                if (pr is None or len(old) != 2 or old[-1].tag != qn("w:t")
+                        or pr.find(qn("w:vertAlign")) is not None or pr.find(qn("w:position")) is not None):
+                    continue
+                text = old[-1].text or ""
+                if not cjk.search(text):
+                    continue
+                # 保留汉字左右的空格，避免公式后空格和汉字高低不齐。原生着重号
+                # 已在字下占了高度，需单独回落。数字、离子及题号均不作位移。
+                em = pr.find(qn("w:em"))
+                shift = -2 if em is not None and em.get(qn("w:val")) == "underDot" else 3
+                for part in re.split("(" + cjk.pattern + ")", text):
+                    if not part: continue
+                    obj = deepcopy(old)
+                    obj[-1].text = part
+                    if part != part.strip():
+                        obj[-1].set(qn("xml:space"), "preserve")
+                    if cjk.fullmatch(part):
+                        obj[0].insert_element_before(el("position", val=shift), "w:sz", "w:szCs", "w:u", "w:em")
+                    old.addprevious(obj)
+                par.remove(old)
 
     def pic(p, g, maxcm, in_text=False):
         f = find(g[1], base); r = p.add_run(); pc = r.add_picture(f, width=Cm(float(g[2]))) if g[2] else r.add_picture(f)
@@ -784,7 +838,7 @@ def to_docx(B, out, st, base, footer, fit_cache=None):
                 elif k == "notice": rich(p, x, {"h": True}, 10.5)
                 elif k == "note": pf.first_line_indent = Pt(2 * z); rich(p, f"<k>{x}</k>")
                 elif k == "mass": pf.first_line_indent = Pt(2 * z); p.alignment = AL.LEFT; rich(p, f"<k>{str(b['n']) + '.' if b.get('n', 0) > 1 else ''}可能用到的相对原子质量：</k>"); run(p, "　".join(re.sub(r"\s", "\u00a0", y) for y in re.split(r"\s{2,}|　+", x)))
-    render(B, d, FW); align_pictures(); align_connections(); fit_reactions(); d.save(out); print(f"已生成 {out}")
+    render(B, d, FW); align_pictures(); align_connections(); align_chemistry(); fit_reactions(); d.save(out); print(f"已生成 {out}")
 
 
 def main():

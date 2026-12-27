@@ -70,6 +70,89 @@ class PairedScripts(unittest.TestCase):
             xml = ET.fromstring(archive.read("word/document.xml"))
         return xml, readdoc.read(str(dest))
 
+    def test_mixed_chinese_and_ions(self):
+        from readdoc import W, M
+        for word in ("不正确", "合理"):
+            with self.subTest(word=word):
+                xml, text = self.word("2. 已知 ce{SO4^2-}、ce{CO3^2-} 和 ce{NH4^+} 的结构，下列说法<em>"+word+"</em>的是")
+                p = next(xml.iter(W+"p"))
+                self.assertEqual(p.find(f"{W}pPr/{W}spacing").get(W+"lineRule"), "atLeast")
+                runs = {r.findtext(W+"t"):r for r in p.findall(W+"r")}
+                def pos(key):
+                    tag = runs[key].find(f"{W}rPr/{W}position")
+                    return None if tag is None else tag.get(W+"val")
+                self.assertEqual(pos("的是"), "3")
+                self.assertEqual(pos(word), "-2")
+                self.assertIsNone(pos(next(k for k in runs if k.startswith("2."))))
+                self.assertEqual(runs[word].find(f"{W}rPr/{W}em").get(W+"val"), "underDot")
+                self.assertTrue(text.endswith(word+"的是"))
+                self.assertEqual(len(list(p.iter(M+"sSubSup"))), 3)
+                for pair in p.iter(M+"sSubSup"):
+                    self.assertEqual(pair.find(f"{M}sSubSupPr/{M}alnScr").get(M+"val"),"1")
+                    families = [f.get(W+"ascii") for f in pair.iter(W+"rFonts")]
+                    self.assertGreaterEqual(len(families),3)
+                    self.assertEqual(set(families), {"Times New Roman"})
+
+    def test_plain_emphasis_no_paired_offset(self):
+        from readdoc import W
+        xml, text = self.word("3. 将 ce{Fe^3+} 加入水中，下列说法<em>不正确</em>的是")
+        marked = [r for r in xml.iter(W+"r") if r.find(f"{W}rPr/{W}em") is not None]
+        self.assertEqual(len(marked), 1)
+        self.assertIsNone(marked[0].find(f"{W}rPr/{W}position"))
+        self.assertIn("Fe^{3+}", text)
+
+    def test_math_uses_ephemeral_font_profile(self):
+        cfg = render.paper_profile(self.base)/"user"/"registrymodifications.xcu"
+        doc = ET.parse(cfg)
+        props = {p.get("{http://openoffice.org/2001/registry}name"):p.findtext("value") for p in doc.iter("prop")}
+        self.assertEqual(props["Name"], "Times New Roman")
+        self.assertEqual(props["NumberFont"],props["TextFont"])
+        self.assertEqual(props["IndexSize"],"65")
+        cfg.write_text("keep",encoding="utf-8")
+        render.paper_profile(self.base)
+        self.assertEqual(cfg.read_text(encoding="utf-8"),"keep")
+
+    def test_reversible_width_and_direction(self):
+        from nbflow.option_equations import reversible_span
+        a = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
+        wp = "{http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing}"
+        self.assertEqual(reversible_span("催化剂","高温、高压",10),37.5)
+        self.assertEqual(reversible_span("高温、高压","催化剂",10),37.5)
+        self.assertEqual(reversible_span("催化剂","",10),22.5)
+        self.assertGreaterEqual(reversible_span("△","",10),15)
+        eq = "ce{N2} + ce{3H2} ⇌[催化剂|高温、高压]⇌ ce{2NH3}"
+        xml, text = self.word(eq+"\n"+eq)
+        self.assertEqual(text.count("⇌[催化剂|高温、高压]⇌"),2)
+        self.assertEqual(len(set(p.get("id") for p in xml.iter(wp+"docPr"))),2)
+        path = next(xml.iter(a+"path"))
+        pts = [(int(p.get("x")),int(p.get("y"))) for p in path.iter(a+"pt")]
+        self.assertEqual(len(pts),6)
+        self.assertEqual(pts[1][0]-pts[0][0],37.5*12700)
+        self.assertEqual(pts[3][0]-pts[4][0],37.5*12700)
+        self.assertLess(pts[0][1],pts[3][1])
+        self.assertLess(pts[2][1],pts[1][1])
+        self.assertGreater(pts[5][1],pts[4][1])
+
+    def test_editable_reversible_conditions_in_table(self):
+        from readdoc import W, _body
+        xml, text = self.word("ce{N2} + ce{3H2} ⇌[催化剂|高温、高压]⇌ ce{2NH3}")
+        p = next(xml.iter(W+"p"))
+        box = next(p.iter(W+"txbxContent"))
+        next(box.iter(W+"t")).text = "铁催化剂"
+        body = ET.Element(W+"body")
+        cell = ET.SubElement(ET.SubElement(ET.SubElement(body,W+"tbl"),W+"tr"),W+"tc")
+        cell.append(p)
+        copied = _body(body)[0]
+        self.assertEqual(copied, text.replace("催化剂","铁催化剂"))
+        self.assertEqual(copied.count("高温、高压"),1)
+
+    def test_reversible_plain_and_lower_only(self):
+        xml, text = self.word("ce{N2} + ce{3H2} ⇌ ce{2NH3}")
+        self.assertNotIn("NBchem-Reversible-",ET.tostring(xml,encoding="unicode"))
+        self.assertIn("⇌",text)
+        xml, text = self.word("ce{H2} + ce{I2} ⇌[|加热]⇌ ce{2HI}")
+        self.assertIn("⇌[|加热]⇌",text)
+
     def test_ion_equation_roundtrip(self):
         from readdoc import M
         from chemcheck import parse

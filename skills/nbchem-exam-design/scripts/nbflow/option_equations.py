@@ -9,6 +9,100 @@ GAP = re.compile(r"(?<=[：:])[ \t　]*|[　\t]+| {2,}|(?<=[" + HAN + r"）)]) *
                  r"(?=(?:\d+(?:/\d+)?\s*)?(?:ce\{|[A-Z\[(]|e\^))")
 
 
+def reversible_span(upper, lower, size):
+    """两条箭头与较长的条件等宽。很短的单字符条件留出可辨认的箭头尖。"""
+    import unicodedata
+    def span(text):
+        def em(c):
+            if unicodedata.east_asian_width(c) in "FW" or c in "△℃": return 1.
+            if c in " .,:;ilI'": return .3
+            if c in "()[]": return .36
+            if c.isdigit(): return .5
+            if c in "MWmw": return .9
+            return .73 if c.isupper() else .54
+        return sum(em(c) for c in text.strip())
+    return max(1.5 * size, .5 * round(size * 1.5) * max(span(upper), span(lower)))
+
+
+def reversible_node(upper, lower, size, number, fallback):
+    """可编辑的行内 DrawingML 图形。条件放在同一图形内，缩放、换行均随箭头走。
+    对不识别 wps 的旧阅读器保留原生公式。始终用 XML 文本节点存用户输入。
+    """
+    from lxml import etree as ET
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+    wps = "http://schemas.microsoft.com/office/word/2010/wordprocessingShape"
+    mc = "http://schemas.openxmlformats.org/markup-compatibility/2006"
+
+    def put(parent, name, /, **attrs):
+        if name.startswith("wps:"):
+            elem = ET.SubElement(parent, "{"+wps+"}"+name[4:])
+        else:
+            elem = OxmlElement(name)
+            parent.append(elem)
+        for k, v in attrs.items():
+            elem.set(qn("w:"+k) if name.startswith("w:") else k, str(v))
+        return elem
+
+    alt = ET.Element("{"+mc+"}AlternateContent", nsmap={"mc":mc, "wps":wps})
+    choice = ET.SubElement(alt, "{"+mc+"}Choice", Requires="wps")
+    ET.SubElement(alt, "{"+mc+"}Fallback").append(fallback)
+    scale = size / 10
+    def emu(value): return round(12700 * value)
+    length = reversible_span(upper, lower, size)
+    # 保护框左右各留一磅。箭头的可见宽度仍等于条件字宽。
+    left = scale
+    right = left + length
+    width, height = length + 2 * left, 28.5 * scale
+    cx, cy = emu(width), emu(height)
+    drawing = put(put(choice, "w:r"), "w:drawing")
+    inline = put(drawing, "wp:inline", distT=0, distB=0, distL=0, distR=0)
+    put(inline, "wp:extent", cx=cx, cy=cy)
+    put(inline, "wp:effectExtent", l=0, t=0, r=0, b=0)
+    put(inline, "wp:docPr", id=number, name="NBchem-Reversible-"+str(number), descr="可逆反应")
+    put(inline, "wp:cNvGraphicFramePr")
+    data = put(put(inline, "a:graphic"), "a:graphicData", uri=wps)
+    shape = put(data, "wps:wsp")
+    put(shape, "wps:cNvSpPr", txBox=0)
+    pr = put(shape, "wps:spPr")
+    trans = put(pr, "a:xfrm")
+    put(trans, "a:off", x=0, y=0)
+    put(trans, "a:ext", cx=cx, cy=cy)
+    geom = put(pr, "a:custGeom")
+    for key in ("avLst", "gdLst", "ahLst", "cxnLst"): put(geom, "a:"+key)
+    put(geom, "a:rect", l="l", t="t", r="r", b="b")
+    path = put(put(geom, "a:pathLst"), "a:path", w=cx, h=cy, fill="none", stroke=1)
+    mid = height / 2 + 2.05 * scale
+    for sign, x0, x1 in ((1, left, right), (-1, right, left)):
+        y = mid - sign * 1.05 * scale
+        for k, (u, v) in enumerate(((x0, y), (x1, y), (x1-sign*4.4*scale, y-sign*1.65*scale))):
+            put(put(path, "a:lnTo" if k else "a:moveTo"), "a:pt", x=emu(u), y=emu(v))
+    put(pr, "a:noFill")
+    stroke = put(pr, "a:ln", w=emu(.47*scale), cap="flat")
+    put(put(stroke, "a:solidFill"), "a:srgbClr", val="000000")
+    put(stroke, "a:prstDash", val="solid")
+    put(stroke, "a:round")
+    box = put(put(shape, "wps:txbx"), "w:txbxContent")
+    for n, text in enumerate((upper, "", lower)):
+        p = put(box, "w:p")
+        pf = put(p, "w:pPr")
+        for feature in ("autoSpaceDE","autoSpaceDN","snapToGrid"): put(pf, "w:"+feature, val=0)
+        put(pf, "w:spacing", before=0, after=0, line=round((7.25 if n == 1 else 8.45)*20*scale), lineRule="exact")
+        put(pf, "w:ind", left=0, right=0, firstLine=0)
+        put(pf, "w:jc", val="center")
+        put(pf, "w:textAlignment", val="center")
+        r = put(p, "w:r")
+        rp = put(r, "w:rPr")
+        put(rp, "w:rFonts", ascii="Times New Roman", hAnsi="Times New Roman", eastAsia="宋体")
+        put(rp, "w:sz", val=round(1.5*size) if n!=1 else 2)
+        put(r, "w:t").text = text.strip() or "\u00a0"
+    body = put(shape, "wps:bodyPr", rot=0, vert="horz", wrap="square",
+               lIns=0, rIns=0, tIns=emu(3.75*scale), bIns=0, anchor="t", anchorCtr=1)
+    put(body, "a:noAutofit")
+    return alt
+
+
+
 def reaction(text):
     """只接收单个反应。条件中的中文和半角竖线允许保留，热化学表列、说明、计算式除外。"""
     if not text or any(c in text for c in ("｜", "![", "[[", "▲", "⟦", "\n", "\t")):

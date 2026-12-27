@@ -254,8 +254,14 @@ def setup_distill(s):
     """整套蒸馏的瓶颈、支管、温度计和冷凝管用同一标高。"""
     h={"酒精灯":"burner","电热套":"mantle"}.get(s.get("加热","酒精灯"))
     if not h:raise ValueError("蒸馏加热可选 酒精灯 或 电热套")
+    # 以支管端口为起点，沿冷凝管走 58.6 磅，再沿外法线退至托夹轴心。
+    rad=math.radians(20)
+    arm_y=51.5+25+math.sqrt(25**2-6.5**2)+30*.55-24*math.tan(rad)
+    depth=(102+18)*.051+4.6
+    pivot_x=30.5+58.6*math.cos(rad)-depth*math.sin(rad)
+    pivot_y=arm_y-58.6*math.sin(rad)-depth*math.cos(rad)
     parts=[dict(kind="stand",id="s",x=-51,H=162,base=84,clamps=[[124,44.6,"jaw"]]),
-           dict(kind="stand",id="s2",x=69,H=82,base=53,clamps=[[80.1,16.6,"jaw"]])]
+           dict(kind="stand",id="s2",x=64,H=84,base=53,clamps=[[pivot_y,pivot_x-64,"saddle"]])]
     if h=="burner":
         parts[0]["clamps"].append([50,31])
     else:

@@ -20,6 +20,17 @@ def _condition(op, upper, lower=""):
     return sym + "[" + upper + ("|" + lower if lower else "") + "]" + sym
 
 
+def _reversible(obj):
+    """重新读取图形中实际的条件文字，教师编辑后不沿用旧注释或兼容分支。"""
+    prop = obj.find(".//{http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing}docPr")
+    if prop is None or not prop.get("name", "").startswith("NBchem-Reversible-"): return None
+    box = obj.find(".//" + W + "txbxContent")
+    if box is None: return None
+    rows = ["".join(t.text or "" for t in p.iter(W+"t")).strip() for p in box.findall(W+"p")]
+    if len(rows) != 3 or rows[1]: return None
+    return _condition("⇌", rows[0], rows[2])
+
+
 def _run(r):
     pr = r.find(W + "rPr"); va = pr.find(W + "vertAlign") if pr is not None else None; mode = va.get(W + "val") if va is not None else ""; out = ""
     if not mode and pr is not None and pr.find(W + "position") is not None:      # 有人用“提升/降低”代替上下标
@@ -34,7 +45,7 @@ def _run(r):
         elif c.tag == W + "tab": out += "\t"
         elif c.tag in (W + "br", W + "cr"): out += "\n"
         elif c.tag == W + "sym": out += "▲" if (c.get(W + "char") or "").upper().endswith("70") else "□"
-        elif c.tag in (W + "drawing", W + "pict", W + "object") or c.tag.endswith("AlternateContent"): out += "[图]"
+        elif c.tag in (W + "drawing", W + "pict", W + "object") or c.tag.endswith("AlternateContent"): out += _reversible(c) or "[图]"
     u = pr.find(W + "u") if pr is not None else None                            # 整段带下划线的全角空格是长答题线，算一个空
     if u is not None and u.get(W + "val") == "single" and re.fullmatch("\u3000{2,}", out): return "▲"
     out=out.replace("\u200b","")
@@ -74,6 +85,7 @@ def _para(p):
     for c in p:
         if c.tag == W + "r": out += _run(c)
         elif c.tag.startswith(M): out += _math(c)
+        elif c.tag.endswith("AlternateContent"): out += _reversible(c) or "[图]"
         elif c.tag in (W + "hyperlink", W + "ins", W + "smartTag", W + "sdt", W + "sdtContent"): out += _para(c)
     return out.replace("}_{", "")            # 合并被拆成多段的下标
 
@@ -83,7 +95,9 @@ def _body(b):
     for c in b:
         if c.tag == W + "p": L.append(_para(c))
         elif c.tag == W + "tbl":
-            for tr in c.iter(W + "tr"): L.append(" | ".join(" ".join(_para(p) for p in tc.iter(W + "p")).strip() for tc in tr.findall(W + "tc")))
+            # 按单元格读取正文和嵌套表格。图形中的三个条件段落已由 _reversible 读取。
+            for tr in c.findall(W + "tr"):
+                L.append(" | ".join(" ".join(_body(tc)).strip() for tc in tr.findall(W + "tc")))
         elif c.tag in (W + "sdt", W + "sdtContent"): L += _body(c)
     return L
 

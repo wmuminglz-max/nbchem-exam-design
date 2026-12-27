@@ -44,12 +44,20 @@ def paper_profile(folder):
     user.mkdir(parents=True, exist_ok=True)
     cfg = user / "registrymodifications.xcu"
     if not cfg.exists():
+        def props(**pairs):
+            return "".join(f'<prop oor:name="{k}" oor:op="fuse"><value>{v}</value></prop>'
+                           for k, v in pairs.items())
+        # 只改一次性转换配置。部分转换器会忽略 OMML 的 w:rFonts，
+        # 单独为公式文字和数字指定字体，避免正文是 Times、同列角标却换了字体。
+        fmt = props(BaseSize=10, IndexSize=65, VariableFont="Id1", NumberFont="Id1",
+                    TextFont="Id1", FunctionFont="Id1", SerifFont="Id1")
+        font = props(Name="Times New Roman", CharSet=1, Family=3, Pitch=2, Weight=5, Italic=0)
         cfg.write_text(
             '<oor:items xmlns:oor="http://openoffice.org/2001/registry">'
-            '<item oor:path="/org.openoffice.Office.Math/StandardFormat">'
-            '<prop oor:name="BaseSize" oor:op="fuse"><value>10</value></prop>'
-            '<prop oor:name="IndexSize" oor:op="fuse"><value>60</value></prop>'
-            '</item></oor:items>', encoding="utf-8")
+            f'<item oor:path="/org.openoffice.Office.Math/StandardFormat">{fmt}</item>'
+            '<item oor:path="/org.openoffice.Office.Math/FontFormatList">'
+            f'<node oor:name="Id1" oor:op="replace">{font}</node></item>'
+            '</oor:items>', encoding="utf-8")
     return profile
 
 

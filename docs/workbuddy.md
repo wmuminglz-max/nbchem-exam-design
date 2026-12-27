@@ -1,4 +1,4 @@
-# NBchem 2.2.0 更新清单与 WorkBuddy 教程
+# 用 WorkBuddy 和 NBchem 画图、命题与组卷
 
 [下载 WorkBuddy](https://www.workbuddy.cn/)　·　[通用安装包](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/dist/nbchem-exam-design.zip)　·　[五页实机图解](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/docs/workbuddy-guide.pdf)　·　[随文练习包](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@v2.1.3/docs/examples/workbuddy-practice.zip)　·　[分版本记录](../CHANGELOG.md)
 
@@ -18,12 +18,12 @@
 
 ## 试卷排版与化学工具
 
-以下为 1.1.0 至 2.2.0 的主要变化。WorkBuddy、Claude Code 和 Codex 共用同一个安装包。
+可以先试画实验装置，再用同一张图命题。已有题稿时，可以只重排试卷。
 
 <a id="lab"></a>
 ### 先画一组实验装置
 
-**选一张图。** [下载离线图册](https://github.com/wmuminglz-max/nbchem-exam-design/releases/download/v2.2.0/nbchem-lab.html)，用电脑浏览器打开。安装包解压后的 `nbchem-exam-design/references/实验装置图册.html` 也是同一份。13 类 171 项中有 153 个单件、变体及读数图，另有 18 套装置。[打开 19 页打印图册](NBchem-实验装置图册-2.2.0.pdf)，第 3 页看冷凝管，第 15 至 19 页看成套装置。
+**选一张图。** [下载离线图册](https://github.com/wmuminglz-max/nbchem-exam-design/releases/download/v2.2.1/nbchem-lab.html)，用电脑浏览器打开。安装包解压后的 `nbchem-exam-design/references/实验装置图册.html` 也是同一份。13 类 171 项中有 153 个单件、变体及读数图，另有 18 套装置。[打开 19 页打印图册](NBchem-实验装置图册-2.2.1.pdf)，第 3 页看冷凝管，第 15 至 19 页看成套装置。
 
 **做一道辨认题。** 搜「冷凝」，点开球形、直形、蛇形冷凝管和冷指冷凝器，依次点「加入对照」。点「生成对照图」，取消「显示仪器名称」就只留编号。
 
@@ -82,11 +82,11 @@
 
 [可编辑的 Word 样张](examples/ion-layout.docx)　·　[打印版 PDF](examples/ion-layout.pdf)
 
-2.1.3 的四项排版改动继续保留。
+让助手按下面四项检查成品，再打开导出的 PDF 核对。
 
 - **行内图居中**　电子式中的原子、轨道图中的方框对齐选项文字的中线，2s、2p 标签留在框下。
 - **离子角标**　CO₃²⁻、SO₄²⁻、NH₄⁺ 的下标和电荷从同一列起排。Word 里仍可编辑。
-- **反应条件**　“电解”下移，居中贴近等号。双条件分列在反应符号上下。
+- **反应条件**　“电解”下移，居中贴近等号。可逆反应的双条件分列在符号上下，双箭头按较长的条件确定宽度。
 - **着重号**　“不正确”等否定词逐字加下点。检查学生卷、教师卷是否有漏点或上点。
 
 只想试一小段时，可以把上面的 Word 样张发给 WorkBuddy，请它另出一道关于氯离子和氯原子的选择题，沿用图文对齐方式，给出答案和逐项解析。
@@ -132,7 +132,7 @@
 
 <img src="images/workbuddy-upload.png" width="670" alt="WorkBuddy 添加技能的菜单里有上传技能选项。">
 
-在「已安装」里搜索 **nbchem**，确认开关已打开。若下载后仍是旧版，请用 [GitHub 最新版](https://github.com/wmuminglz-max/nbchem-exam-design/releases/latest/download/nbchem-exam-design.zip) 或[国内 v2.2.0 备用下载](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@v2.2.0/dist/nbchem-exam-design.zip)。
+在「已安装」里搜索 **nbchem**，确认开关已打开。若下载后仍是旧版，请用 [GitHub 最新版](https://github.com/wmuminglz-max/nbchem-exam-design/releases/latest/download/nbchem-exam-design.zip) 或[国内 v2.2.1 备用下载](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@v2.2.1/dist/nbchem-exam-design.zip)。
 
 <img src="images/workbuddy-installed.png" width="620" alt="已安装技能中有 NBchem，右侧开关已打开。">
 
@@ -255,7 +255,7 @@
 
 <img src="images/workbuddy-test.png" width="620" alt="课堂小测学生卷实页。滴定曲线 2 分、补画结构 4 分、比较耗碱量 4 分。">
 
-题干样张由 2.1.5 生成，选项方程式样张由 2.1.4 生成，行内图和离子排版样张由 2.1.3 生成。原有绘图、结构核对和练习示例保留 2.1.2 版。10 分钟为建议用时。第 18 题和小测没有使用学生作答数据。
+实验装置练习和三套排版样张均由 2.2.1 生成。原有绘图、结构核对和练习示例保留 2.1.2 版。10 分钟为建议用时。第 18 题和小测没有使用学生作答数据。
 
 练习底稿由 NBchem 化学团队随包第 18 题简化而来。参考稿是原样题，题号沿用练习编号。模型选择仅作演示，实机截图以客户端版本为准。正式使用前，请教师核对题干、反应条件和评分细则。
 
