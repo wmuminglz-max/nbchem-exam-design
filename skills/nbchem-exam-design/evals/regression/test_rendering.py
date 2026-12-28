@@ -70,12 +70,193 @@ class PairedScripts(unittest.TestCase):
             xml = ET.fromstring(archive.read("word/document.xml"))
         return xml, readdoc.read(str(dest))
 
+    def office_xml(self):
+        from nbflow.option_equations import office_source
+        from readdoc import read
+        from zipfile import ZipFile
+        doc = self.base/"试卷.docx"
+        before = doc.read_bytes()
+        temp = office_source(doc, self.base/"打印")
+        self.assertNotEqual(doc, temp)
+        self.assertEqual(before, doc.read_bytes())
+        self.assertEqual(read(str(doc)),read(str(temp)))
+        with ZipFile(temp) as z:
+            return ET.fromstring(z.read("word/document.xml"))
+
+    def test_word_without_math_needs_no_copy(self):
+        from nbflow.option_equations import office_source
+        self.word("1. 将 ce{Fe^3+} 加入水中，下列说法不正确的是")
+        doc = self.base/"试卷.docx"
+        self.assertEqual(office_source(doc,self.base),doc)
+
+    def test_pdf_input_cannot_replace_word(self):
+        from nbflow.option_equations import office_source
+        self.word("溶液中含 ce{SO4^2-}")
+        dest = self.base/"pdf-input"/"试卷.docx"
+        dest.parent.mkdir()
+        before = (self.base/"试卷.docx").read_bytes()
+        dest.write_bytes(before)
+        with self.assertRaises(ValueError):
+            office_source(dest, self.base)
+        self.assertEqual(before,dest.read_bytes())
+
+    def test_catch_leaked_pdf_layout(self):
+        from nbflow.option_equations import office_source
+        from lint_paper import position_errors
+        self.word("1. 当溶液中有 ce{SO4^2-}，下列说法不正确的是\n2. 氮气和氢气 ce{N2} + ce{3H2} ⇌[催化剂|高温、高压]⇌ ce{2NH3}")
+        doc = self.base/"试卷.docx"
+        self.assertFalse(position_errors(doc))
+        issues = " ".join(position_errors(office_source(doc,self.base)))
+        self.assertIn("额外升降",issues)
+        self.assertIn("可逆号",issues)
+
+    def test_wps_split_conditions(self):
+        from readdoc import W, _para
+        for label, core, sym in (("电解","══","="),("△","══","="),("催化剂","⟶","→")):
+            p = ET.Element(W+"p")
+            def run(tag):
+                return ET.SubElement(ET.SubElement(p,W+"r"),W+tag)
+            run("t").text = "反应"
+            run("fldChar").set(W+"fldCharType","begin")
+            for part in (r"EQ \* jc0 \* hps15 \o(\s\up 6(",label,"),",core,")"):
+                run("instrText").text = part
+            run("fldChar").set(W+"fldCharType","end")
+            run("t").text = "产物"
+            self.assertEqual(_para(p),"反应"+sym+"["+label+"]"+sym+"产物")
+
+    def test_wps_cached_field(self):
+        from readdoc import W, _para
+        p = ET.Element(W+"p")
+        a = ET.SubElement(p,W+"fldSimple",{W+"instr":r"EQ \o(\s\up 6(光照),══)"})
+        ET.SubElement(ET.SubElement(a,W+"r"),W+"t").text = "══"
+        b = ET.SubElement(p,W+"fldSimple",{W+"instr":"PAGE"})
+        ET.SubElement(ET.SubElement(b,W+"r"),W+"t").text = "12"
+        self.assertEqual(_para(p),"=[光照]=12")
+
+    def test_other_fields_untouched(self):
+        from readdoc import _wps_condition
+        for raw in (r"EQ \o(\s\up 6(shàng),上)", r"EQ \o(\s\up 6(水),══) more",
+                    r"PAGE", r"EQ \o(\s\up 6(△),══", r"EQ \o(\s\up 6(\f(a,b)),══)"):
+            self.assertIsNone(_wps_condition(raw))
+
+    def test_detect_lost_pdf_condition(self):
+        xml,_ = self.word("在催化剂作用下 ce{N2} + ce{3H2} ⇌[催化剂|高温、高压]⇌ ce{2NH3}")
+        text = "在催化剂作用下 N2 + 3H2 高温、高压 2NH3"
+        self.assertIn("反应条件", render._critical_content(xml,text))
+        self.assertFalse(render._critical_content(xml,text+"\n催 化 剂"))
+
+    def test_detect_missing_pdf_ion(self):
+        xml,_ = self.word("已知 ce{SO4^2-}、ce{CO3^2-} 和 ce{NH4^+} 的结构")
+        self.assertIn("离子", render._critical_content(xml,"已知 、 和 的结构"))
+        self.assertFalse(render._critical_content(xml,"已知 SO₄²⁻、CO₃²⁻ 和 NH₄⁺ 的结构"))
+
+    def test_detect_repeated_picture_loss(self):
+        xml=ET.fromstring('<doc xmlns:p="http://schemas.openxmlformats.org/drawingml/2006/picture"><p:pic/><p:pic/></doc>')
+        self.assertIn("嵌图数量不足",render._critical_content(xml,"",1))
+        self.assertFalse(render._critical_content(xml,"",2))
+
+    def test_ruby_only_lost_from_pdf(self):
+        xml,_ = self.word("电解水　ce{2H2O} =[电解]= ce{2H2}↑ + ce{O2}↑")
+        self.assertIn("反应条件",render._critical_content(xml,"电解水 2H2O ══ 2H2 ↑ + O2 ↑"))
+        self.assertFalse(render._critical_content(xml,"电解水 2H2O 电解 ══ 2H2 ↑ + O2 ↑"))
+
+    def test_reaction_table_reserves_math_width(self):
+        from readdoc import W
+        reaction = "ce{NH4^+} + ce{OH^-} =[△]= ce{NH3}↑ + ce{H2O}"
+        xml, text = self.word("| 实验 | 反应式 |\n|---|---|\n|连续标注|"+reaction+"|")
+        grid = [int(cell.get(W+"w"))/20 for cell in xml.iter(W+"gridCol")]
+        self.assertGreater(grid[1],self.bp.option_width(reaction,10)+13)
+        self.assertLessEqual(sum(grid),415.3)
+        row = list(xml.iter(W+"tr"))[-1]
+        self.assertIsNotNone(row.find(f"{W}trPr/{W}cantSplit"))
+        self.assertIn("=[△]=",text)
+        self.assertIn("H_{2}O",text)
+
+    def test_reaction_table_in_narrow_frame(self):
+        rows = [["项目","反应式","说明"],["反应","ce{N2} + ce{3H2} ⇌[催化剂|高温、高压]⇌ ce{2NH3}","保持温度不变" * 6]]
+        widths = self.bp.column_widths(rows,10,298)
+        self.assertAlmostEqual(sum(widths),298)
+        self.assertTrue(all(x>0 for x in widths))
+        self.assertLess(widths[0],widths[1])
+
+    def test_browser_table_has_space_for_both_conditions(self):
+        source = "| 名称 | 反应式 |\n|--|--|\n|合成氨|ce{N2} + ce{3H2} ⇌[催化剂|高温、高压]⇌ ce{2NH3}|"
+        parts, _ = self.bp.parse(source.splitlines(),41.5)
+        html = self.bp.Html(self.bp.STYLES["zhejiang"],str(self.base),"化学").page(parts)
+        self.assertIn('td:has(.up:not(:empty)){padding-top:',html)
+        self.assertIn('td:has(.dn:not(:empty)){padding-bottom:',html)
+        self.assertIn('<span class="up">催化剂',html)
+        self.assertIn('<span class="dn">高温',html)
+
+    def test_table_scripts_clear_bottom_rule(self):
+        from readdoc import W
+        xml,_=self.word("|名称|离子|\n|---|---|\n|硫酸根|ce{SO4^2-}|")
+        pad = list(xml.iter(W+"tcMar"))
+        self.assertEqual(len(pad),1)
+        self.assertGreaterEqual(int(pad[0].find(W+"bottom").get(W+"w")),40)
+
+    def test_short_question_together(self):
+        from nbflow import option_equations as oe
+        from readdoc import W
+        ending = "下列结论不正确的是"
+        text = "已知" + "甲"*30 + "，" + ending
+        with patch.object(oe,"needs_breaks",side_effect=lambda ss,st:{k:True for k in ss}):
+            xml, result = self.word(text)
+        self.assertTrue(result.endswith("\n"+ending))
+        self.assertEqual(next(xml.iter(W+"em")).get(W+"val"),"underDot")
+        with patch.object(oe,"needs_breaks",side_effect=lambda ss,st:{k:False for k in ss}):
+            self.assertEqual(self.word(text)[1],text)
+        self.assertIsNone(oe.final_prompt("A. 已知条件，"+ending))
+        self.assertIsNone(oe.final_prompt("溶液中，以下现象可以观察到"))
+        self.assertEqual(oe.final_prompt("已知条件，以下说法<em>错误</em>的是")[0],"已知条件，")
+
+    def test_no_extra_break_for_short_question(self):
+        from nbflow import option_equations as oe
+        text = "已知反应，下列说法正确的是"
+        with patch.object(oe,"needs_breaks", side_effect=AssertionError("无需试排")):
+            self.assertEqual(self.word(text)[1],text)
+        html = self.bp.Html(self.bp.STYLES["zhejiang"],str(self.base),"化学")
+        self.assertTrue(html.inline_reaction(text,stem=True).endswith('<span class="nw">下列说法正确的是</span>'))
+
+    def test_continue_item_across_page(self):
+        from nbflow.text import Doc
+        f=self.base/"分页.md"
+        for token in ("---","%s ---","%s{\n---\n%s}"):
+            with self.subTest(marker=token):
+                f.write_text("18．（4 分）已知条件。\n（1）写出 [[盐]]。\n"+token+
+                    "\n（2）如图 2 所示。\n![图 2](图/原料.png)\n① 写出 [[X]]。\n② 说明理由。\n"
+                    "---\n19．（2 分）另题。\n（1）写出 [[Y]]。\n%t{\n## 参考答案\n（3）解析\n%t}",encoding="utf-8")
+                doc=Doc(str(f))
+                self.assertEqual([x.no for x in doc.items],["18","19"])
+                self.assertEqual(list(doc.item(18).parts),[1,2])
+                self.assertIn("图/原料.png",doc.item(18).parts[2])
+                self.assertEqual(doc.item(18).blanks[1]["label"],"（2）①")
+                self.assertNotIn("另题",doc.item(18).text)
+                self.assertEqual(list(doc.item(19).parts),[1])
+                self.assertNotIn("解析",doc.item(19).text)
+                self.assertEqual(doc.total,6)
+
+    def test_page_and_heading_still_end_item(self):
+        from nbflow.text import Doc
+        f=self.base/"章节.md"
+        f.write_text("7．选择题\nA. 甲\nB. 乙\n---\nC. 丙\nD. 丁\n---\n## 选做部分\n（1）卷头说明\n8．另题",encoding="utf-8")
+        doc=Doc(str(f))
+        self.assertEqual(doc.item(7).options["D"],"丁")
+        self.assertFalse(doc.item(7).parts)
+        self.assertNotIn("卷头说明",doc.item(7).text)
+
     def test_mixed_chinese_and_ions(self):
         from readdoc import W, M
         for word in ("不正确", "合理"):
             with self.subTest(word=word):
                 xml, text = self.word("2. 已知 ce{SO4^2-}、ce{CO3^2-} 和 ce{NH4^+} 的结构，下列说法<em>"+word+"</em>的是")
                 p = next(xml.iter(W+"p"))
+                self.assertEqual(p.find(f"{W}pPr/{W}textAlignment").get(W+"val"),"center")
+                self.assertFalse(p.findall(f"{W}r/{W}rPr/{W}position"))
+                self.assertEqual(len(list(p.iter(W+"em"))),1)
+                self.assertEqual(next(p.iter(W+"em")).get(W+"val"),"underDot")
+                # 逐个核对打印副本上的补偿，不能溢出到交付稿。
+                p = next(self.office_xml().iter(W+"p"))
                 self.assertEqual(p.find(f"{W}pPr/{W}spacing").get(W+"lineRule"), "atLeast")
                 runs = {r.findtext(W+"t"):r for r in p.findall(W+"r")}
                 def pos(key):
@@ -123,6 +304,17 @@ class PairedScripts(unittest.TestCase):
         eq = "ce{N2} + ce{3H2} ⇌[催化剂|高温、高压]⇌ ce{2NH3}"
         xml, text = self.word(eq+"\n"+eq)
         self.assertEqual(text.count("⇌[催化剂|高温、高压]⇌"),2)
+        from readdoc import W, M
+        self.assertFalse(list(xml.iter(wp+"docPr")))
+        self.assertFalse(any(n.tag.endswith("AlternateContent") for n in xml.iter()))
+        self.assertEqual(len(list(xml.iter(M+"limUpp"))),2)
+        low = list(xml.iter(M+"limLow"))
+        self.assertEqual(len(low),2)
+        for obj in low:
+            arrow = obj.find(f"{M}e/{M}r")
+            self.assertEqual(arrow.findtext(M+"t"),"⇌")
+            self.assertEqual(arrow.find(f"{W}rPr/{W}w").get(W+"val"),"440")
+        xml = self.office_xml()
         self.assertEqual(len(set(p.get("id") for p in xml.iter(wp+"docPr"))),2)
         path = next(xml.iter(a+"path"))
         pts = [(int(p.get("x")),int(p.get("y"))) for p in path.iter(a+"pt")]
@@ -137,8 +329,9 @@ class PairedScripts(unittest.TestCase):
         from readdoc import W, _body
         xml, text = self.word("ce{N2} + ce{3H2} ⇌[催化剂|高温、高压]⇌ ce{2NH3}")
         p = next(xml.iter(W+"p"))
-        box = next(p.iter(W+"txbxContent"))
-        next(box.iter(W+"t")).text = "铁催化剂"
+        from readdoc import M
+        top = next(p.iter(M+"limUpp")).find(M+"lim")
+        next(top.iter(M+"t")).text = "铁催化剂"
         body = ET.Element(W+"body")
         cell = ET.SubElement(ET.SubElement(ET.SubElement(body,W+"tbl"),W+"tr"),W+"tc")
         cell.append(p)
@@ -267,6 +460,107 @@ class PairedScripts(unittest.TestCase):
         self.bp.to_docx(blocks, str(dest), self.bp.STYLES["zhejiang"], self.tmp.name, "化学")
         with ZipFile(dest) as z:
             return ET.fromstring(z.read("word/document.xml")), str(dest)
+
+    def test_pdf_filter_preserves_source_resolution(self):
+        import json
+        fmt, name, opts = render.pdf_filter().split(":",2)
+        self.assertEqual((fmt,name),("pdf","writer_pdf_Export"))
+        opts = json.loads(opts)
+        self.assertEqual(opts["UseLosslessCompression"], {"type":"boolean","value":"true"})
+        self.assertEqual(opts["ReduceImageResolution"], {"type":"boolean","value":"false"})
+        cfg = render.paper_profile(self.base)/"user"/"registrymodifications.xcu"
+        props = {p.get("{http://openoffice.org/2001/registry}name"):p.findtext("value") for p in ET.parse(cfg).iter("prop")}
+        self.assertEqual(props["UseLosslessCompression"],"true")
+        self.assertEqual(props["ReduceImageResolution"],"false")
+
+    def test_word_graphic_native_pixels(self):
+        import stamp
+        from zipfile import ZipFile
+        self.picture()
+        _,path = self.word_picture("装置如下\n![](图.png){cm=3}")
+        self.assertEqual(stamp.in_docx(path)[0]["字节"],(self.base/"图.png").read_bytes())
+        with ZipFile(path) as archive:
+            self.assertIn(b"doNotAutoCompressPictures", archive.read("word/settings.xml"))
+
+    def test_physical_density_warn_only_at_larger_width(self):
+        import stamp
+        from nbflow.figures import _density
+        self.picture()
+        _,p = self.word_picture("![](图.png){cm=2}\n![](图.png){cm=5}")
+        ask = _density(p,stamp.in_docx(p),"学生版",["原图","放大图"])
+        self.assertEqual(len(ask),1)
+        self.assertIn("放大图",ask[0])
+        self.assertIn("142 PPI",ask[0])
+
+    @staticmethod
+    def _test_image(size=(240,160),ink=0,ext="PNG",alpha=False):
+        from io import BytesIO
+        from PIL import Image
+        img = Image.new("RGBA" if alpha else "RGB",size,(255,255,255,0) if alpha else "white")
+        img.putpixel((22,17),(ink,ink,ink,255) if alpha else (ink,ink,ink))
+        b=BytesIO()
+        img.save(b,format=ext)
+        return b.getvalue()
+
+    def _png_check(self,source,output):
+        import pymupdf
+        pics=[{"字节":x,"名":f"{n+1}.png"} for n,x in enumerate(source)]
+        with pymupdf.open() as pdf:
+            for data in output:
+                page=pdf.new_page()
+                page.insert_image(pymupdf.Rect(50,50,260,190),stream=data)
+            infos=[x for pg in pdf for x in pg.get_image_info(xrefs=True)]
+            return render._check_png(pdf,pics,infos)
+
+    def test_pdf_graphic_shrunk_is_rejected(self):
+        issue=self._png_check([self._test_image()],[self._test_image((120,80))])
+        self.assertIn("240×160",issue)
+        self.assertIn("缩放",issue)
+
+    def test_pdf_graphic_reencoded_jpeg_is_rejected(self):
+        issue=self._png_check([self._test_image()],[self._test_image(ext="JPEG")])
+        self.assertIn("有损",issue)
+
+    def test_pdf_graphic_same_size_different_line(self):
+        self.assertIn("像素",self._png_check([self._test_image()],[self._test_image(ink=222)]))
+
+    def test_pdf_graphic_transparent_to_white_paper(self):
+        original=self._test_image(alpha=True)
+        self.assertFalse(self._png_check([original],[self._test_image()]))
+        self.assertFalse(self._png_check([original],[original]))
+
+    def test_pdf_graphic_repeated_xref(self):
+        one,two=self._test_image(),self._test_image(ink=128)
+        self.assertFalse(self._png_check([one,two,one],[two,one,one]))
+        self.assertTrue(self._png_check([one,two,one],[one,two,two]))
+
+    def test_pdf_graphic_original_jpeg_allowed(self):
+        jpg=self._test_image(ext="JPEG")
+        self.assertFalse(self._png_check([jpg],[jpg]))
+
+    def test_real_pdf_review_rejects_reduced_figure(self):
+        import pymupdf
+        self.picture()
+        _,path = self.word_picture("![](图.png){cm=2}")
+        out = self.base/"压缩图.pdf"
+        with pymupdf.open() as pdf:
+            pg=pdf.new_page()
+            pg.insert_image(pymupdf.Rect(60,60,210,190),stream=self._test_image((140,78)))
+            pdf.save(out)
+        self.assertIn("280×156",render.pdf_problem(out,path))
+
+    def test_clear_preview_is_streamed_one_page_at_a_time(self):
+        from nbflow import look
+        import pymupdf
+        from types import SimpleNamespace
+        with pymupdf.open() as pdf:
+            for _ in range(2):pdf.new_page(width=144,height=216)
+            pdf.save(self.base/"两页.pdf")
+        task=SimpleNamespace(path=lambda f:self.base/f)
+        with patch.object(look,"pages",return_value=[("pdf","两页.pdf")]):
+            pages=look._render(task)
+            self.assertIs(iter(pages),pages)
+            self.assertEqual([(k,im.size) for k,im in pages],[("两页-第1页",(360,540)),("两页-第2页",(360,540))])
 
     def test_inline_lewis_and_orbital(self):
         import stamp, lint_paper

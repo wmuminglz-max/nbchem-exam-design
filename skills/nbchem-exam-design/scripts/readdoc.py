@@ -80,10 +80,33 @@ def _math(e):
     return "".join(_math(c) for c in e if not c.tag.endswith("Pr"))
 
 
+def _wps_condition(code):
+    """WPS 另存时可能把单上注写成分段 EQ 域。只读化学连接符，不解释其他指令。"""
+    if len(code) > 512: return None
+    m = re.fullmatch(r"\s*EQ\s+(?:\\\*\s*(?:jc|hps)\d+\s+)*\\o\s*\(\s*\\s\s*\\up\s*\d+\s*"
+                     r"\(([^\\\r\n]{1,120})\)\s*[,;]\s*([═=⇌─━→⟶]+)\s*\)\s*", code, re.I)
+    return _condition(m[2], m[1]) if m else None
+
+
 def _para(p):
     out = ""
+    fields = []
     for c in p:
-        if c.tag == W + "r": out += _run(c)
+        if c.tag == W + "r":
+            for child in c:
+                if child.tag == W + "fldChar":
+                    op = child.get(W + "fldCharType")
+                    if op == "begin": fields.append((len(out), []))
+                    elif op == "end" and fields:
+                        start, parts = fields.pop()
+                        marked = _wps_condition("".join(parts))
+                        # 有缓存的域只计一次，公式以新条件文字为准。普通页码等仍保留缓存正文。
+                        if marked: out = out[:start] + marked
+                elif child.tag == W + "instrText" and fields:
+                    fields[-1][1].append(child.text or "")
+            out += _run(c)
+        elif c.tag == W + "fldSimple":
+            out += _wps_condition(c.get(W + "instr", "")) or _para(c)
         elif c.tag.startswith(M): out += _math(c)
         elif c.tag.endswith("AlternateContent"): out += _reversible(c) or "[图]"
         elif c.tag in (W + "hyperlink", W + "ins", W + "smartTag", W + "sdt", W + "sdtContent"): out += _para(c)

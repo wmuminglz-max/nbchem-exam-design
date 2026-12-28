@@ -2,6 +2,17 @@
 
 [国内下载最新版 ZIP](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/dist/nbchem-exam-design.zip)　·　[WorkBuddy 五页图解](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/docs/workbuddy-guide.pdf)　·　[教师手册 PDF](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/docs/teacher-guide.pdf)　·　[扫码下载](docs/images/nbchem-download.png)　·　[GitHub 正式版](https://github.com/wmuminglz-max/nbchem-exam-design/releases/latest)
 
+## v2.2.2　2026 年 12 月 28 日
+
+### Word 与 PDF
+
+- **插图**　Word 嵌入原图。PDF 导出关闭降采样和 JPEG 有损压缩，逐图比对 PNG 像素和使用次数。原图排入后低于 300 PPI 时提示复核。
+- **WPS 文字**　修正同一行里汉字、带双角标的离子和着重号高低不齐的问题。带条件的可逆号与上下文字使用原生公式，解决部分环境下符号和条件不显示的问题。
+- **表格与换行**　按实际公式宽度排表格，给上下条件留出空间。避免长设问的最后一两个字单独占一行。显式分页后的小问继续参加题号与分值核对。
+- **校样**　逐页预览提高到 180 dpi。12 份 DOCX 在 WPS 文字实排 45 页，两条 PDF 输出各 45 页。44 张不同的 PNG 共出现 60 次，两条 PDF 输出均保留原像素。455 项回归测试通过。
+
+[放大对照与实排验收](docs/examples/layout-check.pdf) · [三页 Word](docs/examples/layout-cases.docx) · [三页 PDF](docs/examples/layout-cases.pdf)
+
 ## v2.2.1　2026 年 12 月 27 日
 
 ### 试卷排版

@@ -24,10 +24,14 @@ def reversible_span(upper, lower, size):
     return max(1.5 * size, .5 * round(size * 1.5) * max(span(upper), span(lower)))
 
 
+def reversible_scale(upper, lower, size):
+    """原生公式水平缩放百分比。WPS 的条件文字约为正文 2/3，⇌ 的可见宽度约 0.75 em。"""
+    label = .5 * round(size * 1.5)
+    return max(100, min(600, round(88 * reversible_span(upper, lower, size) / label)))
+
+
 def reversible_node(upper, lower, size, number, fallback):
-    """可编辑的行内 DrawingML 图形。条件放在同一图形内，缩放、换行均随箭头走。
-    对不识别 wps 的旧阅读器保留原生公式。始终用 XML 文本节点存用户输入。
-    """
+    """仅供 LibreOffice 转 PDF 的临时矢量图形，条件与箭头一同缩放、换行。"""
     from lxml import etree as ET
     from docx.oxml import OxmlElement
     from docx.oxml.ns import qn
@@ -101,6 +105,91 @@ def reversible_node(upper, lower, size, number, fallback):
     put(body, "a:noAutofit")
     return alt
 
+
+
+def office_layout(doc, *, measuring=False):
+    """仅排 LibreOffice 的临时输入。交付给 Word / WPS 的文件始终保留原生公式。"""
+    from copy import deepcopy
+    from docx.enum.text import WD_LINE_SPACING as LS
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+    from docx.text.paragraph import Paragraph
+    from docx.shared import Pt
+
+    def math_text(node, path):
+        part = node.find(path)
+        return "" if part is None else "".join(t.text or "" for t in part.iter(qn("m:t"))).strip()
+
+    def connection(obj):
+        # 只转换本程序生成的可逆反应，保留普通数学公式、离子、等号和单向箭头。
+        high = obj.find(qn("m:limUpp"))
+        if high is None: return None
+        low = high.find(qn("m:e") + "/" + qn("m:limLow"))
+        if low is None or math_text(low, qn("m:e")) != "⇌": return None
+        pr = low.find("/".join(qn(k) for k in ("m:e", "m:r", "w:rPr")))
+        if pr is None or pr.find(qn("w:w")) is None: return None
+        upper, lower = math_text(high, qn("m:lim")), math_text(low, qn("m:lim"))
+        sz = pr.find(qn("w:sz"))
+        if not (upper or lower) or sz is None: return None
+        size = int(sz.get(qn("w:val"))) / 2
+        return reversible_node(upper, lower, size, doc.part.next_id, deepcopy(obj))
+
+    normal = doc.styles["Normal"].paragraph_format.line_spacing
+    pitch = normal if hasattr(normal, "pt") else Pt(19.5)
+    cjk = re.compile(r" *[\u3400-\u9fff\uf900-\ufaff\u3001-\u303f\uff01-\uff60“”‘’]+ *")
+    for par in list(doc._element.body.iter(qn("w:p"))):
+        formulas = par.findall(qn("m:oMath"))
+        if not formulas: continue
+        for obj in formulas:
+            drawn = connection(obj)
+            if drawn is not None: par.replace(obj, drawn)
+        align = par.find(qn("w:pPr") + "/" + qn("w:textAlignment"))
+        if (align is None or align.get(qn("w:val")) != "center" or
+                par.find(".//" + qn("pic:pic")) is not None):
+            continue
+        # 试排时每行使用同一行距，以行数判断换行。正式转换按行内容留出下着重号的空间。
+        pf = Paragraph(par, doc).paragraph_format
+        if not measuring and pf.line_spacing_rule != LS.AT_LEAST:
+            height = pf.line_spacing if pf.line_spacing_rule == LS.EXACTLY else None
+            pf.line_spacing_rule = LS.AT_LEAST
+            pf.line_spacing = height or pitch
+        for old in par.findall(qn("w:r")):
+            pr = old.find(qn("w:rPr"))
+            if (pr is None or len(old) != 2 or old[-1].tag != qn("w:t")
+                    or pr.find(qn("w:vertAlign")) is not None or pr.find(qn("w:position")) is not None):
+                continue
+            text = old[-1].text or ""
+            if not cjk.search(text): continue
+            # LibreOffice 独有的行中线偏差。字下加点后另有下缘，普通汉字与带点字分开补偿。
+            em = pr.find(qn("w:em"))
+            shift = -2 if em is not None and em.get(qn("w:val")) == "underDot" else 3
+            for part in re.split("(" + cjk.pattern + ")", text):
+                if not part: continue
+                obj = deepcopy(old)
+                obj[-1].text = part
+                if part != part.strip(): obj[-1].set(qn("xml:space"), "preserve")
+                if cjk.fullmatch(part):
+                    pos = OxmlElement("w:position")
+                    pos.set(qn("w:val"), str(shift))
+                    obj[0].insert_element_before(pos, "w:sz", "w:szCs", "w:u", "w:em")
+                old.addprevious(obj)
+            par.remove(old)
+
+
+def office_source(source, temp):
+    """在独立子目录写同名临时文件，转换成功与否都不会把临时格式写回交付稿。"""
+    from pathlib import Path
+    from docx import Document
+    source = Path(source)
+    target = Path(temp) / "pdf-input" / source.name
+    if target.resolve() == source.resolve(): raise ValueError("临时转换目录与原文档冲突")
+    doc = Document(source)
+    if not any(True for _ in doc._element.body.iter("{http://schemas.openxmlformats.org/officeDocument/2006/math}oMath")):
+        return source
+    office_layout(doc)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    doc.save(target)
+    return target
 
 
 def reaction(text):
@@ -189,8 +278,17 @@ def split(text, *, stem=False):
     return None
 
 
+def final_prompt(text):
+    """末尾独立的短设问。前面只接受中文标点，不截断选项、公式或长段落。"""
+    m = re.search(r"(?<=[，。；：？！])((?:下列|以下)[\u3400-\u9fff]{0,7}?(?:<em>)?"
+                  r"(?:不正确|正确|错误|不合理|合理|不符合|符合|不能达到)(?:</em>)?的(?:是|有|一项)[：:。？]?)$",text)
+    if m and not OPTION.match(text) and "![" not in text and "[[" not in text and "⟦" not in text:
+        return text[:m.start()], "", m[1]
+    return None
+
+
 def needs_breaks(samples, style):
-    """题干与选项一起试排。对照同一段有、无反应式时的行数，不在成品中插入测量文字。"""
+    """题干与选项一起试排。对照同一段有、无反应式或末尾短设问时的行数，不在成品中插入测量文字。"""
     if not samples:
         return {}
     from . import rendering
@@ -253,6 +351,7 @@ def needs_breaks(samples, style):
         with tempfile.TemporaryDirectory(prefix="nbchem-fit-") as tmp:
             d = Path(tmp).resolve()
             src = d / "fit.docx"
+            office_layout(doc, measuring=True)
             doc.save(src)
             proc = subprocess.run([program, "-env:UserInstallation=" + rendering.paper_profile(d).as_uri(),
                     "--headless", "--invisible", "--norestore", "--convert-to", "pdf", "--outdir", str(d), str(src)],

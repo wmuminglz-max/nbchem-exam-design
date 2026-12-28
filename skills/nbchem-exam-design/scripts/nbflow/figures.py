@@ -271,12 +271,42 @@ def structure(task, doc, need):
     return must, ask
 
 
+def _density(path, media, edition, names):
+    """用文件真实像素与排进 Word 的宽度算横向 PPI。原图不足时提醒，绝不放大冒充。"""
+    import struct
+    import zipfile
+    from xml.etree import ElementTree as ET
+    if not media: return []
+    with zipfile.ZipFile(path) as archive:
+        root = ET.fromstring(archive.read("word/document.xml"))
+    wp = "{http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing}"
+    boxes = [el.find(wp+"extent") for el in root.iter() if el.tag in (wp+"inline",wp+"anchor")
+             and el.find(".//{http://schemas.openxmlformats.org/drawingml/2006/picture}pic") is not None]
+    if len(boxes)!=len(media): return []
+    notes = []
+    for i,(pic,box) in enumerate(zip(media,boxes)):
+        data = pic["字节"]
+        if box is None or not data.startswith(stamp.SIG) or len(data)<24: continue
+        width = int(box.get("cx",0))/914400
+        if width <= 0: continue
+        pixels = struct.unpack(">I",data[16:20])[0]
+        ppi = round(pixels/width)
+        if ppi < 300:
+            name = names[i] if i<len(names) else pic["名"]
+            notes.append(f"{edition}第 {i+1} 处图 {name} 宽 {pixels} 像素，排入 {width*2.54:.1f} cm 后约 {ppi} PPI。"
+                         "请放大看小字和细线，必要时用原配置重绘或缩小印刷宽度。")
+    return notes
+
+
 def embedded(task, doc, files):
     """Word 里的图和源文件要求的是不是同一批字节。files：{"学生版": 路径, "教师版": 路径}"""
     must, ask = [], []
     for ed, p in files.items():
         if not p or not os.path.exists(p): must.append(f"没有{ed} Word"); continue
-        want = [rel(x) for x in doc.images(ed == "教师版")]; got = [x["指纹"] for x in stamp.in_docx(p)]
+        want = [rel(x) for x in doc.images(ed == "教师版")]
+        pics = stamp.in_docx(p)
+        got = [x["指纹"] for x in pics]
+        ask.extend(_density(p,pics,ed,want))
         for f in dict.fromkeys(want):
             h = digest(task.path(f))
             if not h: must.append(f"{ed}要用的 {f} 不存在")
@@ -285,5 +315,5 @@ def embedded(task, doc, files):
         if got!=expected and all(expected) and all(got): must.append(f"{ed} Word 的图片顺序或重复次数与源稿不一致")
         if len(got) < len(want): must.append(f"{ed}应有 {len(want)} 处图，Word 里只有 {len(got)} 处")
         elif len(got) > len(want): must.append(f"{ed} Word 里有 {len(got)} 处图，源文件是 {len(want)} 处")
-        if ed == "学生版" and any((x["戳"] or {}).get("版本") == "教师版" for x in stamp.in_docx(p)): must.append("学生版 Word 里有教师版的图")
+        if ed == "学生版" and any((x["戳"] or {}).get("版本") == "教师版" for x in pics): must.append("学生版 Word 里有教师版的图")
     return must, ask

@@ -35,17 +35,21 @@
 ## 试卷排版
 
 - **方程式**跟在题干、小问或选项说明后。空间不足时整式换行，首个反应物对齐正文，保留字号。
-- **离子和着重号**与正文对齐。氧原子个数和离子电荷从同一列起排。否定词逐字加下点。
+- **离子和着重号**与正文对齐。离子下标与电荷同列，“不正确”等词逐字加下点。
 - **反应条件**居中排在符号上方或下方。可逆号按较长的条件确定宽度，上箭头指向生成物。
+- **原图清晰度**　Word 嵌入原图，PDF 保留 PNG 的像素尺寸。自动检查图像是否被压缩失真，提示印刷分辨率偏低的插图。
 - **行内图**按电子式的原子、轨道图的方框与正文居中，轨道名称留在框下。
 
-<img src="docs/images/inline-layout.png" width="680" alt="Word 排版实样，含离子、下着重号、硫酸钡沉淀反应和带双条件的可逆反应">
+<img src="docs/images/inline-layout.png" width="680" alt="WPS 文字实排样张，含离子、下着重号、硫酸钡沉淀反应和带双条件的可逆反应">
 
 | 排版样张 | 下载 Word | 查看 PDF |
 | --- | --- | --- |
+| 常见场景三页合订版 | [可编辑版](docs/examples/layout-cases.docx) | [打印版](docs/examples/layout-cases.pdf) |
 | 题干长短与整式换行 | [可编辑版](docs/examples/stem-layout.docx) | [打印版](docs/examples/stem-layout.pdf) |
 | 选择题的四个选项 | [可编辑版](docs/examples/option-layout.docx) | [打印版](docs/examples/option-layout.pdf) |
 | 电子式、离子与反应条件 | [可编辑版](docs/examples/ion-layout.docx) | [打印版](docs/examples/ion-layout.pdf) |
+
+[查看插图放大对照、WPS 文字与 PDF 实排样张](docs/examples/layout-check.pdf)
 
 ## 有机合成路线
 

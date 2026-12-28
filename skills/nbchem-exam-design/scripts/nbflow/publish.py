@@ -67,9 +67,16 @@ def render(t, src, names, say=print, force=False):
             return True
         office=rendering.office()
         if office:
-            ok,reason=run([office,"-env:UserInstallation="+rendering.paper_profile(d).as_uri(),"--invisible","--headless","--norestore",
-                        "--convert-to","pdf","--outdir",d,*docs],env=rendering.font_env(d))
-            if ok and accepted(): engine="LibreOffice 从 Word 导出"
+            from .option_equations import office_source
+            try:
+                inputs = [office_source(doc, d) for doc in docs]
+            except (ImportError, OSError, ValueError, KeyError, zipfile.BadZipFile) as exc:
+                reason = "准备 PDF 排版副本失败。"+str(exc)[:180]
+                say(reason)
+            else:
+                ok,reason=run([office,"-env:UserInstallation="+rendering.paper_profile(d).as_uri(),"--invisible","--headless","--norestore",
+                            "--convert-to",rendering.pdf_filter(),"--outdir",d,*inputs],env=rendering.font_env(d))
+                if ok and accepted(): engine="LibreOffice 从 Word 导出"
 
 
         if not engine:

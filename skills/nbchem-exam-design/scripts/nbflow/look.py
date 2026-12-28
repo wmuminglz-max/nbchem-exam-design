@@ -24,16 +24,17 @@ def pages(task):
 def _render(task):
     """→ [(名, PIL 图)]"""
     from PIL import Image
-    out = []
+    # 逐页渲染，高分辨率预览也不需要把整本试卷存进内存。
     for k, f in pages(task):
         n = os.path.splitext(os.path.basename(f))[0]
         if k == "png":
-            with Image.open(task.path(f)) as img: out.append((n, img.convert("RGB")))
+            with Image.open(task.path(f)) as img: yield n, img.convert("RGB")
             continue
         import pymupdf
         with pymupdf.open(task.path(f)) as d:
-            for i, p in enumerate(d): x = p.get_pixmap(dpi=110); out.append((f"{n}-第{i + 1}页", Image.frombytes("RGB", (x.width, x.height), x.samples)))
-    return out
+            for i, p in enumerate(d):
+                x = p.get_pixmap(dpi=180)
+                yield f"{n}-第{i + 1}页", Image.frombytes("RGB", (x.width, x.height), x.samples)
 
 
 def _hash(salt, name, code): return hashlib.sha256(f"{salt}|{name}|{code.upper()}".encode()).hexdigest()[:20]
@@ -44,7 +45,6 @@ def prepare(task, everything=False):
     nbenv.need("PIL", "matplotlib"); from PIL import Image, ImageDraw, ImageFont; import matplotlib
     font = ImageFont.truetype(os.path.join(matplotlib.get_data_path(), "fonts", "ttf", "DejaVuSans-Bold.ttf"), 30); d = task.path("看图"); os.makedirs(d, exist_ok=True)
     V = task.setdefault("看图", {}); salt = task.setdefault("盐", hashlib.sha256(os.urandom(16)).hexdigest()[:12]); R = _render(task); rng = random.SystemRandom(); new = []; keep = {}
-    if not R: raise Stop("没有可看的图。先运行 make")
     old_form={}
     if not everything and os.path.isfile(task.path("看图.json")):
         old_form=load_json(task.path("看图.json"))
@@ -62,6 +62,7 @@ def prepare(task, everything=False):
             keep[n]=old; new.append((n,task.path("看图",n+".png"))); keep_form[n]=old_form.get(n,{}); continue
         code = "".join(rng.choice(ALPH) for _ in range(4)); w, hh = im.size; B = Image.new("RGB", (max(w, 420), hh + 46), "white"); B.paste(im, (0, 46)); g = ImageDraw.Draw(B); g.rectangle([0, 0, B.size[0], 44], fill="#e8e8e8"); x = rng.randrange(10, max(11, B.size[0] - 250)); g.text((x, 4), f"[{code}]", fill="black", font=font)
         p = os.path.join(d, n + ".png"); B.save(p); keep[n] = {"页": h, "码": _hash(salt, n, code), "图文件":digest(p), "看过": ""}; new.append((n, p))
+    if not keep: raise Stop("没有可看的图。先运行 make")
     task["看图"] = keep; task.pop("看不了图", None)
     write_json(task.path("看图.json"),{n:keep_form.get(n) or {"码":"","看到":"","问题":""} for n in keep})
     task["看图文件"]=live(task)

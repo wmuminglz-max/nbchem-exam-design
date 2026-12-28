@@ -247,8 +247,15 @@ test_thermal_data (test_rendering.OptionEquations) ... ok
 test_trap_not_misclassified_as_answer (test_rendering.OptionEquations) ... ok
 test_wide_and_narrow (test_rendering.OptionEquations) ... ok
 test_break_before_following_paragraph (test_rendering.PairedScripts) ... ok
+test_browser_table_has_space_for_both_conditions (test_rendering.PairedScripts) ... ok
+test_catch_leaked_pdf_layout (test_rendering.PairedScripts) ... ok
+test_clear_preview_is_streamed_one_page_at_a_time (test_rendering.PairedScripts) ... ok
 test_coefficient_and_multiple_sites (test_rendering.PairedScripts) ... ok
 test_condition_geometry (test_rendering.PairedScripts) ... ok
+test_continue_item_across_page (test_rendering.PairedScripts) ... ok
+test_detect_lost_pdf_condition (test_rendering.PairedScripts) ... ok
+test_detect_missing_pdf_ion (test_rendering.PairedScripts) ... ok
+test_detect_repeated_picture_loss (test_rendering.PairedScripts) ... ok
 test_editable_reversible_conditions_in_table (test_rendering.PairedScripts) ... ok
 test_four_input_forms (test_rendering.PairedScripts) ... ok
 test_gate_catches_teacher_picture_even_when_student_ok (test_rendering.PairedScripts) ... ok
@@ -273,20 +280,42 @@ test_mixed_chinese_and_ions (test_rendering.PairedScripts) ... ok
 test_mixed_conditions_not_concatenated (test_rendering.PairedScripts) ... ok
 test_mixed_styles (test_rendering.PairedScripts) ... ok
 test_no_cross_group_or_single (test_rendering.PairedScripts) ... ok
+test_no_extra_break_for_short_question (test_rendering.PairedScripts) ... ok
 test_orbital_axis_only_with_valid_origin (test_rendering.PairedScripts) ... ok
 test_ordinary_ruby_readback (test_rendering.PairedScripts) ... ok
+test_other_fields_untouched (test_rendering.PairedScripts) ... ok
+test_page_and_heading_still_end_item (test_rendering.PairedScripts) ... ok
 test_partial_mark_in_high_numbered_question (test_rendering.PairedScripts) ... ok
+test_pdf_filter_preserves_source_resolution (test_rendering.PairedScripts) ... ok
+test_pdf_graphic_original_jpeg_allowed (test_rendering.PairedScripts) ... ok
+test_pdf_graphic_reencoded_jpeg_is_rejected (test_rendering.PairedScripts) ... ok
+test_pdf_graphic_repeated_xref (test_rendering.PairedScripts) ... ok
+test_pdf_graphic_same_size_different_line (test_rendering.PairedScripts) ... ok
+test_pdf_graphic_shrunk_is_rejected (test_rendering.PairedScripts) ... ok
+test_pdf_graphic_transparent_to_white_paper (test_rendering.PairedScripts) ... ok
+test_pdf_input_cannot_replace_word (test_rendering.PairedScripts) ... ok
+test_physical_density_warn_only_at_larger_width (test_rendering.PairedScripts) ... ok
 test_plain_emphasis_no_paired_offset (test_rendering.PairedScripts) ... ok
+test_reaction_table_in_narrow_frame (test_rendering.PairedScripts) ... ok
+test_reaction_table_reserves_math_width (test_rendering.PairedScripts) ... ok
 test_read_pdf_charges (test_rendering.PairedScripts) ... ok
+test_real_pdf_review_rejects_reduced_figure (test_rendering.PairedScripts) ... ok
 test_reject_emphasis_over_previous_line (test_rendering.PairedScripts) ... ok
 test_reversible_plain_and_lower_only (test_rendering.PairedScripts) ... ok
 test_reversible_width_and_direction (test_rendering.PairedScripts) ... ok
+test_ruby_only_lost_from_pdf (test_rendering.PairedScripts) ... ok
+test_short_question_together (test_rendering.PairedScripts) ... ok
 test_side_by_side_illustrations_use_matching_centres (test_rendering.PairedScripts) ... ok
 test_stacked_width (test_rendering.PairedScripts) ... ok
 test_standalone_graph_unchanged (test_rendering.PairedScripts) ... ok
+test_table_scripts_clear_bottom_rule (test_rendering.PairedScripts) ... ok
 test_tables_and_answer_mask (test_rendering.PairedScripts) ... ok
 test_temporary_math_settings (test_rendering.PairedScripts) ... ok
 test_word_emphasis_under (test_rendering.PairedScripts) ... ok
+test_word_graphic_native_pixels (test_rendering.PairedScripts) ... ok
+test_word_without_math_needs_no_copy (test_rendering.PairedScripts) ... ok
+test_wps_cached_field (test_rendering.PairedScripts) ... ok
+test_wps_split_conditions (test_rendering.PairedScripts) ... ok
 test_fontconfig_paths (test_rendering.Rendering) ... ok
 test_fontconfig_user_setting (test_rendering.Rendering) ... ok
 test_formula (test_rendering.Rendering) ... ok
@@ -427,6 +456,6 @@ test_new_file (test_workflow.Receipt) ... ok
 test_preserves_manual (test_workflow.Receipt) ... ok
 
 ----------------------------------------------------------------------
-Ran 426 tests in 28.603s
+Ran 455 tests in 30.598s
 
 OK

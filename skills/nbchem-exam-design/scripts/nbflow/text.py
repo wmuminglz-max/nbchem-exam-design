@@ -87,7 +87,8 @@ class Doc:
         for l in self.q.split("\n"):
             m = ITEM.match(l)
             if m: last = int(m.group(1)); cur = [l]; out.append([str(last), cur]); continue
-            if re.match(r"^\s*##", l) or l.strip() == "---": cur = None; continue
+            # --- 只表示换页。长题可跨页，直到新题号或章节标题才结束，不能漏掉后页的图和分问。
+            if re.match(r"^\s*##", l): cur = None; continue
             if cur is not None: cur.append(l)
         if not out and SUB.search(self.q.replace("\n", "\n")): out = [["1", self.q.split("\n")]]
         return [Item(n, "\n".join(b)) for n, b in out]

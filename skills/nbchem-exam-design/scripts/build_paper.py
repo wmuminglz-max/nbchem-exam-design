@@ -328,6 +328,9 @@ class Html:
     def inline_reaction(s, text, *, stem=False):
         parts = oe.split(text, stem=stem)
         if not parts:
+            tail = oe.final_prompt(text) if stem else None
+            if tail:
+                return s.rich(tail[0]) + '<wbr><span class="nw">' + s.rich(tail[2]) + '</span>'
             return s.rich(text)
         lead, gap, reaction = parts
         # 反应式作为一整块参与浏览器的实际断行。比整行还宽时，才允许在块内折行。
@@ -376,6 +379,8 @@ p:has(> .reaction){{text-align:left}}p .gap{{word-spacing:.25em}}.op>div{{min-wi
 .figs{{display:flex;justify-content:space-evenly;align-items:flex-end;margin:4pt 0;break-inside:avoid}}figure{{margin:0;text-align:center;line-height:1}}figure img{{display:block;margin:0 auto}}figcaption{{font-size:9pt;font-weight:bold;line-height:16pt;padding-top:2pt}}img.in{{vertical-align:middle}}
 .side{{display:flex;align-items:center;break-inside:avoid}}.sb{{flex:1;padding-right:1em}}
 table{{border-collapse:collapse;margin:4pt auto;border-top:1.3pt solid #000;border-bottom:1.3pt solid #000;line-height:16pt;break-inside:avoid}}td{{border:.5pt solid #000;padding:1.5pt 6pt;text-align:center;text-indent:0}}td:first-child{{border-left:0}}td:last-child{{border-right:0}}td.l{{text-align:left}}
+tr{{break-inside:avoid}}td:has(.scripts){{line-height:1.85em}}
+td:has(.up:not(:empty)){{padding-top:.62em}}td:has(.dn:not(:empty)){{padding-bottom:.64em}}
 .ar{{display:inline-block;position:relative;height:1em;vertical-align:-.12em;margin:0 .4em;text-indent:0}}.ar svg{{position:absolute;left:0;top:.28em;overflow:visible}}.up,.dn{{position:absolute;left:0;right:0;text-align:center;white-space:nowrap;font-size:.8em;line-height:1}}.up{{bottom:.80em}}.dn{{top:.98em}}
 .ar.rev .up,.ar.rev .dn{{font-size:{.5*round(s.z*1.5)/s.z:.5f}em}}.ar.rev .up{{bottom:1.06em}}.ar.rev .dn{{top:1.28em}}.ar.rev .hp{{margin-right:0}}
 </style><body>{s.blocks(B, s.W)}</body></html>'''
@@ -429,6 +434,24 @@ def option_width(s, z):
         elif k == "img": w += float(v[2] or 3) * 28.35 / z
         else: w += advance(v) * (.61 if k in ("sub","sup") else 1.)
     return w * z
+
+
+def column_widths(rows, size, frame):
+    """表格按内容定列宽。化学方程式还要计入公式边距、上下角标和较长的条件。"""
+    def measure(text):
+        if "![" in text: return 14 * size * 1.04
+        plain = width(text) * size * 1.04
+        if oe.reaction(text):
+            return max(plain, option_width(text, size) + .85 * size)
+        return plain
+
+    n = max(map(len, rows))
+    widths = [max([measure(part) for row in rows if j < len(row)
+                   for part in row[j].split("<br>")] + [2 * size * 1.04]) + 13 for j in range(n)]
+    if sum(widths) <= frame: return widths
+    keep = [x if x <= frame / n * .8 else 0 for x in widths]
+    rest = sum(x for x, k in zip(widths, keep) if not k)
+    return [k or x * (frame - sum(keep)) / rest for x, k in zip(widths, keep)]
 
 
 def to_docx(B, out, st, base, footer, fit_cache=None):
@@ -567,7 +590,11 @@ def to_docx(B, out, st, base, footer, fit_cache=None):
             pr = OE("w:rPr")
             font = "Cambria Math" if base and kind != "eq" else "Times New Roman"
             pr.append(el("rFonts", ascii=font, hAnsi=font, eastAsia="宋体"))
-            pr.append(el("sz", val=round(z * 2) if base else label))
+            # WPS 将段落级兼容图形整组跳过。直接用原生上下限，只伸展中间的可逆号。
+            # 上下限会由公式引擎缩小一档，条件按正文字号写入，避免再缩小一次。
+            if base and kind == "rev":
+                pr.append(el("w", val=oe.reversible_scale(a, b, z)))
+            pr.append(el("sz", val=round(z * 2) if base or kind == "rev" else label))
             m.append(pr)
             t = OE("m:t"); t.text = txt; m.append(t)
 
@@ -575,8 +602,6 @@ def to_docx(B, out, st, base, footer, fit_cache=None):
             obj = OE("m:oMath")
             # 公式和图使用上下居中。缺少一侧条件时用不换行空格平衡上下两侧的高度。
             limit(obj, core, a or "\u00a0", b or "\u00a0")
-            if kind == "rev":
-                obj = oe.reversible_node(a, b, z, d.part.next_id, obj)
             pos.getparent().replace(pos, obj)
         elif a:
             # hpsRaise 以半磅为单位；部分转换器忽略它，按基字符字号算批注高度。
@@ -602,52 +627,9 @@ def to_docx(B, out, st, base, footer, fit_cache=None):
             if annotated:
                 pf = p.paragraph_format
                 height = pitch + (9 if center else 3)
-                if reversible:
-                    pf.line_spacing_rule = LS.AT_LEAST
-                elif pf.line_spacing_rule != LS.AT_LEAST:
+                if pf.line_spacing_rule != LS.AT_LEAST:
                     pf.line_spacing_rule = LS.EXACTLY
                 pf.line_spacing = Pt(max((pf.line_spacing or Pt(0)).pt, height))
-
-    def align_chemistry():
-        """让同段的汉字、标点、带点文字和原生上下标使用同一行中线。"""
-        from copy import deepcopy
-        from docx.text.paragraph import Paragraph
-
-        cjk = re.compile(r" *[\u3400-\u9fff\uf900-\ufaff\u3001-\u303f\uff01-\uff60“”‘’]+ *")
-        for par in d._element.body.iter(qn("w:p")):
-            align = par.find(qn("w:pPr") + "/" + qn("w:textAlignment"))
-            if (align is None or align.get(qn("w:val")) != "center" or
-                    par.find(".//" + qn("m:oMath")) is None or par.find(".//" + qn("pic:pic")) is not None):
-                continue
-            # 固定值行距会使下着重号挤占公式的下方空间。保留原行距为最小值，
-            # 让布局引擎按该行实际内容留足高度，表格、双条件也保留各自的最小值。
-            pf = Paragraph(par, d).paragraph_format
-            if pf.line_spacing_rule != LS.AT_LEAST:
-                height = pf.line_spacing if pf.line_spacing_rule == LS.EXACTLY else None
-                pf.line_spacing_rule = LS.AT_LEAST
-                pf.line_spacing = height or Pt(pitch)
-            for old in par.findall(qn("w:r")):
-                pr = old.find(qn("w:rPr"))
-                if (pr is None or len(old) != 2 or old[-1].tag != qn("w:t")
-                        or pr.find(qn("w:vertAlign")) is not None or pr.find(qn("w:position")) is not None):
-                    continue
-                text = old[-1].text or ""
-                if not cjk.search(text):
-                    continue
-                # 保留汉字左右的空格，避免公式后空格和汉字高低不齐。原生着重号
-                # 已在字下占了高度，需单独回落。数字、离子及题号均不作位移。
-                em = pr.find(qn("w:em"))
-                shift = -2 if em is not None and em.get(qn("w:val")) == "underDot" else 3
-                for part in re.split("(" + cjk.pattern + ")", text):
-                    if not part: continue
-                    obj = deepcopy(old)
-                    obj[-1].text = part
-                    if part != part.strip():
-                        obj[-1].set(qn("xml:space"), "preserve")
-                    if cjk.fullmatch(part):
-                        obj[0].insert_element_before(el("position", val=shift), "w:sz", "w:szCs", "w:u", "w:em")
-                    old.addprevious(obj)
-                par.remove(old)
 
     def pic(p, g, maxcm, in_text=False):
         f = find(g[1], base); r = p.add_run(); pc = r.add_picture(f, width=Cm(float(g[2]))) if g[2] else r.add_picture(f)
@@ -708,6 +690,11 @@ def to_docx(B, out, st, base, footer, fit_cache=None):
     pending = []
     def inline_reaction(p, x, frame, available, *, stem=False):
         parts = oe.split(x, stem=stem)
+        # 整行放得下时保留连续文字。末尾仅多出一两个字时，完整设问一起进下一行。
+        if not parts and stem:
+            tail = oe.final_prompt(x)
+            if tail and available - 2*z < option_width(x,z) < available + 4*z:
+                parts = tail
         if not parts:
             rich(p, x)
             return
@@ -725,11 +712,11 @@ def to_docx(B, out, st, base, footer, fit_cache=None):
         if samples:
             cache.update(oe.needs_breaks(samples, st))
             if not all(key in cache for key in samples):
-                print("部分方程式按字宽估算换行，请在本机查看版面。")
+                print("部分段落按字宽估算换行，请在本机查看版面。")
                 for key in samples:
                     if key not in cache:
                         x, available = key[:2]
-                        lead, gap, eq = oe.split(x, stem=True)
+                        lead, gap, eq = oe.split(x, stem=True) or oe.final_prompt(x)
                         # 极长说明已占满若干行时，利用最后一行的余量。
                         width_lead = option_width(lead, z)
                         if width_lead > available:
@@ -815,14 +802,30 @@ def to_docx(B, out, st, base, footer, fit_cache=None):
                     cap(r.add_paragraph(), b["img"][0])
             elif t == "table":
                 R = b["rows"]; n = max(map(len, R)); T = table(box, len(R), n, W); border(T); T.autofit = False; T.alignment = TA.CENTER
-                w = [max([(max(width(x) for x in re.split(r"<br>", r[c])) if "![" not in r[c] else 14) for r in R if c < len(r)] + [2]) * z * 1.04 + 13 for c in range(n)]      # 按内容算列宽，写死，避免各软件自动调整不一致
-                if sum(w) > W:
-                    keep = [x if x <= W / n * .8 else 0 for x in w]; rest = sum(x for x, k in zip(w, keep) if not k); w = [k or x * (W - sum(keep)) / rest for x, k in zip(w, keep)]
+                w = column_widths(R, z, W)
                 for c in range(n):
                     T.columns[c].width = Pt(w[c])
                     for q in T.columns[c].cells: q.width = Pt(w[c])
+                long = longcols(R)
                 for a, r in enumerate(R):
-                    for c in range(n): x = r[c] if c < len(r) else ""; q = T.cell(a, c); q.vertical_alignment = VA.CENTER; p = q.paragraphs[0]; p.paragraph_format.line_spacing_rule = LS.AT_LEAST; p.paragraph_format.line_spacing = Pt(16); p.alignment = AL.LEFT if a and c in longcols(R) else AL.CENTER; rich(p, x, None, None, W / 28.35 / n - .4)
+                    if any(oe.reaction(x) for x in r):
+                        T.rows[a]._tr.get_or_add_trPr().append(el("cantSplit"))
+                    for c in range(n):
+                        x = r[c] if c < len(r) else ""
+                        q = T.cell(a, c)
+                        q.vertical_alignment = VA.CENTER
+                        p = q.paragraphs[0]
+                        p.paragraph_format.line_spacing_rule = LS.AT_LEAST
+                        paired = any(k == "pair" for k, _, _ in layout_tokens(x))
+                        p.paragraph_format.line_spacing = Pt(max(pitch, 18) if paired else 16)
+                        if paired or oe.reaction(x):
+                            # 只给含公式的单元格留白，防止下标、向下箭头挨到横线。
+                            mar = OE("w:tcMar")
+                            for side, space in (("top", 20), ("bottom", 48)):
+                                mar.append(el(side, w=space, type="dxa"))
+                            q._tc.get_or_add_tcPr().insert_element_before(mar, "w:textDirection", "w:vAlign")
+                        p.alignment = AL.LEFT if a and c in long else AL.CENTER
+                        rich(p, x, None, None, W / 28.35 / n - .4)
             elif t in ("title", "part"): p = para(AL.CENTER); p.paragraph_format.space_before = Pt(14 if t == "part" else 4); p.paragraph_format.space_after = Pt(4); p.paragraph_format.keep_with_next = True; rich(p, b["s"], {"h": True}, 14)
             elif t == "big": p = para(); p.paragraph_format.left_indent = Pt(2 * z); p.paragraph_format.first_line_indent = Pt(-2 * z); p.paragraph_format.keep_with_next = True; rich(p, b["a"], {"h": True}); rich(p, f'<k>{b["b"]}</k>')
             elif t == "space":
@@ -838,7 +841,7 @@ def to_docx(B, out, st, base, footer, fit_cache=None):
                 elif k == "notice": rich(p, x, {"h": True}, 10.5)
                 elif k == "note": pf.first_line_indent = Pt(2 * z); rich(p, f"<k>{x}</k>")
                 elif k == "mass": pf.first_line_indent = Pt(2 * z); p.alignment = AL.LEFT; rich(p, f"<k>{str(b['n']) + '.' if b.get('n', 0) > 1 else ''}可能用到的相对原子质量：</k>"); run(p, "　".join(re.sub(r"\s", "\u00a0", y) for y in re.split(r"\s{2,}|　+", x)))
-    render(B, d, FW); align_pictures(); align_connections(); align_chemistry(); fit_reactions(); d.save(out); print(f"已生成 {out}")
+    render(B, d, FW); align_pictures(); align_connections(); fit_reactions(); d.save(out); print(f"已生成 {out}")
 
 
 def main():

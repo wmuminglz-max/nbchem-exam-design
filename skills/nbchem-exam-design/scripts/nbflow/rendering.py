@@ -1,5 +1,8 @@
 """定位本地排版引擎。仅给导出进程写临时字体配置，检查 PDF 的可见中文字形。"""
 from collections import Counter
+import hashlib
+import io
+import json
 import os
 from pathlib import Path
 import re
@@ -37,6 +40,15 @@ def font_env(folder):
     return {"FONTCONFIG_FILE":str(config)}
 
 
+def pdf_filter():
+    """命令行直接传一项参数。保留原尺寸，避免线稿和角标被重采样成 JPEG。"""
+    options = {
+        "UseLosslessCompression": {"type": "boolean", "value": "true"},
+        "ReduceImageResolution": {"type": "boolean", "value": "false"},
+    }
+    return "pdf:writer_pdf_Export:" + json.dumps(options, separators=(",", ":"))
+
+
 def paper_profile(folder):
     """仅供本次转换用的新目录。部分版本会将所有内嵌公式放大到 12 磅。"""
     profile = Path(folder) / "lo"
@@ -57,7 +69,9 @@ def paper_profile(folder):
             f'<item oor:path="/org.openoffice.Office.Math/StandardFormat">{fmt}</item>'
             '<item oor:path="/org.openoffice.Office.Math/FontFormatList">'
             f'<node oor:name="Id1" oor:op="replace">{font}</node></item>'
-            '</oor:items>', encoding="utf-8")
+            '<item oor:path="/org.openoffice.Office.Common/Filter/PDF/Export">'
+            + props(UseLosslessCompression="true", ReduceImageResolution="false") +
+            '</item></oor:items>', encoding="utf-8")
     return profile
 
 
@@ -98,6 +112,87 @@ def _glyphs(doc, path):
     return ""
 
 
+def _critical_content(raw, text, images=None):
+    """核对离子与条件所用字符和正文插图。PDF 可把箭头转为路径，坐标与方向另看成品。"""
+    import unicodedata
+    from readdoc import W, M
+    def glyphs(s):
+        return Counter(ch for ch in unicodedata.normalize("NFKC",s)
+                       if "\u3400" <= ch <= "\u9fff" or ch == "△" or ch.isascii() and ch.isalnum())
+    watched = set()
+    for tag in (M+"sSubSup", M+"lim", W+"rt"):
+        for el in raw.iter(tag):
+            for node in el.iter():
+                if node.tag in (M+"t", W+"t"): watched.update(glyphs(node.text or ""))
+    if watched:
+        # 一处“电解”可能在题干和反应条件中各出现一次，不能只做子串存在性判断。
+        expected = glyphs("".join(n.text or "" for n in raw.iter() if n.tag in (M+"t", W+"t")))
+        found = glyphs(text)
+        missing = sorted(ch for ch in watched if found[ch] < expected[ch])
+        if missing:
+            return f"与 Word 相比，离子或反应条件涉及的字符数量不足（{'、'.join(missing[:8])}），请检查公式和字体"
+    if images is not None:
+        pictures = sum(1 for _ in raw.iter("{http://schemas.openxmlformats.org/drawingml/2006/picture}pic"))
+        if pictures > images:
+            return f"正文嵌图数量不足（Word 有 {pictures} 处，PDF 识别到 {images} 处），请核对图版"
+    return ""
+
+
+def _visible_pixels(data, mask=None):
+    """白纸上的 RGB。忽略文件头、色彩通道布局和全透明区不可见的底色。"""
+    from PIL import Image
+    with Image.open(io.BytesIO(data)) as original:
+        if mask:
+            rgba = original.convert("RGBA")
+            with Image.open(io.BytesIO(mask)) as alpha:
+                rgba.putalpha(alpha.convert("L"))
+        elif "A" in original.getbands() or "transparency" in original.info:
+            rgba = original.convert("RGBA")
+        else:
+            rgba = None
+        if rgba is None:
+            rgb = original.convert("RGB")
+        else:
+            rgb = Image.new("RGB", rgba.size, "white")
+            rgb.paste(rgba, mask=rgba.getchannel("A"))
+        return rgb.size, hashlib.sha256(rgb.tobytes()).digest()
+
+
+def _check_png(doc, originals, images):
+    """按实际引用次数匹配，无需假定浮动图的绘制顺序。照片原为 JPEG 时不强制转码。"""
+    import stamp
+    inputs = [x for x in originals if x["字节"].startswith(stamp.SIG)]
+    if not inputs:
+        return ""
+    available = Counter()
+    shapes = Counter()
+    cache = {}
+    for info in images:
+        key = info.get("xref", 0)
+        if not key: continue
+        if key not in cache:
+            raw = doc.extract_image(key)
+            if not raw: continue
+            # 带透明通道的 PNG 在 PDF 中常分成图像和单独的软蒙版。
+            mask = raw.get("smask", 0)
+            alpha = doc.extract_image(mask)["image"] if mask else None
+            cache[key] = (_visible_pixels(raw["image"], alpha), raw.get("ext", ""))
+        pixels, ext = cache[key]
+        shapes[pixels[0]] += 1
+        if ext not in ("jpeg", "jpg"):
+            available[pixels] += 1
+    for item in inputs:
+        match = _visible_pixels(item["字节"])
+        if available[match]:
+            available[match] -= 1
+            continue
+        w,h = match[0]
+        why = "图片被缩放或丢失" if not shapes[match[0]] else "图片像素、编码或使用次数有变化"
+        return (f"插图 {item['名']} 的原图为 {w}×{h} 像素，PDF 中{why}。"
+                "请关闭图片降采样和 JPEG 有损压缩，重新导出。")
+    return ""
+
+
 def pdf_problem(pdf, docx=None):
     try:
         import pymupdf
@@ -106,9 +201,8 @@ def pdf_problem(pdf, docx=None):
     try:
         with pymupdf.open(str(pdf)) as doc:
             if not len(doc): return "PDF 没有页面"
-            total=0
-            for page in doc:
-                total+=len(re.findall(r"[\u3400-\u9fff]",page.get_text()))
+            text = "\n".join(page.get_text() for page in doc)
+            total = len(re.findall(r"[\u3400-\u9fff]",text))
             problem = _glyphs(doc, pdf)
             if problem: return f"{Path(pdf).name} {problem}"
             if docx and Path(docx).is_file():
@@ -118,8 +212,15 @@ def pdf_problem(pdf, docx=None):
                 expected=len(re.findall(r"[\u3400-\u9fff]",words))
                 if expected>=24 and total<expected*.45:
                     return f"{Path(pdf).name} 与 Word 相比缺少大量可读取的中文正文"
+                has_pics = raw.find(".//{http://schemas.openxmlformats.org/drawingml/2006/picture}pic") is not None
+                pics = [a for p in doc for a in p.get_image_info(xrefs=True)] if has_pics else []
+                issue = _critical_content(raw, text, len(pics))
+                if not issue and has_pics:
+                    import stamp
+                    issue = _check_png(doc, stamp.in_docx(docx), pics)
+                if issue: return f"{Path(pdf).name} {issue}"
     except Exception as e:
-        return "无法核对 PDF 中文显示 "+type(e).__name__+" "+str(e)[:100]
+        return "无法核对 PDF 文字与插图 "+type(e).__name__+" "+str(e)[:100]
     return ""
 
 if __name__ == "__main__" and len(sys.argv) == 5 and sys.argv[1] == "--glyphs":

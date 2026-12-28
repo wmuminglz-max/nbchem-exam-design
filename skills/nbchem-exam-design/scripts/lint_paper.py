@@ -92,13 +92,24 @@ def position_errors(path):
             label = f"第 {i} 段"
             visible = "".join(t.text or "" for t in p.iter(W + "t")).strip()
             if visible: label += "“" + visible[:16] + "”"
+            # 仅检查直接混排的汉字。拼音指南内部的连接符、行内图和正常上下标不在此列。
+            if p.find(M+"oMath") is not None:
+                for r in p.findall(W+"r"):
+                    shift = val(r, f"{W}rPr/{W}position")
+                    if shift and shift != "0" and not mode(r) and re.search(r"[\u3400-\u9fff]",r.findtext(W+"t") or ""):
+                        out.append(label + "的公式旁汉字有额外升降，Word / WPS 中可能错位")
+                        break
+            if any(node.tag.endswith("}AlternateContent") and
+                   any(pr.get("name","").startswith("NBchem-Reversible-") for pr in node.iter(wp+"docPr"))
+                   for node in p):
+                out.append(label + "的可逆号和条件依赖兼容图形，WPS 可能不显示，请改用原生公式")
             # 只查同一基字后的相邻数字下标、离子电荷。不可跨过括号、空格、图或公式。
             children = list(p)
             for base_run, low, high in zip(children, children[1:], children[2:]):
                 if any(x.tag != W + "r" for x in (base_run, low, high)): continue
                 if mode(low) != "subscript" or mode(high) != "superscript": continue
-                a, n, q = ["".join(x.text or "" for x in r.findall(W + "t")) for r in (base_run, low, high)]
-                base = re.search(r"[A-Za-z]+$|[)\]]$", a)
+                base_txt, n, q = ["".join(x.text or "" for x in r.findall(W + "t")) for r in (base_run, low, high)]
+                base = re.search(r"[A-Za-z]+$|[)\]]$", base_txt)
                 if base and n.isdigit() and re.fullmatch(r"\d*[+−-]", q):
                     serial.append(base.group() + "_{" + n + "}^{" + q + "}")
             # 横排中文使用原生下着重号。dot/circle 等都是上方标记。
