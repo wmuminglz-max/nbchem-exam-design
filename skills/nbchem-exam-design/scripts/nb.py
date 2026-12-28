@@ -142,11 +142,40 @@ def settle(t, J):
     t["状态"] = "进行中" if J["可以开工"] else "待回答"; t["要问"] = J["要问"]; t["任务"] = J["任务"]; ledger(t, J)
 
 
+def start_picture(t):
+    """新任务可完整套用模板时先出图。续做、带附件和定制要求由原绘图流程处理。"""
+    import intake
+    if t.get("附件") or t.get("旧卷") or t.files("图/*"):
+        print("按附件和原话直接配图。保留原图和已有配置，按需在 图/ 另写 JSON 后运行 next。")
+        return
+    what = t["需求"].get("画什么","")
+    subject = intake.drawing_target(what)
+    if subject is None and what != t["原话"]: subject=what
+    exact = figures.starter(subject) if subject else None
+    if not exact:
+        print("直接按要求绘图。在 图/ 写入相应 JSON 后运行 next，保留标注、读数和学生留空等要求。")
+        return
+    title,data=exact
+    path=t.path("图",store.slug(title)+".json")
+    store.write_json(path,data)
+    for name,ok,detail in figures.draw_all(t,only=path):
+        if not ok:
+            raise Stop(f"{name} 未生成正式图。修正配置后运行 next。\n"+"\n".join(detail))
+    outputs=figures.deliverables(t)
+    if not outputs: raise Stop("还没有生成有效图片。请检查图配置并运行 next。")
+    print("已出图，接下来按原话核图。")
+    for f in outputs: print("  "+t.path(f))
+
+
 def opening(t, J):
     for n in J["提醒"]: print("提醒：" + n)
     if not J["可以开工"]:
         print(f"\n要问 {len(J['要问'])} 项。{host.way(t['环境'])['ask']}。不要边问边做。\n" + "─" * 40); print(J["发给用户"]); print("─" * 40)
         print(f"老师回答后运行：\n  {go(t, 'answer', chr(34) + '1A 2B' + chr(34))}\n老师用自己的话回答的，加 --set 字段=值"); return
+    if t["任务"]=="配图":
+        start_picture(t)
+        print(f"核图并交付，运行 {go(t, 'next')}")
+        return
     print("\n" + J["需求卡"].rsplit("\n", 1)[0]); print(("\n写在回复开头：" if not t.get("自动") else "\n写在交付物开头：") + J["发给用户"].replace("\n", " "))
     C = [c for c in t["约束"] if not c.get("撤销")]
     if C:
@@ -309,7 +338,11 @@ def do(t, step, tier):
 
 
 def head(t, step, tier, new):
-    F = flow(t); print(f"\n━━ 第 {F.index(step) + 1} 步，共 {len(F) + 1} 步：{step}　引导档：{tier} ━━"); print(card(step, tier))
+    F = flow(t); print(f"\n━━ 第 {F.index(step) + 1} 步，共 {len(F) + 1} 步：{step}　引导档：{tier} ━━")
+    if t["任务"]=="配图" and step=="看图":
+        print("打开每张图，核对原话、结构与文字。仪器图检查塞面遮挡、接管、液面和标注。看图.json 逐图填写灰条四位码、实际看到的细节及问题。")
+    else:
+        print(card(step, tier))
     active=[x["编号"]+" "+x["原话"] for x in t.get("约束",[]) if not x.get("撤销")]
     if active and step in ("规划","设计","写题","改稿","配图","要求","复核"):
         print("本轮仍须满足 "+" ｜ ".join(active))

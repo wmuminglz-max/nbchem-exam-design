@@ -117,12 +117,9 @@ def plug(cv,it,x,y):
     w=it.get("W",11)
     n=it.get("holes",0)
     if n not in (0,1,2,3): raise ValueError("塞子 holes 可为 0 至 3")
-    p.stopper(0,w,12)
-    ports={}
-    for i in range(n):
-        a=(i-(n-1)/2)*w*.64
-        p.tube([(a,-3.55),(a,8.6)],w=3.6)
-        ports["hole"+str(i+1)]=p.port(a,8.6)
+    holes=[("hole"+str(i+1),(i-(n-1)/2)*w*.64) for i in range(n)]
+    p.stopper(0,w,12,holes=holes)
+    ports={name:p.port(a,8.6) for name,a in holes}
     return ports,w+1
 
 
@@ -187,7 +184,7 @@ def bottle_wash(cv,it,x,y):
     clip=p.path([(-8,46),(-8,43),(-8,39,-16,40,-16,32),(-16,3),(-16,0,-13,0),
                  (13,0),(16,0,16,3),(16,32),(16,40,8,39,8,43),(8,46)])
     p.liquid(clip,y+33*it.get("liquid",.66))
-    p.hatch([(-9,44),(-9,49),(9,49),(9,44)],step=2)
+    p.rubber([(-9,44),(-9,49),(9,49),(9,44)],step=2)
     p.tube([(-9,3),(-6,21),(0,45),(0,60),(23,75),(29,68)],radius=4)
     return dict(tip=p.port(29,68,(.65,-.76))),30
 

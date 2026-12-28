@@ -34,6 +34,86 @@ for i,row in enumerate(CASES,1):
     setattr(TestSpeech,f"test_{i:02d}_{row['任务']}",check_request(row))
 
 
+class TestDrawingRequests(unittest.TestCase):
+    def test_set_of_apparatus_not_paper(self):
+        for words in ("画一套蒸馏装置","请绘制一套回流装置","给我一套蒸馏装置图","生成一套过滤装置示意图",
+                      "画一套装置，用来制取、洗涤和收集气体","不要给我出题，只画一套蒸馏装置",
+                      "给第8题画一张滴定曲线图","画一套蒸馏装置，作为高二试卷插图","画出试卷第8题中的蒸馏装置",
+                      "高一第三章，画一套抽滤装置","帮我画苯","画个烧杯","画出乙醇的键线式","把洗气瓶画出来"):
+            with self.subTest(words=words):
+                j=intake.analyse(words)
+                self.assertEqual(j["任务"],"配图")
+                self.assertTrue(j["可以开工"])
+                self.assertFalse(j["要问"])
+                self.assertEqual(j["已说清"]["画什么"],words)
+
+    def test_papers_and_mixed_requests(self):
+        for words,task in [("出一套含蒸馏装置图的试卷","组卷"),("请组一套带图的高三模拟卷","组卷"),
+                           ("给我一套试题，带图","组卷"),("不要画图，给高二出一套题","组卷"),
+                           ("绘制一套蒸馏装置，并出三道实验题","命题"),("先画一个烧杯，再出一道实验题","命题"),
+                           ("出一道要求学生画出蒸馏装置的实验题","命题"),("审查这份试卷里的装置图","审题"),
+                           ("只改第8题里的装置图","改题"),("给出这道题的解析，附示意图","解析"),
+                           ("给我组一套卷，要画一套蒸馏装置","组卷"),("画一套蒸馏装置，给我出一套卷","组卷")]:
+            with self.subTest(words=words):
+                j=intake.analyse(words)
+                self.assertEqual(j["任务"],task)
+                self.assertNotIn("画什么",j["已说清"])
+        self.assertTrue(intake.analyse("出一套含蒸馏装置图的试卷")["要问"])
+        self.assertEqual(intake.analyse("画一套蒸馏装置",task="组卷")["任务"],"组卷")
+
+    def test_drawing_context_is_not_a_second_deliverable(self):
+        from nbflow import figures
+        for text in ("蒸馏装置图","配图：蒸馏装置","请直接出图：一套蒸馏装置","给一道题配图，画一套蒸馏装置",
+                     "画一套蒸馏装置，用于命题","画一套蒸馏装置，不要出题","给我画一套蒸馏装置，别出试卷",
+                     "画一套蒸馏装置，不要图例","画一套蒸馏装置，不用问年级和卷型"):
+            with self.subTest(text=text):
+                job=intake.analyse(text)
+                self.assertEqual((job["任务"],job["要问"]),("配图",[]))
+                self.assertNotIn("排除",job["已说清"])
+                self.assertEqual(figures.starter(intake.drawing_target(text))[0],"蒸馏")
+
+    def test_front_loaded_conditions_are_not_lost(self):
+        from nbflow import figures
+        self.assertEqual(figures.starter(intake.drawing_target("用电热套，帮我画一套蒸馏装置"))[1]["加热"],"电热套")
+        for text in ("参考附件画一套蒸馏装置","用油浴画一套蒸馏装置","画一套蒸馏装置，别画水流箭头",
+                     "用球形冷凝管画一套回流装置","标明各仪器名称，画一套抽滤装置"):
+            with self.subTest(text=text):
+                self.assertEqual(intake.analyse(text)["要问"],[])
+                self.assertIsNone(figures.starter(intake.drawing_target(text)))
+
+    def test_vague_draw_only_asks_object(self):
+        for words in ("帮我画一张图","帮我绘制一幅图","画一套装置","画图","画个实验装置图"):
+            with self.subTest(words=words):
+                j=intake.analyse(words)
+                self.assertEqual(j["任务"],"配图")
+                self.assertEqual([q["字段"] for q in j["要问"]],["画什么"])
+        self.assertEqual(intake.analyse("照着附件重画",["旧图.png"])["要问"],[])
+
+    def test_catalog_drawing_intents(self):
+        from nbdraw import labcatalog as lab
+        from nbflow import figures
+        for name,(group,data) in lab.CATALOG.items():
+            with self.subTest(item=name):
+                request="帮我画一套"+name+"装置图" if "成套" in data else "画一张"+name+"图"
+                j=intake.analyse(request)
+                self.assertEqual((j["任务"],j["要问"]),("配图",[]))
+                chosen=figures.starter(intake.drawing_target(request))
+                self.assertEqual(chosen,(name,lab.preset(name)))
+
+    def test_custom_drawing_keeps_all_details(self):
+        from nbflow import figures
+        for words in ("画一套蒸馏装置，另接两只洗气瓶","画一套回流装置，改成油浴","画一个液面标在35 mL的量筒",
+                      "画一套装置，按所附实验题原图重画","画一支球形冷凝管，学生版遮住水口编号"):
+            with self.subTest(words=words):
+                j=intake.analyse(words)
+                self.assertEqual((j["任务"],j["要问"]),("配图",[]))
+                self.assertIsNone(figures.starter(intake.drawing_target(words)))
+        cfg=figures.starter("电热套蒸馏装置，不标冷却水流向")[1]
+        self.assertEqual(cfg["加热"],"电热套")
+        self.assertFalse(cfg["标水向"])
+        self.assertEqual(figures.starter("球形冷凝管，两个水口朝左")[1]["items"][0]["water_side"],-1)
+
+
 class TestDemand(unittest.TestCase):
     def test_last_question_does_not_allow_stem(self):
         self.assertEqual(needs.spots("只改最后一小题，利用题干信息"),["末问"])

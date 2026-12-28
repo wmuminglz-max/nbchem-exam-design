@@ -36,6 +36,77 @@ class Case(unittest.TestCase):
     def read(self):return store.find(str(self.base))
 
 
+class DirectDrawing(Case):
+    def test_start_renders_without_exam_or_questions(self):
+        self.assertEqual(self.cmd("start","画一套蒸馏装置"),0,self.msg)
+        job=self.read()
+        self.assertEqual((job["任务"],job["要问"]),("配图",[]))
+        self.assertFalse(any(v in self.msg for v in ("年级","卷型","设计卡","命题档案","台账")))
+        self.assertEqual(figures.current(job),["图/蒸馏.png"])
+        self.assertTrue((self.base/"图/蒸馏.svg").is_file())
+        self.assertEqual(store.load_json(job.path("图/蒸馏.json"))["成套"],"蒸馏")
+        self.assertFalse(job.files("设计.json","试题.md","成品/*","验收单.md"))
+        with Image.open(job.path("图/蒸馏.png")) as img:
+            self.assertGreater(img.width,900)
+        self.assertEqual(self.cmd("next"),1)
+        self.assertIn("配图通过",self.msg)
+        self.assertIn("看图.json",self.msg)
+        self.assertNotIn("评分细则",self.msg)
+        self.assertFalse((self.base/"验收单.md").exists())
+
+    def test_start_waits_for_actual_object_and_draws_after_answer(self):
+        self.assertEqual(self.cmd("start","画一张图"),0)
+        self.assertEqual(self.read()["状态"],"待回答")
+        self.assertFalse(self.read().files("图/*"))
+        self.assertEqual(self.cmd("answer","--set","画什么=洗气瓶"),0,self.msg)
+        self.assertEqual(figures.current(self.read()),["图/洗气瓶.png"])
+
+    def test_start_uses_molecular_structure(self):
+        self.assertEqual(self.cmd("start","画苯酚的键线式"),0,self.msg)
+        t=self.read()
+        self.assertEqual(t["要问"],[])
+        self.assertEqual(figures.current(t),["图/苯酚.png"])
+        self.assertTrue(stamp.read(t.path("图/苯酚.png"))["结构"])
+
+    def test_file_or_custom_drawing_never_replaced_by_stock(self):
+        source=Path(self.tmp.name)/"素材.txt"
+        source.write_text("按本页标注调整冷凝管位置",encoding="utf-8")
+        self.assertEqual(self.cmd("start","画一套蒸馏装置","--file",str(source)),0)
+        self.assertEqual(self.read()["要问"],[])
+        self.assertFalse(self.read().files("图/*"))
+        folder=self.base.parent/"定制"
+        self.assertEqual(self.cmd("start","画一套蒸馏装置，另接两只洗气瓶",folder=folder),0)
+        t=store.find(str(folder))
+        self.assertEqual(t["任务"],"配图")
+        self.assertFalse(t.files("图/*"))
+        self.assertIn("两只洗气瓶",t["需求"]["画什么"])
+
+    def test_only_current_output_is_delivered(self):
+        self.assertEqual(self.cmd("start","画一套蒸馏装置，不要标注"),0,self.msg)
+        job=self.read()
+        names=["图/蒸馏.png","图/蒸馏.svg","图/蒸馏.json"]
+        self.assertEqual(publish.active(job),names)
+        self.assertTrue(set(names).issubset(report.files(job)))
+        self.assertEqual(look.pages(job),[("png",names[0])])
+        cfg=store.load_json(job.path(names[2]))
+        self.assertFalse(cfg["标水向"])
+        self.assertFalse(cfg.get("瓶内") or cfg.get("接收"))
+        self.assertEqual(self.cmd("next"),1,self.msg)
+        self.assertIn("看图.json",self.msg)
+        (self.base/names[1]).write_text("<svg/>",encoding="utf-8")
+        self.assertFalse(publish.active(job))
+        self.assertFalse(figures.current(job))
+        self.assertEqual(self.cmd("next"),1,self.msg)
+        self.assertEqual(publish.active(self.read()),names)
+
+    def test_failed_quick_draw_does_not_claim_success(self):
+        with patch.object(figures,"draw_all",return_value=[("图/蒸馏.json",False,["绘制失败"])]):
+            self.assertNotEqual(self.cmd("start","画一套蒸馏装置"),0)
+        self.assertIn("绘制失败",self.msg)
+        self.assertNotIn("已出图",self.msg)
+        self.assertFalse(self.read().files("图/*.png","验收单.md"))
+
+
 class Installation(Case):
     def setup_cmd(self,*args):
         stream=io.StringIO()

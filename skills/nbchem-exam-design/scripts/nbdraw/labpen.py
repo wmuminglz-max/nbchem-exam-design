@@ -8,6 +8,7 @@ from matplotlib.transforms import Affine2D
 LW = .60
 WALL = .56
 TUBE = 3.05
+RUBBER_LAYER = 20  # 单件内高于玻璃管和管芯，成组后由 labsvg 统一排层。
 
 
 def clean_points(pts):
@@ -155,10 +156,30 @@ class Pen:
     def tube(self, pts, w=TUBE, dz=1.2, radius=5):
         draw_tube(self.cv, [self.g(p) for p in pts], w, self.z + dz, radius)
 
-    def stopper(self, y, hw, h=9, dz=.8):
+    def rubber(self, outline, *, bores=(), dz=0, **style):
+        """橡皮塞的白底、剖线、外缘为同一遮挡面。空孔才画剖面通道。"""
+        level = RUBBER_LAYER + dz
+
+        def face(taken):
+            self.hatch(outline, dz=level, **style)
+            for name, x, bottom, top in bores:
+                if name not in taken:
+                    self.tube([(x,bottom),(x,top)], w=3.6, dz=level+.1)
+
+        # 装配时后插的接管会成为另一个 SVG 组。等接管画完再覆塞，
+        # 不截短实际管道，不移动接口，旋转仍使用原来的局部坐标系。
+        queue = getattr(self.cv, "stopper_faces", None)
+        if queue is None:
+            face(set())
+        else:
+            queue.append(face)
+            self.cv.grow(*(self.g(p) for p in outline))
+
+    def stopper(self, y, hw, h=9, dz=.8, *, holes=()):
         t = y + h - 3.5
-        self.hatch([(-hw+1.2, y-3.5), (-hw-.6, t), (hw+.6, t), (hw-1.2, y-3.5)],
-                   dz=dz, step=1.62, lw=.32)
+        bores = [(name, x, y-3.55, t+.1) for name, x in holes]
+        self.rubber([(-hw+1.2, y-3.5), (-hw-.6, t), (hw+.6, t), (hw-1.2, y-3.5)],
+                    bores=bores, dz=dz, step=1.62, lw=.32)
         return t
 
     def rim(self, x, y, w, h=1.6, dz=.16):

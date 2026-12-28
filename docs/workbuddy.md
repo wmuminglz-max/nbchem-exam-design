@@ -23,7 +23,9 @@
 <a id="lab"></a>
 ### 先画一组实验装置
 
-**选一张图。** [下载离线图册](https://github.com/wmuminglz-max/nbchem-exam-design/releases/download/v2.2.2/nbchem-lab.html)，用电脑浏览器打开。安装包解压后的 `nbchem-exam-design/references/实验装置图册.html` 也是同一份。13 类 171 项中有 153 个单件、变体及读数图，另有 18 套装置。[打开 19 页打印图册](NBchem-实验装置图册.pdf)，第 3 页看冷凝管，第 15 至 19 页看成套装置。
+在对话框发送 **“画一套蒸馏装置”**，就能看到图片。PNG 可以插进试卷，SVG 方便移动部件，JSON 方便改图。还可以试试“用电热套，画一套蒸馏装置”或“画一个洗气瓶”。单独画图不用选年级和卷型。
+
+**选一张图。** [下载离线图册](https://github.com/wmuminglz-max/nbchem-exam-design/releases/download/v2.2.3/nbchem-lab.html)，用电脑浏览器打开。安装包解压后的 `nbchem-exam-design/references/实验装置图册.html` 也是同一份。13 类 171 项中有 153 个单件、变体及读数图，另有 18 套装置。[打开 19 页打印图册](NBchem-实验装置图册.pdf)，第 3 页看冷凝管，第 15 至 19 页看成套装置。
 
 **做一道辨认题。** 搜「冷凝」，点开球形、直形、蛇形冷凝管和冷指冷凝器，依次点「加入对照」。点「生成对照图」，取消「显示仪器名称」就只留编号。
 
@@ -132,7 +134,7 @@
 
 <img src="images/workbuddy-upload.png" width="670" alt="WorkBuddy 添加技能的菜单里有上传技能选项。">
 
-在「已安装」里搜索 **nbchem**，确认开关已打开。若下载后仍是旧版，请用 [GitHub 最新版](https://github.com/wmuminglz-max/nbchem-exam-design/releases/latest/download/nbchem-exam-design.zip) 或[国内 v2.2.2 备用下载](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@v2.2.2/dist/nbchem-exam-design.zip)。
+在「已安装」里搜索 **nbchem**，确认开关已打开。若下载后仍是旧版，请用 [GitHub 最新版](https://github.com/wmuminglz-max/nbchem-exam-design/releases/latest/download/nbchem-exam-design.zip) 或[国内 v2.2.3 备用下载](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@v2.2.3/dist/nbchem-exam-design.zip)。
 
 <img src="images/workbuddy-installed.png" width="620" alt="已安装技能中有 NBchem，右侧开关已打开。">
 
@@ -255,7 +257,7 @@
 
 <img src="images/workbuddy-test.png" width="620" alt="课堂小测学生卷实页。滴定曲线 2 分、补画结构 4 分、比较耗碱量 4 分。">
 
-实验装置练习和排版样张均由 2.2.2 生成。原有绘图、结构核对和练习示例保留 2.1.2 版。10 分钟为建议用时。第 18 题和小测没有使用学生作答数据。
+实验装置练习由 2.2.3 生成，排版样张沿用 2.2.2 版。原有绘图、结构核对和练习示例保留 2.1.2 版。10 分钟为建议用时。第 18 题和小测没有使用学生作答数据。
 
 练习底稿由 NBchem 化学团队随包第 18 题简化而来。参考稿是原样题，题号沿用练习编号。模型选择仅作演示，实机截图以客户端版本为准。正式使用前，请教师核对题干、反应条件和评分细则。
 

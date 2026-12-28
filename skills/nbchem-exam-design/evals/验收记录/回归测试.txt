@@ -59,6 +59,14 @@ test_smooth (test_apparatus.Lab) ... ok
 test_socket_limits (test_apparatus.Lab) ... ok
 test_spot_bounds (test_apparatus.Lab) ... ok
 test_still (test_apparatus.Lab) ... ok
+test_stopper_aliases (test_apparatus.Lab) ... ok
+test_stopper_horizontal_tube (test_apparatus.Lab) ... ok
+test_stopper_into_after_assembly (test_apparatus.Lab) ... ok
+test_stopper_long_short_opaque (test_apparatus.Lab) ... ok
+test_stopper_opt_out (test_apparatus.Lab) ... ok
+test_stopper_thermometer_on_flask (test_apparatus.Lab) ... ok
+test_stopper_tilted_test_tube (test_apparatus.Lab) ... ok
+test_stopper_unused_hole_is_visible (test_apparatus.Lab) ... ok
 test_sunk (test_apparatus.Lab) ... ok
 test_temperature (test_apparatus.Lab) ... ok
 test_titration_pair_on_scale (test_apparatus.Lab) ... ok
@@ -85,6 +93,13 @@ test_no_unrequested_pdf (test_intake.TestDemand) ... ok
 test_screen_words (test_intake.TestDemand) ... ok
 test_step_not_time (test_intake.TestDemand) ... ok
 test_vague_request (test_intake.TestDemand) ... ok
+test_catalog_drawing_intents (test_intake.TestDrawingRequests) ... ok
+test_custom_drawing_keeps_all_details (test_intake.TestDrawingRequests) ... ok
+test_drawing_context_is_not_a_second_deliverable (test_intake.TestDrawingRequests) ... ok
+test_front_loaded_conditions_are_not_lost (test_intake.TestDrawingRequests) ... ok
+test_papers_and_mixed_requests (test_intake.TestDrawingRequests) ... ok
+test_set_of_apparatus_not_paper (test_intake.TestDrawingRequests) ... ok
+test_vague_draw_only_asks_object (test_intake.TestDrawingRequests) ... ok
 test_add_and_drop (test_intake.TestHost) ... ok
 test_dedup_errors (test_intake.TestHost) ... ok
 test_distinct_advice (test_intake.TestHost) ... ok
@@ -424,6 +439,12 @@ test_simultaneous_start (test_updates.Update) ... ok
 test_stale_lock_recovery (test_updates.Update) ... ok
 test_switch_persists_in_all_hosts (test_updates.Update) ... ok
 test_timeout_includes_resolution (test_updates.Update) ... ok
+test_failed_quick_draw_does_not_claim_success (test_workflow.DirectDrawing) ... ok
+test_file_or_custom_drawing_never_replaced_by_stock (test_workflow.DirectDrawing) ... ok
+test_only_current_output_is_delivered (test_workflow.DirectDrawing) ... ok
+test_start_renders_without_exam_or_questions (test_workflow.DirectDrawing) ... ok
+test_start_uses_molecular_structure (test_workflow.DirectDrawing) ... ok
+test_start_waits_for_actual_object_and_draws_after_answer (test_workflow.DirectDrawing) ... ok
 test_adapt_level_output (test_workflow.Installation) ... ok
 test_cards_exist (test_workflow.Installation) ... ok
 test_cross_host_resume (test_workflow.Installation) ... ok
@@ -456,6 +477,6 @@ test_new_file (test_workflow.Receipt) ... ok
 test_preserves_manual (test_workflow.Receipt) ... ok
 
 ----------------------------------------------------------------------
-Ran 455 tests in 30.598s
+Ran 476 tests in 32.905s
 
 OK

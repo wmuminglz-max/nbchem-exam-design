@@ -2,6 +2,14 @@
 
 [国内下载最新版 ZIP](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/dist/nbchem-exam-design.zip)　·　[WorkBuddy 五页图解](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/docs/workbuddy-guide.pdf)　·　[教师手册 PDF](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/docs/teacher-guide.pdf)　·　[扫码下载](docs/images/nbchem-download.png)　·　[GitHub 正式版](https://github.com/wmuminglz-max/nbchem-exam-design/releases/latest)
 
+## v2.2.3　2026 年 12 月 28 日
+
+- **直接出图**　“画一套蒸馏装置”直接生成 PNG、分组 SVG 和 JSON。支持图册中的 171 项、部分仪器对照图和常见有机物结构式。可指定电热套、冷却水标注等细节。
+- **区分配图与组卷**　“用于试卷”“给第 8 题配图”不触发年级、进度或卷型提问。只说“画张图”时仅确认对象。同时要求出题或组卷时保留原流程。
+- **橡皮塞遮挡**　导管、漏斗颈和温度计穿过橡皮塞时，塞面的剖面斜线连续，穿入部分隐藏，两侧管段保留。横放、倾斜和后接管路按同一规则处理。
+- **仪器辨认**　未接管的单孔塞、双孔塞和三孔塞保留孔道，可按“橡皮塞”“双孔橡皮塞”等名称检索。
+- **图册和样张**　重绘 13 类 171 项，更新其中 11 张单件图和 8 套装置图。同步更新离线图册、打印图册及学生和教师读图练习。已有图片可用原 JSON 重新出图。
+
 ## v2.2.2　2026 年 12 月 28 日
 
 ### Word 与 PDF

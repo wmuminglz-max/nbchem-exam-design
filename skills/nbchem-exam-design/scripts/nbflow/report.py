@@ -11,6 +11,7 @@ from .store import digest, key, now
 def files(task):
     patterns=("成品/*","试题.md","审题单.md","讲评稿.md","设计.json","问题单.json","改动.json","原稿.*",
               "图/*.json","图/*.png","图/*.jpeg","图/*.jpg","盲做/题面.md","盲做/已交答卷.json","看图.json","审题.json")
+    if task["任务"]=="配图": patterns+=("图/*.svg",)
     return sorted(set(f for f in task.files(*patterns) if not re.search(r"\.(?:旧图|待改|tmp)\.",f)) | set(task.get("试做材料",{})))
 
 

@@ -134,8 +134,8 @@ def tube_furnace(cv,it,x,y):
     for s in (-1,1):
         p.line([(-half-8,s*h),(half+8,s*h)])
         a=s*(half+6.8)
-        p.hatch([(a,-h+.4),(a,h-.4),(a+s*6.6,h-.4),(a+s*6.6,-h+.4)],step=1.16,edge=.55)
-        p.hatch([(s*half,-h),(s*half,h),(s*(half+4.6),h),(s*(half+4.6),-h)],
+        p.rubber([(a,-h+.4),(a,h-.4),(a+s*6.6,h-.4),(a+s*6.6,-h+.4)],step=1.16,edge=.55)
+        p.rubber([(s*half,-h),(s*half,h),(s*(half+4.6),h),(s*(half+4.6),-h)],
                 step=1.16,edge=.56,dz=.18)
         # 玻管插入端有端面，外接段从塞子外缘起。
         p.shape([(s*(half-4.6),-1.68),(s*half,-1.68),(s*half,1.68),(s*(half-4.6),1.68)],dz=.28,lw=.46)
@@ -157,7 +157,7 @@ def hard_tube(cv,it,x,y):
     a=length/2
     for s in (-1,1):
         p.line([(-a,s*7.5),(a,s*7.5)])
-        p.hatch([(s*(a-4),-6.9),(s*(a-4),6.9),(s*(a+5),8.1),(s*(a+5),-8.1)],step=1.7)
+        p.rubber([(s*(a-4),-6.9),(s*(a-4),6.9),(s*(a+5),8.1),(s*(a+5),-8.1)],step=1.7)
         p.tube([(s*(a-9),0),(s*(a+15),0)])
     ports={"left":p.port(-a-15,0,(-1,0)), "right":p.port(a+15,0,(1,0)), "bottom":p.port(0,-7.5,(0,-1))}
     if it.get("solid",True):

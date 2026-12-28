@@ -20,10 +20,59 @@ def rdkit_needed(data):
     return isinstance(data,list) and any(rdkit_needed(v) for v in data)
 
 
+def starter(subject):
+    """只在整句能按图册或结构名称表还原时直接制图，不能吞掉附加条件。"""
+    from nbdraw import labcatalog as lab
+    s = re.sub(r"\s+", "", subject).strip("。！!？?，,")
+    s = re.sub(r"^(?:(?:一?[套支个张幅件只根]|一台|台(?!式))|(?:标准|常规|普通的|完整|清晰|高清|黑白|(?:用于)?试卷用?|教材用|考试用)的?)+", "", s)
+    s = re.sub(r"(?:，|,)?(?:请)?(?:给我|输出|导出|生成|保存为|格式为)?(?:PNG|SVG|JSON)(?:[、+和与,/，](?:PNG|SVG|JSON))*$", "", s, flags=re.I)
+    s = re.sub(r"[,，]?(?:用在|用于|放在|供)(?:高[一二三123])?(?:化学)?(?:试卷|试题|第\d+题)(?:上|中|使用)?$", "", s)
+    s = re.sub(r"[,，]?(?:黑白线稿|黑白线条图|黑白版|黑白图)$", "", s)
+    s = re.sub(r"的?(?:黑白)?(?:示意图|线稿图?|装置图|仪器图|原理图|实物图|结构图|图)$", "", s)
+    s = re.sub(r"^(?:试卷)?第[0-9一二三四五六七八九十]+题(?:中|里)?的?", "", s)
+    s = re.sub(r"^(?:这道题|这份卷子|该题|本题)(?:中|里)?的", "", s)
+    words = (s, re.sub(r"的?(?:实验)?装置图?$", "", s))
+    for word in words:
+        name = lab.resolve(word)
+        if name in lab.CATALOG:
+            return name,lab.preset(name)
+    # 蒸馏装置可直接给无文字版，保留仪器、液面和导管。
+    if re.fullmatch(r"(?:常压|简单)?蒸馏(?:实验)?(?:装置)?图?[,，]?(?:无字(?:版)?|(?:不要|不用|去掉|不加|无)(?:文字|文字标注|标注|标签|图例))",s):
+        return "蒸馏",dict(type="apparatus",成套="蒸馏",标水向=False)
+    # 蒸馏的常用明确设置。其余规格直接交绘图步骤，不套用不相符的默认图。
+    m = re.fullmatch(r"(?:(电热套|酒精灯)(?:加热)?的?)?(?:简单|常压)?蒸馏(?:实验)?(?:装置)?(?:示意)?图?"
+                     r"(?:[，,]?(?:用|使用)(电热套|酒精灯)(?:加热)?)?"
+                     r"(?:[，,]?(标出|标明|标注|显示|不标|不标注|不显示)(?:冷却)?水(?:流方向|流向|进出方向|的进出方向|的流向))?",s)
+    if m and not (m[1] and m[2]):
+        data=lab.preset("蒸馏")
+        if m[1] or m[2]: data["加热"]=m[1] or m[2]
+        if m[3]: data["标水向"]=not m[3].startswith("不")
+        return "蒸馏",data
+    m = re.fullmatch(r"(?:竖直的?)?((?:球形|直形|蛇形)冷凝管)(?:图)?[，,]?(?:两个|两|上下两个)?水口(?:均|都)?(?:在|朝|向)(左|右)(?:边|侧)?",s)
+    if m:
+        data=lab.preset(m[1])
+        data["items"][0].update(same_side=True,water_side=1 if m[2]=="右" else -1)
+        return m[1],data
+    if re.search(r"对照|并排", s):
+        parts=re.split(r"[、和与及]",re.sub(r"的?(?:对照|并排)(?:图)?$", "",s))
+        names=[lab.resolve(x) for x in parts]
+        if 2<=len(set(names))==len(names)<=6 and all(n in lab.CATALOG and '成套' not in lab.CATALOG[n][1] for n in names):
+            return "仪器对照",dict(type="apparatus",对照=names)
+    name = re.sub(r"的?(?:分子结构|键线式|结构式|结构)$", "", s)
+    if name and len(name)<=48:
+        import csv
+        path=os.path.join(os.path.dirname(__file__),"..","..","assets","data","molecules.csv")
+        with open(path,encoding="utf-8",newline="") as fh:
+            for row in csv.DictReader(fh):
+                if name.replace(",","_").replace("，","_") in row["名称"].split("|"):
+                    return name,dict(type="structure",mols=[{"名称":name,"分子式":row["分子式"]}])
+    return None
+
+
 def requests_apparatus(request):
     """只识别明确要求画仪器的分句。别处的“不要答案”等不应取消实物配图要求。"""
     command=r"(?:绘制|绘出|画出|画|补上|配上|配一张|配图|需要|提供|附上|重绘|给出)"
-    picture=r"(?:(?:实验|制气|洗气|回流|分馏|抽滤|排水集气|蒸馏|管式炉|滴定|过滤|索氏提取)装置图|仪器(?:对照|辨认|识别|实物|线稿)?图|(?:球形冷凝管|直形冷凝管|蛇形冷凝管|洗气瓶|量筒|滴定管|温度计|恒压滴液漏斗|三颈烧瓶)(?:读数图|实物图|结构图|线稿|图|$))"
+    picture=r"(?:(?:实验|制气|洗气|回流|分馏|抽滤|排水集气|蒸馏|管式炉|滴定|过滤|索氏提取)装置(?:图)?|仪器(?:对照|辨认|识别|实物|线稿)?图|(?:球形冷凝管|直形冷凝管|蛇形冷凝管|洗气瓶|量筒|滴定管|温度计|恒压滴液漏斗|三颈烧瓶)(?:读数图|实物图|结构图|线稿|图|$))"
     for part in re.split(r"[，。！？；,;\n]",request):
         if re.search(r"(?:不用|不必|不要|不需|不再|无须|无需|免去|禁止|别|不).{0,4}"+command,part):
             continue
@@ -55,6 +104,23 @@ def current(task):
                 out.extend(f for f in outputs(name,d).values() if f)
         except (Stop,ValueError,TypeError): continue
     return list(dict.fromkeys(out))
+
+
+def deliverables(task):
+    """配图交付清单。只附当前成图对应的说明书和经过核对的分组矢量文件。"""
+    result=[]
+    for name in specs(task):
+        try:
+            data=load_json(task.path(name))
+            if not isinstance(data,dict) or not fresh(task,name,data): continue
+            for f in dict.fromkeys(outputs(name,data).values()):
+                if not f: continue
+                result.append(f)
+                # fresh 已按 PNG 记录验证装置 SVG。不能带上旧任务的同名 SVG。
+                if data.get("type")=="apparatus": result.append(os.path.splitext(f)[0]+".svg")
+            result.append(name)
+        except (Stop,ValueError,TypeError): continue
+    return list(dict.fromkeys(result))
 
 
 def fresh(task, name, data):

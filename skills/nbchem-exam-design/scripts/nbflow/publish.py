@@ -31,8 +31,8 @@ def valid(path):
 
 def active(t):
     if t["任务"]=="配图":
-        from .figures import current
-        return current(t)
+        from .figures import deliverables
+        return deliverables(t)
     return [n for n,h in t.get("排版",{}).get("成品",{}).items() if store.digest(t.path(n))==h]
 
 

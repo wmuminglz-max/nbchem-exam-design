@@ -103,7 +103,7 @@ def hofmann(cv,it,x,y):
             if it.get("numbers",True):cv.text(x+a+s*9.52,y+94-2.64*i,str(i),6.72,ha="left" if s==1 else "right",fixed=True,over=True)
         q.tube([(0,104),(0,121)],w=3.3,dz=.13)
         valve(q,109.7)
-        q.hatch([(-6.7,8.4),(-7.85,0),(7.85,0),(6.7,8.4)],step=1.66,dz=.45)
+        q.rubber([(-6.7,8.4),(-7.85,0),(7.85,0),(6.7,8.4)],step=1.66,dz=.45)
         q.rim(0,5,7.45,1.51,.68)
         q.line([(0,-7.1),(0,12)],lw=.97,dz=.79)
         q.shape([(-1.35,10),(-1.35,20.8),(1.35,20.8),(1.35,10)],dz=.81)

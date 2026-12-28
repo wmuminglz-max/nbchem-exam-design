@@ -33,6 +33,104 @@ class Lab(unittest.TestCase):
     def pic(self,**spec):
         return draw.render(dict(type="apparatus",**spec),str(self.dir/'图.svg'))
 
+    def _seal_view(self, items, box, tubes=None):
+        """固定物理坐标，直接比较塞面墨迹。画布自动裁边不影响比较。"""
+        from matplotlib.backends.backend_agg import FigureCanvasAgg
+        from copy import deepcopy
+        with patch.object(A.LabCanvas, "save", return_value=(1,1)):
+            result = self.pic(items=deepcopy(items), tubes=deepcopy(tubes or []))
+        self.assertFalse(result[2])
+        cv = Canvas.LAST
+        x,y,w,h = box
+        cv.ax.set_xlim(x,x+w)
+        cv.ax.set_ylim(y,y+h)
+        cv.fig.set_size_inches(w/72,h/72)
+        cv.fig.set_dpi(720)
+        for artist in cv.ax.get_children():
+            artist.set_snap(False)
+        canvas = FigureCanvasAgg(cv.fig)
+        canvas.draw()
+        img = np.asarray(canvas.buffer_rgba())[:,:,0].copy()
+        plt.close(cv.fig)
+        return img
+
+    def test_stopper_long_short_opaque(self):
+        for n in (1,2,3,4):
+            with self.subTest(holes=n):
+                def view(tube):
+                    ts = {f"t{i}": ("long" if i%2==0 else "short") if tube else "hole" for i in range(n)}
+                    return self._seal_view([dict(kind="gas_bottle",tubes=ts,nw=12)],(-10,46,20,18))
+                plain,piped = view(False),view(True)
+                np.testing.assert_array_equal(piped[60:140],plain[60:140])
+                self.assertGreater(np.sum(plain[60:140]<128),1000)
+                for band in (slice(0,50),slice(150,180)):
+                    self.assertGreater(np.sum(piped[band]!=plain[band]),100)
+
+    def test_stopper_into_after_assembly(self):
+        items=[dict(kind="gas_bottle",id="a",x=0),dict(kind="gas_bottle",id="b",x=80,tubes={"in":"hole"})]
+        tubes=[{"from":"a.out","to":"b.in","into":21,"h":81}]
+        area=(73,44,14,20)
+        plain=self._seal_view(items,area)
+        piped=self._seal_view(items,area,tubes)
+        np.testing.assert_array_equal(piped[60:140],plain[60:140])
+        self.assertGreater(np.sum(plain[160:]!=piped[160:]),100)
+        self.assertFalse(self.pic(items=items,tubes=tubes,notes=[dict(at=[75,43],to=[-16,-10],text="甲")])[2])
+        names=[g.get('data-name') for g in ET.parse(self.dir/'图.svg').findall('.//{*}g[@data-name]')]
+        mask=names.index('b · gas_bottle · 橡皮塞')
+        self.assertLess(names.index('导管 1'),mask)
+        self.assertLess(mask,names.index('引线 1'))
+
+    def test_stopper_thermometer_on_flask(self):
+        items=[dict(id='f',kind='round_flask',stopper=True)]
+        box=(-5,63,10,19)
+        plain=self._seal_view(items,box)
+        inserted=self._seal_view(items+[dict(kind="thermometer",on="f.top",joint=False)],box)
+        np.testing.assert_array_equal(plain[80:150],inserted[80:150])
+        self.assertGreater(np.sum(plain[:50]!=inserted[:50]),120)
+        self.assertGreater(np.sum(plain[165:]!=inserted[165:]),100)
+
+    def test_stopper_tilted_test_tube(self):
+        for angle in (0,38,97,-32):
+            with self.subTest(angle=angle):
+                theta=np.deg2rad(angle)
+                x,y=67*np.sin(theta),67*np.cos(theta)
+                def draw_tube(slot):
+                    return self._seal_view([dict(kind="test_tube",angle=angle,tubes={"in":slot})],(x-2,y-2,4,4))
+                plain=draw_tube("hole")
+                self.assertGreater(np.sum(plain<128),60)
+                np.testing.assert_array_equal(plain,draw_tube("short"))
+
+    def test_stopper_horizontal_tube(self):
+        for s in (-1,1):
+            # 管轴上下 1.5 磅处原来有贯穿整个塞面的两条管壁。
+            im=self._seal_view([dict(kind="hard_tube",x=0,y=0)],(s*46.5-3,4.5,6,6))
+            self.assertGreater(np.sum(im<150),200)
+            self.assertLess(np.max(np.mean(im<150,axis=1)),.55)
+
+    def test_stopper_unused_hole_is_visible(self):
+        def view(n,tubes=None):
+            return self._seal_view([dict(kind="plug",holes=n,id="p")],(-10,-2,20,9),tubes)
+        solid=view(0)
+        for n in (1,2,3):
+            with self.subTest(n=n):
+                unused=view(n)
+                first=round((10-(n-1)*11*.32)*10)
+                occupied=view(n,[{"from":"p.hole1","open":"right"}])
+                self.assertGreater(np.sum(unused!=solid),300)
+                np.testing.assert_array_equal(occupied[:,first-15:first+15],solid[:,first-15:first+15])
+                np.testing.assert_array_equal(occupied[:,first+30:],unused[:,first+30:])
+
+    def test_stopper_opt_out(self):
+        def view(stopper):
+            return self._seal_view([dict(kind="gas_bottle",stopper=stopper,tubes={"in":"long"})],(-.7,54.2,1.4,3))
+        self.assertTrue(np.all(view(False)==255))
+        self.assertGreater(np.sum(view(True)<150),30)
+
+    def test_stopper_aliases(self):
+        for a,b in [("橡皮塞","实心塞"),("单孔橡皮塞","单孔塞"),("双孔橡皮塞","双孔塞"),("三孔橡皮塞","三孔塞")]:
+            self.assertEqual(L.preset(a),L.preset(b))
+            self.assertTrue(any(b in entry for entry in L.lookup(a)))
+
     def test_only_one_meniscus(self):
         from nbdraw.labmeasure import meniscus
         for kind, height in (("凹", 10), ("凸", 4), ("平", 7)):

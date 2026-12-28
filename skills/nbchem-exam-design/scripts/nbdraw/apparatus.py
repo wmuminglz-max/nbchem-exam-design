@@ -83,7 +83,7 @@ def bath(cv, it, x, y, W=36, H=30):
 def drying_tube(cv, it, x, y):
     """球形干燥管（横放）：原点为中心。"""
     p = Pen(cv, x, y, ang=it.get("angle", 0)); p.tube([(-34, 0), (-10.1, 0)], dz=.36); a = [(10.5 * math.cos(t), 10.5 * math.sin(t)) for t in np.linspace(.62, 2 * math.pi - .62, 60)]
-    clip = p.shape([(28, 6.1)] + a + [(28, -6.1)], open_top=True); p.dots(clip, (-10, -10, 24, 10), 150, r=1.4, fill="white"); p.hatch([(26,-5.4),(26,5.4),(33,6.6),(33,-6.6)],step=1.6,dz=.8); p.tube([(24, 0), (42, 0)])
+    clip = p.shape([(28, 6.1)] + a + [(28, -6.1)], open_top=True); p.dots(clip, (-10, -10, 24, 10), 150, r=1.4, fill="white"); p.rubber([(26,-5.4),(26,5.4),(33,6.6),(33,-6.6)],step=1.6,dz=.8); p.tube([(24, 0), (42, 0)])
     return {"left": (p.g((-34, 0)), p.d((-1, 0))), "right": (p.g((42, 0)), p.d((1, 0)))}, 40
 
 
@@ -419,8 +419,12 @@ def draw_apparatus(spec, out):
         if not isinstance(ref,str) or "." not in ref: raise ValueError("接口用 编号.端口 表示，例如 w.in")
         if ref in occupied: raise ValueError(f"端口 {ref} 被重复占用，分支请用三通 tee")
         occupied.add(ref)
+    # 单件图仍随器身成组，组合图的塞面在所有接管之后、题注之前绘制。
+    seals = []
+    assembled = len(spec["items"]) > 1 or bool(spec.get("tubes"))
     for k,it in enumerate(spec["items"]):
         before=set(cv.ax.get_children())
+        cv.stopper_faces = [] if assembled else None
         kind = it["kind"]; iid = it.get("id", chr(97 + k))
         if iid in ports: raise ValueError(f"仪器 id {iid} 重复，请为每一件取独立编号")
         if not isinstance(iid,str) or not iid.strip() or "." in iid or any(ord(c)<32 for c in iid): raise ValueError("id 应为非空文字且不包含点号")
@@ -475,6 +479,8 @@ def draw_apparatus(spec, out):
             elif ht and ht != "none": raise ValueError("heat 可用：burner bath mantle stirrer")
         pr, half = KINDS[kind](cv, it, x, y); ports[iid] = pr
         labsvg.tag(cv,before,f"{iid} · {kind}")
+        if cv.stopper_faces:
+            seals.append((iid, kind, cv.stopper_faces))
         if "on" not in it:
             r = x + (it.get("L", 66) + 18 if kind == "test_tube" and it.get("angle", 0) > 45 else max(half, 31 if it.get("heat") in ("mantle", "stirrer") else 37 if it.get("heat") == "bath" else 0)); X = r if X is None else max(X, r)
         if it.get("label") or it.get("content"): foot.append((x + it.get("label_dx", 0), it, y))
@@ -522,6 +528,12 @@ def draw_apparatus(spec, out):
             else: cv.arrow(b, a)
             if t.get("text"): cv.text(b[0] + s * 3, e[1], t["text"], fs, ha="left" if s > 0 else "right")
         labsvg.tag(cv,before,("导线 " if t.get("wire") else "导管 ")+str(i+1))
+    for iid, kind, faces in seals:
+        before=set(cv.ax.get_children())
+        taken={ref.split(".",1)[1] for ref in occupied if ref.startswith(iid+".")}
+        for face in faces:
+            face(taken)
+        labsvg.tag(cv,before,f"{iid} · {kind} · 橡皮塞")
     before=set(cv.ax.get_children())
     base = (cv.b[1] if "对照" in spec else min([0,cv.b[1]] + [y for *_, y in foot])) - 7
     for x, it, _ in foot:
