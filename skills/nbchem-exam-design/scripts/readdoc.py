@@ -54,8 +54,52 @@ def _run(r):
     return out
 
 
+def _editable(obj):
+    """读回支持的数学对象，保留根号边界、分子分母、次数和单位。其他 Word 结构沿用原读法。"""
+    from nbflow import math_expr as mx
+    from nbflow.math_check import math_object
+    if not math_object(obj): return ""
+
+    def emit(node):
+        if node is None: raise ValueError
+        tag=node.tag.removeprefix(M)
+        def arg(key): return emit(node.find(M+key))
+        if tag=="r":
+            value="".join(x.text or "" for x in node.findall(M+"t"))
+            if not value.strip(): return r"\," if value else ""
+            if re.search(r"[\\{}$]",value): raise ValueError
+            if node.find(M+"rPr/"+M+"nor") is not None: return r"\mathrm{"+value+"}"
+            style=node.find(M+"rPr/"+M+"sty")
+            if style is not None and style.get(M+"val") in ("i","bi"): return r"\mathit{"+value+"}"
+            return value
+        if tag=="f": return r"\frac{"+arg("num")+"}{"+arg("den")+"}"
+        if tag=="rad":
+            degree=arg("deg") if node.find(M+"deg") is not None else ""
+            return r"\sqrt"+("["+degree+"]" if degree else "")+"{"+arg("e")+"}"
+        if tag in ("sSup","sSub","sSubSup"):
+            base="{"+arg("e")+"}"
+            if tag!="sSup": base+="_{"+arg("sub")+"}"
+            if tag!="sSub": base+="^{"+arg("sup")+"}"
+            return base
+        if tag=="d" and len(node.findall(M+"e"))==1:
+            if any(node.find(M+"dPr/"+M+n) is not None for n in ("begChr","endChr")): raise ValueError
+            return "("+arg("e")+")"
+        if tag in ("oMath","num","den","e","deg","sup","sub"):
+            return "".join(emit(x) for x in node if not x.tag.endswith("Pr"))
+        raise ValueError
+
+    try:
+        text=emit(obj)
+        mx.parse(text)
+        return "$"+text+"$"
+    except (ValueError,RecursionError): return ""
+
+
 def _math(e):
     t = e.tag
+    if t == M + "oMath":
+        formula = _editable(e)
+        if formula: return formula
     if t == M + "t": return e.text or ""
     def g(n): x = e.find(M + n); return _math(x) if x is not None else ""
     if t in (M + "limUpp", M + "limLow"):
@@ -75,7 +119,7 @@ def _math(e):
         pr = e.find(M + "dPr"); b = pr.find(M + "begChr") if pr is not None else None; c = pr.find(M + "endChr") if pr is not None else None
         return ("(" if b is None else b.get(M + "val") or "") + ",".join(_math(x) for x in e.findall(M + "e")) + (")" if c is None else c.get(M + "val") or "")
     if t == M + "sPre": return g("e")
-    if t == M + "rad": return f"√({g('e')})"
+    if t == M + "rad": return (f"√[{g('deg')}]" if g("deg") else "√")+f"({g('e')})"
     if t == M + "groupChr": c = e.find(f"{M}groupChrPr/{M}chr"); return (c.get(M + "val") if c is not None else "=") + "[" + g("e") + "]"
     return "".join(_math(c) for c in e if not c.tag.endswith("Pr"))
 
@@ -110,7 +154,8 @@ def _para(p):
         elif c.tag.startswith(M): out += _math(c)
         elif c.tag.endswith("AlternateContent"): out += _reversible(c) or "[图]"
         elif c.tag in (W + "hyperlink", W + "ins", W + "smartTag", W + "sdt", W + "sdtContent"): out += _para(c)
-    return out.replace("}_{", "")            # 合并被拆成多段的下标
+    # 只合并普通化学式中拆成多段的下标，数学式中的 }_{ 是基字与下标的边界。
+    return re.sub(r"\$[^$\n]+\$|}_\{",lambda m: m[0] if m[0].startswith("$") else "",out)
 
 
 def _body(b):
@@ -192,6 +237,7 @@ def _page(p):
 
 
 def read(path):
+    path=str(path)
     low = path.lower()
     if low.endswith(".docx"):
         with zipfile.ZipFile(path) as z: return "\n".join(_body(ET.fromstring(z.read("word/document.xml")).find(W + "body")))

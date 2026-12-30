@@ -179,6 +179,8 @@ def same_review(quote):
 def extract(text, F, kind, start=1):
     """原话 + 已识别的字段 → 台账条目。"""
     C, used = [], []
+    def preserve(phrase):
+        return F.get("仅排版") and re.fullmatch(r"(?:原题|原稿|题文|答案|题干|原文|内容|题图|解析|和|与|、)+(?:均|全部|都|一律|保持)?(?:不要改|不改动?|不动|不变|保留|原样)[。！]?",phrase)
     # 去掉调用入口的前缀，完整原话仍单独保存在任务里。避免要求在试题中引用技能名。
     text=re.sub(r"^\s*(?:请(?:你)?\s*)?(?:(?:调用|使用|启用|用|按|根据)\s*)?[$/]?nbchem-exam-design(?:\s*(?:skill|技能))?[\s，,。:：]*","",text,flags=re.I)
     text=re.sub(r"^\s*(?:请|用|使用|调用|启用|按|根据|\s)*(?:NBchem[ -]?)?v?\d+\.\d+(?:\.\d+)?\s*(?:skills?|技能)[，,。:：\s]*","",text,flags=re.I)
@@ -190,6 +192,9 @@ def extract(text, F, kind, start=1):
     local = [v for v in S if "（" in v or v=="末问"]
     def add(k, v, raw, how="程序"): C.append(dict(编号=f"C{start + len(C)}", 类=k, 值=v, 原话=raw, 核法=how))
     if exam:
+        from . import editions
+        for row in editions.constraints(text,F.get("用途") or ""):
+            C.append(dict(编号=f"C{start+len(C)}",**row))
         structured=bool(F.get("按语义整理") or F.get("分值安排"))
         from .allocation import clean,current
         effective=current(text) if structured and F.get("题型分组") else text
@@ -269,6 +274,8 @@ def extract(text, F, kind, start=1):
     for w in (() if kind=="配图" else ("Word", "PDF")):
         if re.search(w if w == "PDF" else r"word|docx", text, re.I): add("交付", w, w)
     for quote in F.get("补充要求",[]):
+        if preserve(quote): continue  # “改动”检查逐字逐图对照原稿，不用在试题上印这句话。
+        if exam and editions.handled(quote,C): continue
         delivery=delivery_formats(quote)
         if delivery and {"学生版教师版分开",*delivery}<={x["值"] for x in C if x["类"]=="交付"}: continue
         if exam and not F.get("仅排版") and same_review(quote):
@@ -294,6 +301,9 @@ def extract(text, F, kind, start=1):
     for cl in (() if F.get("按语义整理") else re.split(r"[，,。；;！!？?\n]", text)):
         s = cl.strip()
         if not s or not re.search(MARK, s): continue
+        if preserve(s): continue
+        if exam and editions.handled(s,C): continue
+        if exam and re.fullmatch(r"(?:也|并)?(?:未|没有|不)(?:要求|需要)(?:只|仅)(?:给|提供|列出)?(?:简答|答案)",s): continue
         from . import intent,sources
         if re.fullmatch(r"(?:包括|包含|涉及|分为)(?:以下|下面)?[一二三四五六七八九十两0-9]+个(?:方面|部分|要点|考点)|(?:我|我们)?(?:之前|上次|以前|先前)(?:也|还)?(?:有过|做过|做了|有|整理过)(?:一些|一份|相关)?(?:整理|资料|练习|作业)?|(?:但是|不过|但)?(?:是)?给(?:你们|他们|我们)?高[一二三123](?:的时候|时)?用的|(?:马上|就|快|要)*(?:元旦|春节|五一|国庆)?(?:要)?放假了?|(?:我|我们)(?:手上|这边)?还?有(?:好)?几(?:样|件|个)(?:事|活|工作)(?:情)?(?:要干|要做|要忙)?",s): continue
         if re.search(intent.HOLD,s) or re.fullmatch(sources.LIMIT_NET,s) or re.fullmatch(sources.NO_LIT,s): continue
@@ -367,6 +377,9 @@ def evaluate(task, doc, need, extra):
 
 def _one(task, c, doc, need, extra):
     k, v = c["类"], c["值"]
+    if k in ("页数","拼版","教师内容"):
+        from . import editions
+        return editions.verify(task,c,extra.get("成品",[]))
     # 已开始的任务也按真实文件清单核对纯交付句，避免要求在卷面写出文件名或格式。
     if k=="其他" and (formats:=delivery_formats(v)):
         missing=[label+fmt for label in ("学生版","教师版") for fmt in formats

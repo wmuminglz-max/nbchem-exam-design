@@ -50,7 +50,7 @@ TOPICS = [   # (关键词, 范围名, 册, 章)；只收不易误认的说法
 TYPES = [("说理题", r"说理|简答|解释原因|原因分析"), ("压轴题", r"压轴"), ("单选", r"单选|(?<!非)选择题"), ("多选", r"多选|不定项"),
          ("非选择大题", r"大题|非选择|综合题|主观题"), ("实验题", r"实验题|实验探究"), ("计算题", r"计算题"),
          ("有机推断题", r"有机推断|推断题"), ("工艺流程题", r"工艺流程题|流程题"), ("填空题", r"填空")]
-USES = [("课后作业", r"作业|课后"), ("课堂练习", r"课堂|课上|随堂|上课用"), ("校本周练",r"校本周练"), ("周练",r"(?<!校本)周练"), ("周测",r"周测"), ("单元测验", r"单元测|小测|测验"),
+USES = [("课后作业", r"作业|课后"), ("课堂学案", r"(?:课堂|导)?学案"), ("课堂练习", r"课堂(?!学案)|课上|随堂|上课用"), ("校本周练",r"校本周练"), ("周练",r"(?<!校本)周练"), ("周测",r"周测"), ("单元测验", r"单元测|小测|测验"),
         ("月考", r"月考"), ("期中考试", r"期中"), ("期末考试", r"期末"), ("联考", r"联考"),
         ("选考模拟", r"模拟|押题|适应性"), ("复习讲义", r"二轮|一轮|三轮|复习|讲义"), ("竞赛启蒙", r"竞赛"), ("课件", r"课件|PPT|ppt")]
 PROV = r"北京|天津|上海|重庆|河北|山西|辽宁|吉林|黑龙江|江苏|安徽|福建|江西|山东|河南|湖北|湖南|广东|广西|海南|四川|贵州|云南|陕西|甘肃|青海|宁夏|新疆|内蒙古|西藏"
@@ -95,6 +95,9 @@ _EXAM_ACTION = (
 )
 
 
+WORKSHEET = r"(?:出|制作|做|布置|生成|给我|命制|编写|设计|来)(?:一|1)?(?:份|套|张|次)?[^，,。；;\n画绘]{0,24}(?<!用于)(?<!供)(?:作业|学案)(?!用的|上用的|用图|配图|插图|中的图|的图)"
+
+
 def drawing_target(text):
     """None 表示没有单独要图；空串表示只说了画图；其余保留对象和附加要求。"""
     t = re.sub(r"\s+", "", text).strip("。！!？?，,；;")
@@ -114,7 +117,7 @@ def drawing_target(text):
     clean = re.sub(r"(?:(?:这份|该)?试卷)?第[0-9一二三四五六七八九十]+题(?:中|里)?的?", "", clean)
     clean = re.sub(r"(?:试卷|考卷|试题|试卷中|题目)用的?", "", clean)
     clean = re.sub(r"(?:(?:作为|用于|用作|供|放在|用在)(?:高[一二三123]|高考|选考)?(?:化学)?(?:试卷|选考试卷|考卷)(?:插图|中|上)?|给学生做题用|这道题的)", "", clean)
-    if re.search(_EXAM_ACTION, clean) or re.search(LIT, clean):
+    if re.search(_EXAM_ACTION, clean) or re.search(LIT, clean) or re.search(WORKSHEET,clean):
         return None
     if re.search(r"审查|审校|挑错|勘误|找错|校对|有没有(?:错|问题)|只改|只动|修改意见|给出解析|写一份解析|补齐答案",clean):
         return None
@@ -376,11 +379,12 @@ def _classify(text,t,files,F,target):
     if _layout_only(t):
         task="解析"
         F["仅排版"]=True
-    elif re.search(r"讲评|考后分析|成绩分析|得分率|小分|作答数据", t): task = "讲评"
+    elif re.search(r"讲评(?!建议)|考后分析|成绩分析|得分率|小分|作答数据", t): task = "讲评"
     elif re.search(r"只审|仅审|只点评|仅点评|只提(?:出)?(?:修改)?(?:意见|建议)",t): task = "审题"
     elif target is not None: task = "配图"
     elif re.search(r"只改|只动|仅改|仅动|只许改|只允许改",t):
         task = ("组卷" if re.search("组卷|试卷|套卷",t) else "命题") if re.search(NEW_ACTION,positive_actions(t)) else "改题"
+    elif re.search(WORKSHEET,t) and not re.search(r"原[题卷稿]|改编|改写|这份|组卷|试卷|专题|只审",t) and not re.search(LIT,t): task="命题"
     elif re.search(r"解析|评分细则|评分标准|参考答案",t) and re.search(r"(?:写出|给出|补全|写一份|补充|补齐|只要|请给|生成).{0,12}(?:解析|参考答案|评分细则|评分标准)|出一下.{0,10}(?:答案|解析|细则)|别改题|不要改题",t) and not re.search(r"(?:出|编|命制|设计|改编|给我|生成|写)一?[道份套]|审|找错|改[成为]",t): task = "解析"
     elif re.search(r"不要改(?:题|动|原)|不修改", t) and not re.search(r"修改第|优化|改写|改成|重写|精简|缩短",t): task = "审题"
     elif re.search(r"修改意见|修改建议|提.{0,4}意见", t): task = "改题" if re.search(r"不(?:是)?(?:很|太)?满意|只改|重[做设写]|改[成为短]", t) else "审题"
@@ -391,7 +395,7 @@ def _classify(text,t,files,F,target):
     elif re.search(LIT, re.sub(sources.NO_LIT,"",t)): task = "文献改题"
     elif re.search(r"修改|改一下|改改|改成|改为|改写|改[得的]?(简单|容易|难|短|长)|调整.{0,4}难度|润色|改编这道|改这道", t) and not re.search(r"出.{0,4}题", t): task = "改题"
     elif re.search(r"解析|评分细则|评分标准|参考答案", t) and not re.search(r"出|命|编", t) and not re.search(r"来(?:一|几|两|三|[0-9]|个|道|点)", t): task = "解析"
-    elif re.search(r"重画.{0,8}图|图.{0,4}重画", t) or not re.search(r"题|卷|单选|多选|填空", t) and re.search(r"画|图|绘", t) and not re.search(NOFIG,t): task = "配图"
+    elif re.search(r"重画.{0,8}图|图.{0,4}重画", t) or not re.search(r"题|卷|单选|多选|填空|作业|学案", t) and re.search(r"画|图|绘", t) and not re.search(NOFIG,t): task = "配图"
     else: task = "命题"
     if task=="改题" and not files and re.search(r"(?:题量|题数|[十百一二三四五六七八九两0-9]+(?:道|个|题))\s*改[成为]",t) and not re.search(r"只改|仅改|限改|原题|改写|改编|[第]\s*\d+\s*题",t):
         task="组卷"
@@ -438,6 +442,7 @@ def _details(text,files,structured,supplied):
         if re.match(sources.LIMIT_NET,m[0]) or re.match(sources.NO_LIT,m[0]): continue
         if re.search(soft, seg) and not re.search(r"晶|配|有机|电|平衡|实验|计算题", seg): continue
         if re.match(NEW_ACTION,seg) or re.match(NOFIG,m.group(0)): continue
+        if re.match(r"(?:把|给)?(?:教师[版卷]|学生[版卷]|(?:只|仅)给答案|限(?:制)?[^，。]{0,6}(?:页|面)|(?:做成)?(?:课堂)?学案|(?:做成)?(?:课后)?作业|例题讲解|易错提示)",seg): continue
         if re.match(r"再?(?:动|改|变|碰|配?图|画|解析|答案|细则|抄|照|写|重复|拆|问|出现|用(?:教材|原题|真题|文字|字母|名称))", seg): continue      # “其余不要动”“不要图”不是考查范围
         items = [re.sub(r"(的?内容|部分|这块|相关|知识|方面|题目?|的)$", "", x.strip()) for x in re.split(r"和|与|、|及|或|,|，|跟", seg)]
         items = [x for x in items if x]
@@ -510,7 +515,8 @@ def _details(text,files,structured,supplied):
     if structured is None: odd += conflicts(F)
     # 题型、题量、难度、用途、卷型、教材、时长、交付、配图
     if structured is None:
-        ty = [n for n, p in TYPES if re.search(p, t)]
+        test_types=re.sub(r"(?:未|不|没有|不曾)?(?:要求)?(?:只|仅)(?:要|需|给|给出|提供)?简答(?!题)","",t)
+        ty = [n for n, p in TYPES if re.search(p, test_types)]
         if ty: F["题型"] = "、".join(ty)
         for q in re.finditer(r"(?<![第这那每0-9一二两三四五六七八九十])([0-9]+|[一二两三四五六七八九十]+)\s*(?:道|小题|个题|题)(?!型)", t):
             if re.search(r"最后|再|还|另|加|其中", t[max(0, q.start() - 3):q.start()]): continue      # “最后来一道”说的是其中一题
@@ -567,7 +573,8 @@ def _details(text,files,structured,supplied):
             elif revising(t): F["改法"] = "按原话改指定的地方，其余一字不动"
         if F.get("难度", "").startswith("基础") and "压轴" in level_text: odd.append(("难度", "既说简单又要压轴题"))
     if "用途" not in given:
-        us = [n for n, p in USES if re.search(p, t)]
+        purpose=re.sub(r"(?:不是|不要|不做|不用|无需|别)(?:做成|当作|做)?(?:课后作业|作业|课堂学案|学案)","",t)
+        us = [n for n, p in USES if re.search(p, purpose)]
         if us: F["用途"] = "、".join(us)
     if re.search(r"浙江", t): F["卷型"] = "浙江选考卷"
     elif re.search(r"全国[甲乙一二]?卷|新课标|新高考.?卷", t): F["卷型"] = "全国卷"
@@ -770,9 +777,10 @@ CONFIRM = {"题数冲突": ("按题型分项合计", "以原总数为准，按�
 
 
 def card(task, F, D, src):
+    from nbflow import editions
     allf = {**D, **{k: v for k, v in F.items() if not k.startswith("_")}}
     heading="需求卡（仅供核对，等待继续制作的明确指令）" if F.get("阶段")=="仅计划" else "需求卡（照此开工，交付时附在命题档案开头）"
-    L = [heading, f"  任务　{task}"]
+    L = [heading, f"  任务　{'仅排版' if F.get('仅排版') else task}"]
     for k in ORDER:
         if k in allf: L.append(f"  {k}　{allf[k]}" + {"原话": "", "模型整理":"　〔AI 整理〕","回答": "　〔用户回答〕", "默认": "　〔默认〕"}.get(src.get(k, "默认"), ""))
     if F.get("题型分组"):
@@ -780,8 +788,9 @@ def card(task, F, D, src):
         L.append("  分组　"+"，".join(parts))
     for name in ("总分","限改位置","文献方式","版式要求","阶段"):
         if F.get(name): L.append(f"  {name}　{F[name]}")
+    L.extend("  "+line for line in editions.descriptions(F))
     for k in [k for k in F if k.startswith("确认:")]: L.append(f"  {k[3:]}　{F[k]}　" + ("〔默认〕" if src.get(k) == "默认" else "〔用户回答〕"))
-    L.append(f"下一步：{TASKS[task]['next']}")
+    L.append("下一步　对照原稿分版排版，保留原题和已有答案" if F.get("仅排版") else f"下一步：{TASKS[task]['next']}")
     return L
 
 
@@ -871,7 +880,10 @@ def analyse(text, files=(), answers=None, sets=(), task=None, auto=False, intent
         F.pop("_哪一册", None) if "范围" in F else None
         Q = questions(task, F); ask = plan(task, F, auto, len(odd), again=True); round2 = bool(ask or odd)
         if not round2: ask, odd = [], []
-    D = defaults(task, F); A, msg = render(task, F, note, odd, ask, Q, D, auto, round2); done = not ask and not odd
+    from nbflow import editions
+    D = defaults(task, F)
+    if task in editions.PAPERS: editions.record(text,F,intent,D)
+    A, msg = render(task, F, note, odd, ask, Q, D, auto, round2); done = not ask and not odd
     J = {"任务": task, "已说清": {k: v for k, v in F.items() if not k.startswith("_")}, "提醒": note, "要确认": [v for _, v in odd],
          "可以开工": done, "要问": [], "默认": {k: v for k, v in D.items() if k not in F}, "发给用户": "\n".join(msg), "下一步": TASKS[task]["next"]}
     for n, k in enumerate(ask, 1):

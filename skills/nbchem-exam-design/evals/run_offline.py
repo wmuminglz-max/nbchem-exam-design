@@ -22,7 +22,7 @@ def snapshot():
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--full",action="store_true",help="追加实绘、原版和新增变更复算、三端试装与接力")
+    parser.add_argument("--full",action="store_true",help="追加公式实排、分版、实绘、改动复算和三端试装与接力")
     parser.add_argument("--logs",type=Path,help="另存详细输出。须为技能目录外尚不存在的新目录")
     opt=parser.parse_args()
     if not __debug__ or os.environ.get("PYTHONOPTIMIZE"):
@@ -40,6 +40,7 @@ def main():
     ]
     if opt.full:
         tasks.extend([
+            ("公式与分版",["evals/verify_math.py"],r"原生公式、可见横线与分版隔离均通过"),
             ("实际绘图",["scripts/draw.py","--selftest"],r"共 70 个样例，0 个有问题"),
             ("基础改动检测",["evals/verify_release.py",SAMPLE],r"18 组，0 组异常"),
             ("强化改动检测",["evals/verify_strength.py"],r"新增复算变更及原样 38/38"),

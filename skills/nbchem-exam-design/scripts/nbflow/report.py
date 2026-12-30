@@ -64,6 +64,9 @@ def write(task, R, draft=False, failures=()):
        f"本次运行使用 NBchem {VERSION}，{task.get('环境','通用')}，Python {sys.version.split()[0]}。记录于 {now()}。",""]
     L+=["## 核验与发卷权限","",f"- 程序核验　{state}。","- 独立复核　"+cell(approval.independence(task))+"。",
         "- 教师审定　"+cell(approval.label(task,receipt,ready))+"。只登记决定，系统不发送。",""]
+    from . import editions
+    labels=editions.report(task)
+    if labels: L+=["## 分版要求与实际页数",""]+["- "+cell(s) for s in labels]+[""]
     if R.get("教材",{}).get("状态") in (gates.OK,gates.MAN):
         L+=course.summary(task,cell)
     if task.get("逐题审查",{}).get("记录",{}).get("目标"):

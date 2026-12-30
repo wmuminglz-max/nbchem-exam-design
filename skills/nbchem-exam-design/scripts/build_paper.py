@@ -3,7 +3,7 @@
 # requires-python = ">=3.10"
 # dependencies = ["python-docx", "numpy", "matplotlib", "pillow", "rdkit"]
 # ///
-"""把标记文本排成试卷，同一份源文件同时输出 Word 和 PDF。版式按浙江选考真卷实测网格制作。
+r"""把标记文本排成试卷，同一份源文件同时输出 Word 和 PDF。版式按浙江选考真卷实测网格制作。
   python build_paper.py 试卷.md -o 试卷.docx 试卷.pdf [--style zhejiang|nbchem] [--footer "化学(选考)试题"]
   zhejiang（默认）：10 磅字、行距 19.5 磅、版心 415 磅；nbchem：五号字、左右边距 1.7 cm 的宽版心，其余相同。
   PDF 由本机 Chrome/Edge 无界面打印，与成品一致，适合检查版面；Word 供后续编辑。
@@ -14,6 +14,7 @@
 正文：  # 练习标题    ## 选择题部分（居中）    ## 一、选择题（说明……）    1．题干    A．选项（连续四行）
         （1）小问    ① 小小问    > 楷体段    @ 方程式行（“｜”后的内容右移对齐，如 ΔH、K）    --- 分页
 行内：  ce{SO4^2-} ce{CuSO4·5H2O} _{下标} ^{上标} <i>斜体</i> <b>粗体</b> <k>楷体</k> <em>着重号</em>；▲ 自动成带线的空
+数学：  $r=75\sqrt{3}\,\mathrm{pm}$　$\frac{\sqrt{3}a}{2}$　$N_{A}=6.0\times10^{23}\,\mathrm{mol}^{-1}$，图上标注写入图题
         =[高温]=   →[催化剂|△]→（“|”前后分别在线上、线下）   ⇌[浓硫酸|△]⇌
 图：    ![第16题图](a.png){cm=9}，一行可放多张；图文并排：“::: ![第13题图](a.png){cm=4}”起、“:::”止，图在右侧
 表：    Markdown 管道表格，单元格可放图片；表头行全空则省略表头
@@ -25,10 +26,11 @@ import argparse, base64, io, html, os, re, shutil, struct, subprocess, sys, temp
 from pathlib import Path
 import nbenv, stamp
 from nbflow import option_equations as oe
+from nbflow import math_expr as mathx
 
 TEACHER = False          # 正在排的是不是教师版
 STYLES = {"zhejiang": dict(size=10, pitch=19.5, lr=90, top=72, bottom=74), "nbchem": dict(size=10.5, pitch=20.5, lr=48, top=62, bottom=62)}
-IMG = re.compile(r"!\[([^\]]*)\]\(([^)]+)\)(?:\{cm=([\d.]+)\})?")
+IMG = mathx.IMAGE
 TOK = re.compile(r"(!\[[^\]]*\]\([^)]+\)(?:\{cm=[\d.]+\})?|_\{[^}]*\}|\^\{[^}]*\}|[₀-₉]+|[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻]+|</?(?:i|b|k|em|u|h)>|=\[[^\]]*\]=|→\[[^\]]*\]→|⇌\[[^\]]*\]⇌|⇌|══|▲|⟦\d+⟧)")
 SCRIPT_DIGITS = str.maketrans("₀₁₂₃₄₅₆₇₈₉⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻", "01234567890123456789+−")
 NOTE = re.compile(r"[（(](?:填|写|选填|用|保留|将|部分|不考虑|忽略|任写|任选|无机试剂|主要成分|杂质|均|列出|电负性|以)[^（）()]*(?:[（(][^（）()]*[）)][^（）()]*)*[）)]")
@@ -89,7 +91,8 @@ def auto(s):
 def tokens(s, st0=None):
     """→ [(类型, 内容, 状态)]，两种输出格式共用。"""
     st, out = dict(st0 or {}), []
-    for t in TOK.split(expand(auto(s))):
+    protected, pieces = mathx.protect(s, IMG)
+    for t in TOK.split(expand(auto(protected))):
         if not t: continue
         m = re.fullmatch(r"<(/?)(i|b|k|em|u|h)>", t)
         if m: st = {**st, m.group(2): not m.group(1)}
@@ -102,7 +105,10 @@ def tokens(s, st0=None):
         elif t == "⇌": out.append(("rev", ("", ""), st))
         elif t[0] in "=→⇌" and t[1:2] == "[": a, _, b = t[2:-2].partition("|"); out.append(({"=": "eq", "→": "arr", "⇌": "rev"}[t[0]], (a, b), st))
         elif t[:2] == "![": out.append(("img", IMG.fullmatch(t).groups(), st))
-        else: out.append(("text", t, st))
+        else:
+            for j, part in enumerate(re.split(mathx.PLACEHOLDER, t)):
+                if j % 2: out.append((*pieces[int(part)], st))
+                elif part: out.append(("text", part, st))
     for j, (k, v, st) in enumerate(out):          # 箭头两侧的空格交给版式统一处理
         if k in ("eq", "arr", "rev"):
             for q, f in ((j - 1, str.rstrip), (j + 1, str.lstrip)):
@@ -146,6 +152,7 @@ def width(s):
         return sum(1 if ord(c) > 0x2E00 else .52 for c in txt)
     for k, v, _ in layout_tokens(s):
         if k == "img": w += float(v[2] or 3) * 28.35 / 10
+        elif k == "math": w += v.width()
         elif k == "blank": w += v or 4
         elif k in ("eq", "arr", "rev"): w += max(2, .8 * max(map(lambda x: sum(1 if ord(c) > 0x2E00 else .5 for c in x), v)))
         elif k == "pair":
@@ -155,15 +162,20 @@ def width(s):
     return w
 
 
-def edition(src, teacher):
+def edition(src, teacher, *, keep_answers=False):
     """从同一份源文件取出学生版或教师版。"""
     out, only = [], None
     before_paper=True
     for l in src.split("\n"):
         s = l.strip()
-        if s in ("%t{", "%s{"): only = s[1]; continue
-        if s in ("%t}", "%s}"): only = None; continue
+        if s in ("%t{", "%s{"):
+            if only: sys.exit(f"分版区块不能嵌套，请先结束 %{only}{{")
+            only = s[1]; continue
+        if s in ("%t}", "%s}"):
+            if s[1] != only: sys.exit(f"分版标记不成对：{s}")
+            only = None; continue
         m = re.match(r"%([ts])\s+(.*)$", s); who = only or (m and m.group(1))
+        if only and m and m[1] != only: sys.exit("同一行不能同时标为学生和教师专用")
         if who and (who == "t") != teacher: continue
         if m: l = m.group(2)
         if not teacher and before_paper:
@@ -175,9 +187,9 @@ def edition(src, teacher):
         def f(m):
             a, n = m.group(1), m.group(2)
             if teacher and IMG.fullmatch(a): return a
-            if teacher: return f"<b>{a}</b>" if width(a) > 14 else f"<u>\u2002<b>{a}</b>\u2002</u>"
+            if teacher: return f"<b>{a}</b>" if width(a) > 14 or mathx.has_math(a) else f"<u>\u2002<b>{a}</b>\u2002</u>"
             return f"⟦{n}⟧" if n else "▲"
-        out.append(re.sub(r"\[\[(.+?)(?:\|\|(\d+))?\]\](?!\])", f, l))
+        out.append(l if keep_answers else re.sub(r"\[\[(.+?)(?:\|\|(\d+))?\]\](?!\])", f, l))
     if only: sys.exit(f"%{only}{{ 没有对应的 %{only}}}")
     return "\n".join(out)
 
@@ -364,13 +376,16 @@ class Html:
                            for a, style in runs)
         for k, v, st in layout_tokens(t, st0):
             if k == "text": x = re.sub(r"([，、；：])", r'<span class="hp">\1</span>', half(html.escape(v), s.z))
+            elif k == "math": x = mathx.mathml(v)
             elif k in ("sub", "sup"): x = f"<{k}>{html.escape(v)}</{k}>" if not st.get("si") else f"<{k}><i>{html.escape(v)}</i></{k}>"
             elif k == "pair":
                 base, sub, sup = v
                 x = (f'<span class="nw">{html.escape(half(base, s.z))}<span class="scripts">'
                      f'<sub>{level(sub)}</sub><sup>{level(sup)}</sup></span></span>')
             elif k == "blank": x = '<span class="u1"></span>' * v if v else '<span class="bk">▲</span>'
-            elif k == "img": x = s.img(v, cls="in")
+            elif k == "img":
+                x = s.img(v, cls="in")
+                if mathx.has_math(v[0]): x += " " + s.rich(v[0])
             else:
                 a, b = (s.rich(y) for y in v)
                 w = (oe.reversible_span(*v, s.z) / s.z if k == "rev" and any(v)
@@ -380,6 +395,7 @@ class Html:
                 if st.get(f): x = f"<{tag}>{x}</{tag.split()[0]}>"
             o += x
         # 空格线与紧跟的标点不拆开，避免“。”“，”单独落到下一行
+        o = re.sub(r'(<math\b[^>]*>(?:(?!</math>).)*</math>)([。！？])',r'<span class="nw">\1\2</span>',o)
         return re.sub(r'(<span class="(?:bk">▲|u1">)</span>)((?:</u>)?)((?:<span class="hp">)?[，。；：、,;.)](?:</span>)?)', r'<span class="nw">\1\3</span>\2', o)
 
     def inline_reaction(s, text, *, stem=False):
@@ -449,6 +465,9 @@ p:has(> .reaction){{text-align:left}}p .gap{{word-spacing:.25em}}.op>div{{min-wi
 .side{{display:flex;align-items:center;break-inside:avoid}}.sb{{flex:1;padding-right:1em}}
 table{{border-collapse:collapse;margin:4pt auto;border-top:1.3pt solid #000;border-bottom:1.3pt solid #000;line-height:16pt;break-inside:avoid}}td{{border:.5pt solid #000;padding:1.5pt 6pt;text-align:center;text-indent:0}}td:first-child{{border-left:0}}td:last-child{{border-right:0}}td.l{{text-align:left}}
 tr{{break-inside:avoid}}td:has(.scripts){{line-height:1.85em}}
+math{{font-family:"Cambria Math","STIX Two Math","Latin Modern Math",math;math-style:normal;font-size:1em;font-style:normal;white-space:nowrap}}
+math mtext{{font-family:"Times New Roman",serif;font-style:normal}}
+td:has(math){{padding-block:3pt}}p:has(mfrac),figcaption:has(mfrac){{padding-block:2pt}}
 td:has(.up:not(:empty)){{padding-top:.62em}}td:has(.dn:not(:empty)){{padding-bottom:.64em}}
 .ar{{display:inline-block;position:relative;height:1em;vertical-align:-.12em;margin:0 .4em;text-indent:0}}.ar svg{{position:absolute;left:0;top:.28em;overflow:visible}}.up,.dn{{position:absolute;left:0;right:0;text-align:center;white-space:nowrap;font-size:.8em;line-height:1}}.up{{bottom:.80em}}.dn{{top:.98em}}
 .ar.rev .up,.ar.rev .dn{{font-size:{.5*round(s.z*1.5)/s.z:.5f}em}}.ar.rev .up{{bottom:1.06em}}.ar.rev .dn{{top:1.28em}}.ar.rev .hp{{margin-right:0}}
@@ -519,6 +538,7 @@ def option_width(s, z):
             w += .5 + max(1.6 if k == "arr" else 1.5, .8 * max(width(t) for t in v))
         elif k == "blank": w += v or 4
         elif k == "img": w += float(v[2] or 3) * 28.35 / z
+        elif k == "math": w += v.width()
         else: w += advance(v) * (.61 if k in ("sub","sup") else 1.)
     return w * z
 
@@ -735,6 +755,10 @@ def to_docx(B, out, st, base, footer, fit_cache=None):
         for k, v, s in layout_tokens(t, s0):
             marked |= bool(s.get("em"))
             if k == "text": run(p, v, s, size)
+            elif k == "math":
+                mathx.omml(p._p, v, size or z, s)
+                tall = True
+                center_line(p)
             elif k == "pair": pair(p, *v, s, size)
             elif k == "sub": run(p, v, {**s, "i": s.get("si", False)}, size).font.subscript = True
             elif k == "sup": run(p, v, {**s, "i": s.get("si", False)}, size).font.superscript = True
@@ -749,7 +773,10 @@ def to_docx(B, out, st, base, footer, fit_cache=None):
                     for x in ("\u00a0"*6,"▲","\u00a0"*6): run(p,x,{**s,"u":True},size)
 
 
-            elif k == "img": pic(p, v, maxcm, True); tall = True
+            elif k == "img":
+                pic(p, v, maxcm, True)
+                if mathx.has_math(v[0]): rich(p, " "+v[0], s, size, maxcm)
+                tall = True
             else: conn(p, k, *v, s)
         if tall:
             p.paragraph_format.line_spacing_rule = LS.AT_LEAST
@@ -876,7 +903,7 @@ def to_docx(B, out, st, base, footer, fit_cache=None):
                 if section and not IMG.search(b["s"]) and not oe.reaction(b["s"]) and "<em>" not in b["s"]:
                     if section=="archive" and not b.get("q") and b.get("first")==0:
                         pf.left_indent=Pt(0)
-                    complex_line=bool(re.search(r"ce\{|\^|_\{|[↑↓]|<sup|<sub|▲",b["s"]))
+                    complex_line=p._p.find(qn("m:oMath")) is not None or bool(re.search(r"ce\{|\^|_\{|[↑↓]|<sup|<sub|▲",b["s"]))
                     # 末尾保留一小组完整的命题档案，化学排式仍按实际内容增高。
                     if section=="archive":
                         if width(b["s"])<W/z*7: pf.keep_together=True
@@ -946,7 +973,7 @@ def to_docx(B, out, st, base, footer, fit_cache=None):
                         if a+1<len(R) and (together or a==0 or a==len(R)-2):
                             p.paragraph_format.keep_with_next=True
                         p.paragraph_format.line_spacing_rule = LS.AT_LEAST
-                        paired = any(k == "pair" for k, _, _ in layout_tokens(x))
+                        paired = any(k in ("pair", "math") for k, _, _ in layout_tokens(x))
                         p.paragraph_format.line_spacing = Pt(max(pitch, 18) if paired else 16)
                         if paired or oe.reaction(x):
                             # 只给含公式的单元格留白，防止下标、向下箭头挨到横线。
@@ -975,17 +1002,36 @@ def to_docx(B, out, st, base, footer, fit_cache=None):
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); ap.add_argument("src"); ap.add_argument("-o", "--out", nargs="+", required=True); ap.add_argument("--style", choices=list(STYLES), default="zhejiang"); ap.add_argument("--footer", default="化学试题"); ap.add_argument("--edition", choices=["student", "teacher"]); a = ap.parse_args()
+    from nbflow import editions
+    from nbflow.store import Stop
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); ap.add_argument("src"); ap.add_argument("-o", "--out", nargs="+", required=True); ap.add_argument("--style", choices=list(STYLES), default="zhejiang"); ap.add_argument("--footer", default="化学试题"); ap.add_argument("--edition", choices=["student", "teacher"])
+    ap.add_argument("--teacher-mode", choices=("full","answers","source"), default="full",
+                    help="默认教师详解。仅明确要求只给答案用 answers，原稿只排版用 source")
+    a = ap.parse_args()
     st = STYLES[a.style]
     base = os.path.dirname(os.path.abspath(a.src))
     with open(a.src, encoding="utf-8") as stream:
         src = stream.read()
     two = bool(re.search(r"(?m)^\s*%[ts](?:\{|\s)|\[\[.+?\]\]", src))
     fit_cache = {}
+    def for_teacher(o):
+        if a.edition: return a.edition == "teacher"
+        name = os.path.splitext(os.path.basename(o))[0]
+        if re.search(r"(?:学生版?|student)$",name,re.I): return False
+        return bool(re.search(r"教师|答案|teacher", name, re.I))
+    if two and a.teacher_mode=="full" and any(map(for_teacher,a.out)):
+        issues = editions.missing(edition(src,False),edition(src,True))
+        if issues: sys.exit("\n".join(issues[:6]))
     for o in a.out:
-        t = a.edition == "teacher" if a.edition else bool(re.search(r"教师|答案|teacher", os.path.basename(o), re.I)); foot = a.footer + ("" if not two or re.search(r"[学教][生师]版", a.footer) else "　教师版" if t else "　学生版")
+        t = for_teacher(o)
+        foot = a.footer + ("" if not two or re.search(r"[学教][生师]版", a.footer) else "　教师版" if t else "　学生版")
         global TEACHER; TEACHER = True if t or not two and not a.edition and not re.search("学生|student",os.path.basename(o),re.I) else None          # None：学生版，不许出现教师版的图
-        B, _ = parse((edition(src, t) if two else src).split("\n"), (595.3 - 2 * st["lr"]) / st["size"])
+        visible = edition(src, t) if two else src
+        if t and a.teacher_mode=="answers":
+            try: visible = editions.answers(visible)
+            except Stop as exc: sys.exit(str(exc))
+        for note in mathx.warnings(visible): print("公式请核：" + note, file=sys.stderr)
+        B, _ = parse(visible.split("\n"), (595.3 - 2 * st["lr"]) / st["size"])
         if two: print("教师版（含答案）：" if t else "学生版（不含答案）：", end="")
         if o.lower().endswith(".pdf"): to_pdf(Html(st, base, foot).page(B), o)
         elif o.lower().endswith(".docx"): to_docx(B, o, st, base, foot, fit_cache)
@@ -996,4 +1042,6 @@ def main():
         else: sys.exit(f"不支持的输出格式：{o}")
 
 
-if __name__ == "__main__": main()
+if __name__ == "__main__":
+    try: main()
+    except mathx.FormulaError as exc: sys.exit("公式请核：" + str(exc))

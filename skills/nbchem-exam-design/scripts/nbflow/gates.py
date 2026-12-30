@@ -2,6 +2,7 @@
 import json, hashlib, os
 from . import course, adapt, approval, trial, workshop, calibration, facts, student, blind, change, checks, design, figures, finds, look, needs, review, scope, text as T
 from .store import Stop, digest, now, key
+from . import editions as versions
 
 OK, BAD, NOT, OLD, MAN, NA = "通过", "未通过", "未执行", "已失效", "待人工", "不适用"
 FULL = ["设计", "配图", "结构", "题面", "方程式", "一致", "范围", "嵌图", "泄答", "版面", "新意", "要求", "盲做", "看图", "复核"]
@@ -55,7 +56,7 @@ class Ctx:
         p = self.task.path("试题.md")
         if self._doc is None and os.path.exists(p): self._doc = T.Doc(p)
         return self._doc
-    def product(self): return {k: next((self.task.path(f) for f in self.task.get("排版",{}).get("成品",{}) if k in f and f.endswith(".docx") and os.path.isfile(self.task.path(f))), None) for k in ("学生版", "教师版")}
+    def product(self): return {k: next((self.task.path(f) for f in self.task.get("排版",{}).get("成品",{}) if f.endswith(k+".docx") and os.path.isfile(self.task.path(f))), None) for k in ("学生版", "教师版")}
     def pictures(self):
         if not os.path.exists(self.task.path(self.main)): return {}
         with open(self.task.path(self.main),encoding="utf-8-sig") as h:
@@ -65,6 +66,7 @@ class Ctx:
     def old(self):
         p=self.task.get("排版")
         return bool(p) and (p.get("源")!=digest(self.task.path(self.main)) or p.get("图")!=self.pictures()
+            or p.get("分版",{"教师内容":"full","学生拼版":""})!=versions.settings(self.task)
             or p.get("程序")!=code() or p.get("页脚")!=(self.task.get("页脚") or "化学")
             or not p.get("成品") or any(digest(self.task.path(f))!=h for f,h in p.get("成品",{}).items()))
 
@@ -157,7 +159,9 @@ def _run(g, c):
         m,a=figures.structure(t,c.doc,need)
         mm,aa=facts.check(t,c.doc)
         r=m+mm,a+aa
-    elif g == "题面": r = checks.surface(c.doc, need, c.kind)
+    elif g == "题面":
+        r = checks.surface(c.doc, need, c.kind)
+        r[0].extend(versions.check(t,c.doc))
     elif g == "一致":
         m,a=checks.consistent(c.doc)
         if trial.enabled(t):
@@ -201,32 +205,54 @@ def _run(g, c):
             if "学生版" not in editions and not p.get("学生版"): return NA,"仅排教师原稿，无学生文件",[],[]
             r=student.inspect_task(t,c.doc)
         else:
-            pdf=next((t.path(f) for f in t["排版"]["成品"] if primary in f and f.endswith(".pdf")),None)
+            source=versions.original(t["排版"]["成品"],primary)
+            pdf=t.path(source) if source else None
             r=checks.layout(p[primary],pdf)
+            if isinstance(c.doc,T.Doc): r[0].extend(versions.check(t,c.doc))
+            if versions.mode(t)=="full" and all(p.get(v) for v in versions.BOTH):
+                r[0].extend(versions.word_pair(p["学生版"],p["教师版"]))
     if g=="泄答" and r and not r[0] and any("答案片段" not in i for i in r[1]):
         return MAN,"学生文件仍有未核内容",[],r[1]
     if g=="版面" and r is not None:
         from .rendering import pdf_problem
-        for name in (t.get("排版") or {}).get("成品",{}):
+        from . import math_check, math_expr
+        files = (t.get("排版") or {}).get("成品",{})
+        pending = []
+        for name in files:
             if name.endswith(".docx"):
                 import lint_paper
                 defects = lint_paper.position_errors(t.path(name))
+                defects.extend(math_check.errors(t.path(name)))
+                note = math_check.pending(t.path(name), name[:-5]+".pdf" in files)
+                if note: pending.append(os.path.basename(name)+" "+note)
+                if isinstance(c.doc,T.Doc):
+                    visible = versions.teacher(c.doc,t) if name.endswith("教师版.docx") else c.doc.stu
+                    defects.extend(math_check.compare(visible, t.path(name)))
+                    r[1].extend(os.path.basename(name)+" "+x for x in math_expr.warnings(visible))
                 for msg in defects:
                     if msg in r[1]: r[1].remove(msg)
+                    if msg in r[0]: r[0].remove(msg)
                     r[0].append(os.path.basename(name) + " " + msg)
             if name.endswith(".pdf"):
+                if versions.imposed(name):
+                    status,note=versions.verify(t,{"类":"拼版"},t["排版"]["成品"])
+                    if status!=OK: r[0].append(note)
+                    continue
                 problem=pdf_problem(t.path(name),t.path(name[:-4]+".docx"))
                 if problem: r[0].append(problem)
                 else:
                     from .rendering import breaks
-                    bad,notice=breaks(t.path(name),"教师版" in name)
+                    bad,notice=breaks(t.path(name),name.endswith("教师版.pdf"))
                     r[0].extend(os.path.basename(name)+" "+x for x in bad)
                     r[1].extend(os.path.basename(name)+" "+x for x in notice)
-                if not problem and "学生版" in name:
+                if not problem and name.endswith("学生版.pdf"):
                     from .rendering import page_order
                     error,note=page_order(t.path(name),t.path(name[:-4]+".docx"))
                     if error: r[0].append(error)
                     if note: r[1].append(note)
+        if pending:
+            r[1].extend(pending)
+            if not r[0]: return MAN,"尚未实排核对公式",[],r[1]
     if r is None: return NOT, "条件还不具备", [], []
     if g in ("问题单","文稿","版面","方程式") and "复核" not in PLAN[c.kind] and not r[0] and r[1]:
         return MAN,"，".join(r[1]),[],r[1]

@@ -17,6 +17,7 @@ EMPTY = r"^(?:已|经)?(?:逐[条项一])?(?:检查|核对|核实|复核|确认|
 
 
 def entries(task, doc, notes=()):
+    from . import editions
     L = [(f"R{i + 1}", a, b) for i, (a, b) in enumerate(BASE + ([ROUTE] if (doc.organic or "真实结构" in task.get("需求",{}).get("配图","")) and re.search("路线|合成|转化", doc.q + task.get("原话","")) else []))]
     words=task.get("原话","")+" "+" ".join(str(x.get("原话","")) for x in task.get("约束",[]) if not x.get("撤销"))
     if re.search(r"官能团(?:的)?保护|保护基|保护(?:酚)?羟基|保护氨基|脱保护",words) and not re.search(r"(?:不用|不考|无需|不要|不涉及|不要求)[^，。；]{0,6}保护",words):
@@ -27,6 +28,9 @@ def entries(task, doc, notes=()):
             L.append((f"R{len(L)+1}","保护取舍",tip))
         else:
             L.append((f"R{len(L)+1}",*PROTECTION))
+    student = task.get("需求",{}).get("分版要求",{}).get("学生版",{})
+    if student.get("用途") in ("课后作业","课堂学案") and editions.mode(task)=="full":
+        L.append((f"R{len(L)+1}","师生分版","单看教师版，逐题核原题、配图、分值与推导。引用最易出错一步，指出对应的给分边界和讲评建议。对照学生用途核实作答空间、必要提示及作业量。"))
     if course.required(task) and task.get(course.PAGES):
         rows,_,_=course.validate(task,doc)
         for i,row in enumerate(rows,1):

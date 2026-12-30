@@ -6,7 +6,7 @@ import sys
 import tempfile
 import zipfile
 from pathlib import Path
-from . import gates, store, rendering
+from . import gates, store, rendering, editions
 
 HERE = Path(__file__).resolve().parent.parent
 
@@ -39,16 +39,18 @@ def render(t, src, names, say=print, force=False):
     """只输出本次清单中的对象，保留上次成功文件和在 Word 里手工改过的副本。"""
     c=gates.Ctx(t)
     before=t.get("排版",{}).get("成品",{})
+    settings=editions.settings(t)
+    needed=any((x["类"]=="交付" and x["值"]=="PDF" or x["类"] in ("页数","拼版") and x["值"]) and not x.get("撤销") for x in t.get("约束",[]))
     if not force and before and not c.old() and all(store.digest(t.path(f))==h for f,h in before.items()):
-        if any(f.endswith(".pdf") for f in before) or not any(x["类"]=="交付" and x["值"]=="PDF" and not x.get("撤销") for x in t.get("约束",[])):
+        if any(f.endswith(".pdf") for f in before) or not needed:
             return []
-    needed=any(x["类"]=="交付" and x["值"]=="PDF" and not x.get("撤销") for x in t.get("约束",[]))
     with tempfile.TemporaryDirectory(prefix=".排版-",dir=t.dir) as tmp:
         d=Path(tmp)
         docs=[d/(Path(x).name+".docx") for x in names]
         pdfs=[x.with_suffix(".pdf") for x in docs]
         def generate(a):
-            return run([sys.executable,"-B",HERE/"build_paper.py",src,"-o",*a,"--footer",t.get("页脚") or "化学"])
+            return run([sys.executable,"-B",HERE/"build_paper.py",src,"-o",*a,"--footer",t.get("页脚") or "化学",
+                        "--teacher-mode",settings["教师内容"]])
         good,msg=generate(docs)
         if not good or not all(map(valid,docs)):
             return ["Word 排版未完成，未替换原有成品。"+msg]
@@ -94,6 +96,18 @@ def render(t, src, names, say=print, force=False):
             pdfs=[]
         if needed and not engine and before and any(f.endswith(".pdf") for f in before):
             return ["要求 PDF，生成未完成，保留上次成品。"+reason]
+        if engine and settings["学生拼版"]=="A3双面":
+            from . import impose
+            student=next((p for p in pdfs if p.stem.endswith("学生版")),None)
+            if not student: return ["需要学生版 A4 原卷才能进行 A3 双面拼印"]
+            sheet=student.with_name(student.stem+"-A3双面.pdf")
+            try: impose.create(student,sheet)
+            except (ImportError,OSError,ValueError,RuntimeError,IndexError) as exc:
+                return ["拼版未完成，保留上次成品。"+str(exc)[:140]]
+            status,note=impose.verify(student,sheet)
+            if status!="通过": return [note]
+            say(note)
+            pdfs.append(sheet)
         ready={"成品/"+x.name:x for x in docs+pdfs}
         for name in set(before)|set(ready):
             dest=Path(t.path(name))
@@ -105,7 +119,7 @@ def render(t, src, names, say=print, force=False):
             if name not in ready: os.replace(dest,backup)
             elif not backup.exists(): shutil.copy2(dest,backup)
         for rel,p in ready.items(): os.replace(p,t.path(rel))
-        t["排版"]={"源":store.digest(src),"图":c.pictures(),"成品":t.prints(list(ready)), "程序":gates.code(),
+        t["排版"]={"源":store.digest(src),"图":c.pictures(),"成品":t.prints(list(ready)), "程序":gates.code(),"分版":settings,
                    "时间":store.now(),"PDF":engine or "未生成","导出诊断":attempts,"页脚":t.get("页脚") or "化学"}
         t.save()
         say("已排版 " + "、".join(ready))

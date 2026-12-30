@@ -1,4 +1,4 @@
-# NBchem 3.0.2 本地使用指南
+# NBchem 3.0.3 本地使用指南
 
 教师直接说要求。模型整理[需求与题位](需求理解.md)，查论文或用研究材料命题时先[核对来源](context-literature.md)。日常练习交教师选用，正式卷另等教师审定。模型答短测并核验逐问，不要求教师操作脚本。先看[一页教师摘要](../evals/验收样题/第18题/审定摘要.pdf)、[选案和签发](verification.md)或[本版验收与复现](验收与复现.md)。
 
@@ -18,7 +18,9 @@
 
 把本地安装包解压到普通文件夹。进入解压出的 `nbchem-exam-design`，确认本层能看到 `SKILL.md`、`scripts`、`references`。下文命令均从这一层运行。建议用 Python 3.10 或以上版本，Windows 可把 `python3` 改为 `python`。
 
-当前发布版本为 **3.0.2**。运行 `python3 scripts/nb.py --version` 应显示 `NBchem 3.0.2`。旧版任务保留原目录，运行 `python3 scripts/nb.py rebuild --dir 原目录 --to 新目录` 重建后重新核图与验收。
+**3.0.3 的作业排版**　用[数学公式和师生分版](公式与分版.md)分别核实两份材料。数学式可在 Word 编辑，学生作业限页时，教师详解仍保留原题、图表和分步评分，按需增页。
+
+当前发布版本为 **3.0.3**。运行 `python3 scripts/nb.py --version` 应显示 `NBchem 3.0.3`。旧版任务保留原目录，运行 `python3 scripts/nb.py rebuild --dir 原目录 --to 新目录` 重建后重新核图与验收。
 
 先预览三端的位置，不会写入。
 

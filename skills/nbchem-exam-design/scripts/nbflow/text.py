@@ -4,7 +4,7 @@ from .store import Stop
 from .option_equations import join_lines
 from .reading import PUNCT
 
-IMG = re.compile(r"!\[([^\]]*)\]\(([^)]+)\)(?:\{cm=([\d.]+)\})?")
+from .math_expr import IMAGE as IMG
 BLANK = re.compile(r"\[\[(.+?)(?:\|\|(\d+))?\]\](?!\])")
 ITEM = re.compile(r"^\s*(?:#+\s*)?(\d{1,2})\s*[．.、]\s*(?!\d)")
 SUB = re.compile(r"^\s*(?:#+\s*)?[（(]\s*(\d{1,2})\s*[）)]")
@@ -109,17 +109,8 @@ class Doc:
         with open(path, encoding="utf-8-sig") as f: self.src = f.read()
         self.path = path
         try: self.stu, self.tea = build_paper.edition(self.src, False), build_paper.edition(self.src, True)
-        except SystemExit as e: raise Stop(str(e)) from e
-        # 题面：学生看到的部分，保留 [[答案]]
-        L, only = [], None
-        for l in self.src.split("\n"):
-            s = l.strip()
-            if s in ("%t{", "%s{"): only = s[1]; continue
-            if s in ("%t}", "%s}"): only = None; continue
-            m = re.match(r"%([ts])\s+(.*)$", s)
-            if (only or (m and m.group(1))) == "t": continue
-            L.append(m.group(2) if m else l)
-        self.q="\n".join(L)
+        except (SystemExit, build_paper.mathx.FormulaError) as e: raise Stop(str(e)) from e
+        self.q=build_paper.edition(self.src,False,keep_answers=True)
         headers=[m.start() for r in (KEY,ANA,ARC) for m in [re.search(r,self.q)] if m]
         self.leak=bool(headers)
         if headers: self.q=self.q[:min(headers)]
@@ -241,7 +232,12 @@ def sketch(t):
     """字符画、mermaid、LaTeX 一类排不出来的写法。"""
     out = []
     if re.search(r"```|(?m:^\s*(?:graph|flowchart)\s+(?:TD|LR|TB|RL))", t): out.append("有代码块或 mermaid，排不进试卷。图用 图/*.json 画")
-    if re.search(r"\\ce\{|\$[^$\n]{2,}\$|\\(?:frac|text|rightarrow|mathrm)", t): out.append("有 LaTeX 写法。化学式写 ce{…}，上下标写 _{…}、^{…}")
+    from . import math_expr
+    try:
+        for expr in math_expr.EXPLICIT.finditer(t): math_expr.parse(expr[1] or expr[2])
+    except math_expr.FormulaError as exc: out.append(str(exc))
+    if re.search(r"\\ce\{|\$|\\(?:sqrt|frac|text|rightarrow|mathrm)", math_expr.EXPLICIT.sub("",t)):
+        out.append("未识别的公式标记。化学式写 ce{…}，数学式用一对 $ 包住")
     if re.search(r"(?m)^\s*[|/\\\s_\-+=<>O]{0,20}[/\\|]{1,}[\s/\\|_\-]{2,}[|/\\]\s*$", re.sub(r"(?m)^\s*\|.*\|\s*$", "", t)): out.append("像是用字符拼的结构或装置，改用程序画图")
     m = re.search(r"[^\n]{0,16}(?<![<!\-])(?:-{1,2}>|=>|<-{1,2}(?![>\-]))[^\n]{0,16}", re.sub(r"<!--.*?-->", "", t, flags=re.S))
     if m: out.append(f"“{m.group().strip()}”用了键盘箭头，排出来仍是“->”。方程式写“ = ”或 =[条件]=，可逆写 ⇌，带条件的转化写 →[条件]→，文字里写“A→B”；路线画成图")

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """试卷机检：把规范性、一致性问题先交给脚本，人的精力留给科学性与思维价值。
-  python lint_paper.py 试卷.docx [--key 答案.docx] [--total 100]
+  python lint_paper.py 试卷.docx [--pdf 同版成品.pdf] [--key 答案.docx] [--total 100]
 检查：题号连续、选项齐全与长度均衡、答案分布、分值合计、单位与符号、化学式大小写与上下标、加着重号、方程式守恒；
   过于绝对的说法、过程分与设问是否对应、课堂用时是否排满；给 PDF 时另查图与设问是否同页。
 结果分“应改 / 请核”两级；有“应改”时退出码为 1。脚本看不懂图，也判断不了化学事实是否成立。"""
@@ -8,6 +8,7 @@ import argparse, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from readdoc import read
 from chemcheck import scan
+from nbflow import math_check
 
 OPT = re.compile(r"(?:^|[\s　])([A-D])\s*[．.、]\s*")
 QN = re.compile(r"^\s*(\d{1,2})\s*[．.、]\s*(?!\d)(\S.*)")
@@ -223,7 +224,10 @@ def teaching(path, T, K):
 
 def examine(paper, key=None, total=None, say=print):
     """→ (应改, 请核)。过程中的概况用 say 输出。"""
+    paper = str(paper)
     EM = emphasized(paper); T = read(paper); L = T.split("\n"); must, ask = [], []
+    must.extend(math_check.errors(paper))
+    if key: must.extend("教师版 "+s for s in math_check.errors(key))
     # 题块
     Q, cur = {}, None; exp = 1
     for i, l in enumerate(L, 1):
@@ -265,7 +269,8 @@ def examine(paper, key=None, total=None, say=print):
     for a, b in (("mol/L", "mol·L"), ("kJ/mol", "kJ·mol"), ("g/mol", "g·mol")):
         x, y = T.count(a), len(re.findall(re.escape(b) + r"\s*(?:\^|⁻)", T))
         if x and y: ask.append(f"单位写法不统一：{a} 出现 {x} 次，{b}⁻¹ 出现 {y} 次")
-    if "▲" in T and re.search(r"_{4,}", T): ask.append("填空处同时使用了 ▲ 与下划线长空，请统一")
+    blanks=re.sub(r"(?:班级|学校|年级|姓名|学号|考号|座位号|准考证号)[：:\s]*_{3,}","",T)
+    if "▲" in blanks and re.search(r"_{4,}", blanks): ask.append("填空处同时使用了 ▲ 与下划线长空，请统一")
     # 分值
     big = [int(x) for x in re.findall(r"^\s*\d{1,2}\s*[．.、]\s*[（(]\s*(\d{1,2})\s*分", T, re.M)]
     if total is None: total = 100. if len(Q) >= 15 else sum(big) + (int(mm.group(1)) * int(mm.group(2)) if mm else 0)
@@ -291,8 +296,24 @@ def examine(paper, key=None, total=None, say=print):
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); ap.add_argument("paper"); ap.add_argument("--key"); ap.add_argument("--total", type=float, help="满分；不写时，15 题以上的整卷按 100 分核对"); o = ap.parse_args()
-    must, ask = examine(o.paper, o.key, o.total)
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); ap.add_argument("paper"); ap.add_argument("--key"); ap.add_argument("--total", type=float, help="满分；不写时，15 题以上的整卷按 100 分核对")
+    ap.add_argument("--pdf",help="与此 DOCX 对应的最终打印 PDF，同时检查可见根线、分数线、上下位置和图文")
+    ap.add_argument("--teacher",help="教师详解 DOCX，与学生版逐题对照原题。单独的答案表请用 --key")
+    o = ap.parse_args()
+    if o.teacher and o.key: ap.error("--teacher 与 --key 选一项")
+    must, ask = examine(o.paper, o.key or o.teacher, o.total)
+    if o.teacher:
+        if not all(f.lower().endswith(".docx") for f in (o.paper,o.teacher)): ap.error("两版对照需要 DOCX")
+        from nbflow.editions import word_pair
+        must.extend(word_pair(o.paper,o.teacher))
+    if o.pdf:
+        if not o.paper.lower().endswith(".docx"): ap.error("--pdf 需要先指定同版 DOCX")
+        try: import pymupdf
+        except ImportError: ap.error("缺少 PyMuPDF，无法核对成品页面")
+        from nbflow.rendering import pdf_problem
+        issue = pdf_problem(o.pdf, o.paper)
+        if issue: must.append(issue)
+        else: print("已比对 Word 和最终 PDF，请放大逐页复核公式范围和行内对齐。")
     for t, X in (("应改", must), ("请核", ask)): print(f"\n【{t}】{len(X)} 条"); [print(" -", x) for x in X]
     sys.exit(1 if must else 0)
 

@@ -74,6 +74,9 @@ def recalc(task):
     task["步数上限"]=min(caps) if caps else None
     if "基础需求" not in task: task["基础需求"]=dict(task.get("需求",{}))
     task["需求"]=dict(task["基础需求"])
+    from nbflow import editions
+    if task.get("任务") in editions.PAPERS:
+        task["需求"]["分版要求"]=editions.plan(task["需求"],active)
     for name in ("配图","难度","有机最低分","融合最低分","主线","融合","选案"):
         values=[x["值"] for x in active if x["类"]==name]
         if values: task["需求"][name]=values[-1]
@@ -374,7 +377,8 @@ def build(t, say=print, force=False):
         miss = [f for f in c.doc.images(False) + c.doc.images(True) if not os.path.exists(t.path(f))]
         if miss: return bad + [f"试题.md 用到的 {f} 还没有画出来" for f in dict.fromkeys(miss)]
         if not bad: gates.facts.refresh(t)
-        from nbflow import typeset
+        from nbflow import typeset,editions
+        bad.extend(editions.check(t,c.doc))
         names = [f"成品/{base(t)}-{e}" for e in typeset.editions(t,c.doc)]
     else: names = [f"成品/{base(t)}-{'审题单' if c.kind == '审题' else '讲评稿'}"]
     if bad: return bad
@@ -478,7 +482,7 @@ def paper(t):
             L += [f"{n}．（{x.get('分值', 0)} 分）<填题干：情境、数据、已知>"] + (I if i == 0 else []) + ["请回答："]
             for u in x.get("设问", []): L.append(f"{u['问']}<填设问：{u.get('学生要做什么', '')}>[[<填答案>]]。"); K.append(f"| {n if len(d['题']) > 1 else ''}{u['问']} | <填答案> | 2 | <填细则：……1 分；……1 分> |")
         else: L += [f"{n}．（{x.get('分值',3)} 分）<填题干>，下列说法正确的是"] + (I if i == 0 else []) + [f"{o}．<填选项>" for o in "ABCD"]; X.append((n, "<填字母>"))
-        A.append(f"{n}．<填解析：意图、教材来源、逐项或逐问说明" + ("，末句写“故选 X”" if x.get("类型") != "大题" else "") + ">")
+        A.append(f"{n}．<填解析：由题图或数据逐项或逐问推导，列出必要算式、单位和评分依据，说明易错点与讲评建议" + ("，末句写“故选 X”" if x.get("类型") != "大题" else "") + ">")
     T_ = ["| " + " | ".join(r) + " |" for r in zip(*X)] if len(X) > 1 else []
     return "\n".join(L + ["%t{", "---", "## 参考答案与评分细则"] + ([T_[0], "|" + "---|" * len(X), T_[1], ""] if T_ else []) + (["| 空 | 答案 | 分 | 细则 |", "|---|---|---|---|"] + K if K else []) + only + ["", "## 解析"] + A + ["", "## 命题档案", "<填：目标、教材落点、三案与取舍、最短路径、难度依据、证据与来源、待核实>", "%t}"]) + "\n"
 
@@ -621,6 +625,8 @@ def do_look(t, tier, way):
         s,m,bad=look.gate(t); print(s+"  "+m); return s in (OK,MAN,gates.NA)
     head(t,"看图",tier,"")
     print(f"\n{way['look']}（{len(new)} 张）")
+    if t.get("需求",{}).get("分版要求"):
+        print("分版看实页。学生核作答空间、答案隔离和拼版。教师核原题、题图、逐题推导与评分。放大公式，核根线范围、上下分式、角标、变量斜体、单位正体和基线。")
     for _,p in new: print("  "+p)
     print(f"看完把码和观察写进 {t.path('看图.json')}\n看不了图时运行 {go(t,'look','--cannot')}")
     return False

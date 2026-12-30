@@ -220,7 +220,8 @@ def inspect_task(task,doc):
     from .publish import active
     banned,ask=restrictions(task,doc)
     must=["学生题面含教师区标题，请将答案、解析和命题档案移至教师区"] if getattr(doc,"leak",False) else []
-    files=[f for f in active(task) if "学生版" in f and f.endswith((".docx",".pdf"))]
+    from .editions import imposed
+    files=[f for f in active(task) if (imposed(f) or "学生版" in f and not f.endswith(("教师版.docx","教师版.pdf"))) and f.endswith((".docx",".pdf"))]
     if not files: return ["尚无可核实的学生文件"],ask
     for f in files:
         m,a=inspect(task.path(f),doc,banned)

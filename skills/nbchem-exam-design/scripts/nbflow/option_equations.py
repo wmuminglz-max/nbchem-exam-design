@@ -143,6 +143,22 @@ def office_layout(doc, *, measuring=False):
         for obj in formulas:
             drawn = connection(obj)
             if drawn is not None: par.replace(obj, drawn)
+            elif obj.find(".//"+qn("m:sty")) is not None:
+                # Writer 在行尾的数学对象后允许单独换行打印句号。只在导出副本里
+                # 把紧随公式的句末点号放在同一个对象末尾，保持在根式和分式以外。
+                tail=obj.getnext()
+                if tail is None or tail.tag!=qn("w:r"): continue
+                text=tail.find(qn("w:t"))
+                if text is None or not re.fullmatch(r"[。！？；，、][）】”’]*",text.text or ""): continue
+                run=OxmlElement("m:r")
+                props=OxmlElement("m:rPr")
+                props.append(OxmlElement("m:nor"))
+                run.append(props)
+                mark=OxmlElement("m:t")
+                mark.text=text.text
+                run.append(mark)
+                obj.append(run)
+                tail.remove(text)
         align = par.find(qn("w:pPr") + "/" + qn("w:textAlignment"))
         if (align is None or align.get(qn("w:val")) != "center" or
                 par.find(".//" + qn("pic:pic")) is not None):
@@ -194,7 +210,7 @@ def office_source(source, temp):
 
 def reaction(text):
     """只接收单个反应。条件中的中文和半角竖线允许保留，热化学表列、说明、计算式除外。"""
-    if not text or any(c in text for c in ("｜", "![", "[[", "▲", "⟦", "\n", "\t")):
+    if not text or any(c in text for c in ("｜", "![", "[[", "▲", "⟦", "\n", "\t", "$", "\\(")):
         return False
     parts = list(LINK.finditer(text))
     if len(parts) != 1:

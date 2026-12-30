@@ -61,14 +61,16 @@ def paper_profile(folder):
                            for k, v in pairs.items())
         # 只改一次性转换配置。部分转换器会忽略 OMML 的 w:rFonts，
         # 单独为公式文字和数字指定字体，避免正文是 Times、同列角标却换了字体。
-        fmt = props(BaseSize=10, IndexSize=65, VariableFont="Id1", NumberFont="Id1",
+        fmt = props(BaseSize=10, IndexSize=65, VariableFont="Id2", NumberFont="Id1",
                     TextFont="Id1", FunctionFont="Id1", SerifFont="Id1")
         font = props(Name="Times New Roman", CharSet=1, Family=3, Pitch=2, Weight=5, Italic=0)
+        italic = props(Name="Times New Roman", CharSet=1, Family=3, Pitch=2, Weight=5, Italic=2)
         cfg.write_text(
             '<oor:items xmlns:oor="http://openoffice.org/2001/registry">'
             f'<item oor:path="/org.openoffice.Office.Math/StandardFormat">{fmt}</item>'
             '<item oor:path="/org.openoffice.Office.Math/FontFormatList">'
-            f'<node oor:name="Id1" oor:op="replace">{font}</node></item>'
+            f'<node oor:name="Id1" oor:op="replace">{font}</node>'
+            f'<node oor:name="Id2" oor:op="replace">{italic}</node></item>'
             '<item oor:path="/org.openoffice.Office.Common/Filter/PDF/Export">'
             + props(UseLosslessCompression="true", ReduceImageResolution="false") +
             '</item></oor:items>', encoding="utf-8")
@@ -120,7 +122,7 @@ def _critical_content(raw, text, images=None):
         return Counter(ch for ch in unicodedata.normalize("NFKC",s)
                        if "\u3400" <= ch <= "\u9fff" or ch == "△" or ch.isascii() and ch.isalnum())
     watched = set()
-    for tag in (M+"sSubSup", M+"lim", W+"rt"):
+    for tag in (M+"sSubSup", M+"lim", W+"rt", M+"rad", M+"f", M+"sSup", M+"sSub"):
         for el in raw.iter(tag):
             for node in el.iter():
                 if node.tag in (M+"t", W+"t"): watched.update(glyphs(node.text or ""))
@@ -130,7 +132,7 @@ def _critical_content(raw, text, images=None):
         found = glyphs(text)
         missing = sorted(ch for ch in watched if found[ch] < expected[ch])
         if missing:
-            return f"与 Word 相比，离子或反应条件涉及的字符数量不足（{'、'.join(missing[:8])}），请检查公式和字体"
+            return f"与 Word 相比，公式、离子或反应条件涉及的字符数量不足（{'、'.join(missing[:8])}），请检查公式和字体"
     if images is not None:
         pictures = sum(1 for _ in raw.iter("{http://schemas.openxmlformats.org/drawingml/2006/picture}pic"))
         if pictures > images:
@@ -250,6 +252,9 @@ def pdf_problem(pdf, docx=None):
                 has_pics = raw.find(".//{http://schemas.openxmlformats.org/drawingml/2006/picture}pic") is not None
                 pics = [a for p in doc for a in p.get_image_info(xrefs=True)] if has_pics else []
                 issue = _critical_content(raw, text, len(pics))
+                if not issue:
+                    from . import math_render
+                    issue = math_render.problem(doc, raw)
                 if not issue and has_pics:
                     import stamp
                     issue = _check_png(doc, stamp.in_docx(docx), pics)

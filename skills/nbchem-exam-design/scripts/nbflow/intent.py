@@ -410,7 +410,7 @@ def check_answers(sets,F,text,has_intent=False):
         k,v=(x.strip() for x in kv.split("=",1))
         if k.startswith("确认:") and v not in intake.CONFIRM.get(k[3:],()):
             raise Stop("请按实际确认项作答，不能用自造确认项改变权限")
-        if not v or not k or k.startswith("_") or k in ("任务","仅排版","限改位置","选案","固定数据","融合题位","融合模块","融合","主线","分值安排","题型分组","题型数量","总分","阶段","文献方式","禁止联网","审定","选案决定","撤销","批准","自动"):
+        if not v or not k or k.startswith("_") or k in ("任务","仅排版","分版要求","限改位置","选案","固定数据","融合题位","融合模块","融合","主线","分值安排","题型分组","题型数量","总分","阶段","文献方式","禁止联网","审定","选案决定","撤销","批准","自动"):
             raise Stop("不能通过 --set 覆盖 "+k+"，请按原话整理需求或单独登记教师决定")
         if k=="配图" and F.get(k)=="不配图" and v!="不配图": raise Stop("不能用补答取消原话的禁图要求")
         if k=="素材" and (F.get("文献方式") in ("先列候选","指定出处") or F.get("禁止联网")) and v!=F.get(k):
@@ -446,6 +446,8 @@ def plan_text(t):
         rows.append(("每题" if where=="*" else "题位 "+where)+" 独立检验　"+"、".join(modules))
     if f.get("融合模块") and not f.get("融合题位"): rows.append("独立检验　"+"、".join(f["融合模块"]))
     if f.get("版式要求"): rows.append("版式要求　"+f["版式要求"])
+    from . import editions
+    rows.extend(editions.descriptions(f))
     return "\n".join(rows)
 
 

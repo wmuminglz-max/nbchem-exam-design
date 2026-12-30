@@ -1,6 +1,6 @@
 # 用 WorkBuddy 和 NBchem 画图、命题与组卷
 
-[下载 WorkBuddy](https://www.workbuddy.cn/)　·　[通用安装包](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@v3.0.2/dist/nbchem-exam-design.zip)　·　[五页实机图解](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/docs/workbuddy-guide.pdf)　·　[随文练习包](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@v2.1.3/docs/examples/workbuddy-practice.zip)　·　[分版本记录](../CHANGELOG.md)
+[下载 WorkBuddy](https://www.workbuddy.cn/)　·　[通用安装包](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@v3.0.3/dist/nbchem-exam-design.zip)　·　[五页实机图解](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/docs/workbuddy-guide.pdf)　·　[随文练习包](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@v2.1.3/docs/examples/workbuddy-practice.zip)　·　[分版本记录](../CHANGELOG.md)
 
 安装时只需 `nbchem-exam-design.zip`。[按用途选图册、师生练习与说明书](下载清单.md)
 
@@ -27,7 +27,7 @@
 
 在对话框发送 **“画一套蒸馏装置”**，就能看到图片。PNG 可以插进试卷，SVG 方便移动部件，JSON 方便改图。还可以试试“用电热套，画一套蒸馏装置”或“画一个洗气瓶”。单独画图不用选年级和卷型。
 
-**选一张图。** [下载离线图册](https://github.com/wmuminglz-max/nbchem-exam-design/releases/download/v3.0.2/nbchem-lab.html)，用电脑浏览器打开。安装包解压后的 `nbchem-exam-design/references/实验装置图册.html` 也是同一份。13 类 171 项中有 153 个单件、变体及读数图，另有 18 套装置。[打开 19 页打印图册](NBchem-实验装置图册.pdf)，第 3 页看冷凝管，第 15 至 19 页看成套装置。
+**选一张图。** [下载离线图册](https://github.com/wmuminglz-max/nbchem-exam-design/releases/download/v3.0.3/nbchem-lab.html)，用电脑浏览器打开。安装包解压后的 `nbchem-exam-design/references/实验装置图册.html` 也是同一份。13 类 171 项中有 153 个单件、变体及读数图，另有 18 套装置。[打开 19 页打印图册](NBchem-实验装置图册.pdf)，第 3 页看冷凝管，第 15 至 19 页看成套装置。
 
 **做一道辨认题。** 搜「冷凝」，点开球形、直形、蛇形冷凝管和冷指冷凝器，依次点「加入对照」。点「生成对照图」，取消「显示仪器名称」就只留编号。
 
@@ -136,17 +136,17 @@
 
 <img src="images/workbuddy-upload.png" width="670" alt="WorkBuddy 添加技能的菜单里有上传技能选项。">
 
-在「已安装」里搜索 **nbchem**，确认开关已打开。若下载后仍是旧版，请用 [GitHub 最新版](https://github.com/wmuminglz-max/nbchem-exam-design/releases/latest/download/nbchem-exam-design.zip) 或[国内 v3.0.2 固定版](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@v3.0.2/dist/nbchem-exam-design.zip)。
+在「已安装」里搜索 **nbchem**，确认开关已打开。若下载后仍是旧版，请用 [GitHub 最新版](https://github.com/wmuminglz-max/nbchem-exam-design/releases/latest/download/nbchem-exam-design.zip) 或[国内 v3.0.3 固定版](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@v3.0.3/dist/nbchem-exam-design.zip)。
 
 <img src="images/workbuddy-installed.png" width="620" alt="已安装技能中有 NBchem，右侧开关已打开。">
 
 ### 装好以后怎么查版本？
 
-**自动检查新版**　3.0.2 默认关闭。开启后，用 NBchem 开工或续做时，有新版才提醒。三端共用检查结果，正常查过后 24 小时内不再查。断网可以继续命题，检查不会自动安装。
+**自动检查新版**　3.0.3 默认关闭。开启后，用 NBchem 开工或续做时，有新版才提醒。三端共用检查结果，正常查过后 24 小时内不再查。断网可以继续命题，检查不会自动安装。
 
 只想看版本，问助手“本机的 NBchem 是哪一版？” 想立即查新版，说“帮我检查 NBchem 更新”。也可以说“关闭 NBchem 自动检查”或“重新开启 NBchem 自动检查”。
 
-更新前请先备份旧版，安装后新开会话。请助手核对本机版本为 3.0.2。旧任务保留原目录，用原始材料在新目录重建并重新核验。
+更新前请先备份旧版，安装后新开会话。请助手核对本机版本为 3.0.3。旧任务保留原目录，用原始材料在新目录重建并重新核验。
 
 ## 2　选模型、选技能
 

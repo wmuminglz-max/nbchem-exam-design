@@ -1,6 +1,15 @@
 # NBchem 更新记录
 
-[国内下载 v3.0.2 ZIP](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@v3.0.2/dist/nbchem-exam-design.zip)　·　[WorkBuddy 五页图解](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/docs/workbuddy-guide.pdf)　·　[教师手册 PDF](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/docs/teacher-guide.pdf)　·　[扫码下载](docs/images/nbchem-download.png)　·　[GitHub 正式版](https://github.com/wmuminglz-max/nbchem-exam-design/releases/latest)
+[国内下载 v3.0.3 ZIP](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@v3.0.3/dist/nbchem-exam-design.zip)　·　[WorkBuddy 五页图解](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/docs/workbuddy-guide.pdf)　·　[教师手册 PDF](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/docs/teacher-guide.pdf)　·　[扫码下载](docs/images/nbchem-download.png)　·　[GitHub 正式版](https://github.com/wmuminglz-max/nbchem-exam-design/releases/latest)
+
+## v3.0.3　2026 年 12 月 30 日
+
+- **可编辑公式**　Word 题干、表格、选项、图题、答案和解析支持原生 OMML 根式、上下分式和指数，可嵌套。旧稿的简单根式可直接迁移，范围有歧义时提示核对。判断题对号和单位斜杠保持原意。
+- **两版分别分页**　学生作业按教师要求控制篇幅。教师版默认不限页，保留题干、原图、答案、推导和评分细则，补充易错分析与讲评建议。仅排版时保留原有材料。只有明确要求时才限教师页数或仅交答案。
+- **成品复核**　对照源稿与两版 Word 的公式参数、原题和图序，核对打印 PDF 的可见横线、指数与字形。按需生成学生 A3 双面拼版，检查各面顺序和留白。增加教师推导后，测试会重新比对学生版 Word 正文及 A4、A3 打印画面。
+- **复测**　保留既有 820 项测试，新增 42 项。完整离线核验另含实际排版、遮住横线的故障样例和两版独立分页。公开第 18 题用旧例输入回放并逐页查看，复算仅记录同会话自查。
+
+[公式与分版说明](skills/nbchem-exam-design/references/公式与分版.md)　·　[晶胞学生卷](docs/examples/crystal-student.pdf)　·　[教师详解](docs/examples/crystal-teacher.pdf)　·　[本地复测](skills/nbchem-exam-design/references/验收与复现.md)
 
 ## v3.0.2　2026 年 12 月 29 日
 

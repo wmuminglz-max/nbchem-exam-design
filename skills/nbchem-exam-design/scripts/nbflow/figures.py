@@ -179,6 +179,17 @@ def _one(path, data, cap):
 def steps(data): return sum("arrow" in x for r in data.get("rows", []) if isinstance(r, list) for x in r if isinstance(x, dict)) + len(data.get("turns") or [])
 
 
+def math_label(spec, label=False):
+    """多层说明书只检查会印到图上的字，避开结构编码、数据文件及备注。"""
+    from . import math_expr
+    if isinstance(spec, dict):
+        names = {"文字", "下文字", "标注", "图注", "标签", "label", "labels", "text", "caption", "xlabel", "ylabel"}
+        return any(math_label(v, label or k in names) for k,v in spec.items())
+    if isinstance(spec, list):
+        return any(math_label(item, label) for item in spec)
+    return label and isinstance(spec, str) and math_expr.has_math(spec)
+
+
 def gate(task, doc=None, need=None):
     """图本身：画没画成、是不是现行的、该有的有没有。"""
     must, ask = [], []; need = need or {}; known = {}
@@ -186,6 +197,8 @@ def gate(task, doc=None, need=None):
         try: data = load_json(task.path(n))
         except Stop as e: must.append(str(e)); continue
         if not isinstance(data,dict): must.append(f"{n} 应为 JSON 对象"); continue
+        if doc and math_label(data):
+            must.append(f"{n} 的数学标注会被画进图片。保留几何标记，把公式移到试题.md 的 ![图题](图路径) 方括号中，重新出图。")
         if not fresh(task, n, data): must.append(f"{n} 还没有画成，或者说明书改过以后没有重画"); continue
         if kind(data)=="route":
             import route
@@ -377,7 +390,9 @@ def embedded(task, doc, files):
     must, ask = [], []
     for ed, p in files.items():
         if not p or not os.path.exists(p): must.append(f"没有{ed} Word"); continue
-        want = [rel(x) for x in doc.images(ed == "教师版")]
+        from . import editions, text as T
+        visible=editions.teacher(doc,task) if ed=="教师版" else doc.stu
+        want = [rel(m[2]) for m in T.IMG.finditer(visible)]
         pics = stamp.in_docx(p)
         ask.extend(_density(p,pics,ed,want))
         if ed=="学生版":
