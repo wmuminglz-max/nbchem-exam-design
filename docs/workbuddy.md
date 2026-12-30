@@ -4,6 +4,8 @@
 
 安装时只需 `nbchem-exam-design.zip`。[按用途选图册、师生练习与说明书](下载清单.md)
 
+**3.0 使用提醒**　配套图解与练习保留旧版示例。新建小测、周练或课后作业时，请提供本班教材相关原页或可访问的教材目录。仅看计划可以先不发教材。详见[三端使用指南](../skills/nbchem-exam-design/references/Skills强化与优化说明.md)。
+
 **第一次用**，先看安装和选技能。**已经装好**，从下面选一件事开始。
 
 [实验装置图](#lab)　·　[画图并命题](#draw)　·　[查漏写的酯](#isomers)　·　[只改一道小问](#revise)　·　[用错答讲评](#review)　·　[组 10 分小测](#quiz)
@@ -25,7 +27,7 @@
 
 在对话框发送 **“画一套蒸馏装置”**，就能看到图片。PNG 可以插进试卷，SVG 方便移动部件，JSON 方便改图。还可以试试“用电热套，画一套蒸馏装置”或“画一个洗气瓶”。单独画图不用选年级和卷型。
 
-**选一张图。** [下载离线图册](https://github.com/wmuminglz-max/nbchem-exam-design/releases/download/v2.2.3/nbchem-lab.html)，用电脑浏览器打开。安装包解压后的 `nbchem-exam-design/references/实验装置图册.html` 也是同一份。13 类 171 项中有 153 个单件、变体及读数图，另有 18 套装置。[打开 19 页打印图册](NBchem-实验装置图册.pdf)，第 3 页看冷凝管，第 15 至 19 页看成套装置。
+**选一张图。** [下载离线图册](https://github.com/wmuminglz-max/nbchem-exam-design/releases/download/v3.0.2/nbchem-lab.html)，用电脑浏览器打开。安装包解压后的 `nbchem-exam-design/references/实验装置图册.html` 也是同一份。13 类 171 项中有 153 个单件、变体及读数图，另有 18 套装置。[打开 19 页打印图册](NBchem-实验装置图册.pdf)，第 3 页看冷凝管，第 15 至 19 页看成套装置。
 
 **做一道辨认题。** 搜「冷凝」，点开球形、直形、蛇形冷凝管和冷指冷凝器，依次点「加入对照」。点「生成对照图」，取消「显示仪器名称」就只留编号。
 
@@ -134,17 +136,17 @@
 
 <img src="images/workbuddy-upload.png" width="670" alt="WorkBuddy 添加技能的菜单里有上传技能选项。">
 
-在「已安装」里搜索 **nbchem**，确认开关已打开。若下载后仍是旧版，请用 [GitHub 最新版](https://github.com/wmuminglz-max/nbchem-exam-design/releases/latest/download/nbchem-exam-design.zip) 或[国内 v2.2.3 备用下载](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@v2.2.3/dist/nbchem-exam-design.zip)。
+在「已安装」里搜索 **nbchem**，确认开关已打开。若下载后仍是旧版，请用 [GitHub 最新版](https://github.com/wmuminglz-max/nbchem-exam-design/releases/latest/download/nbchem-exam-design.zip) 或[国内 v3.0.2 备用下载](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@v3.0.2/dist/nbchem-exam-design.zip)。
 
 <img src="images/workbuddy-installed.png" width="620" alt="已安装技能中有 NBchem，右侧开关已打开。">
 
 ### 装好以后怎么查版本？
 
-**自动检查新版**　用 NBchem 开工或续做时，有新版才提醒。三端共用检查结果，正常查过后 24 小时内不再查。断网可以继续命题，检查不会自动安装。
+**自动检查新版**　3.0.2 默认关闭。开启后，用 NBchem 开工或续做时，有新版才提醒。三端共用检查结果，正常查过后 24 小时内不再查。断网可以继续命题，检查不会自动安装。
 
 只想看版本，问助手“本机的 NBchem 是哪一版？” 想立即查新版，说“帮我检查 NBchem 更新”。也可以说“关闭 NBchem 自动检查”或“重新开启 NBchem 自动检查”。
 
-从 2.1.5 起，开工时会自动检查新版。更新前请先备份旧版，安装后新开会话。旧试卷需要重新出图、排版。
+更新前请先备份旧版，安装后新开会话。请助手核对本机版本为 3.0.2。旧任务保留原目录，用原始材料在新目录重建并重新核验。
 
 ## 2　选模型、选技能
 

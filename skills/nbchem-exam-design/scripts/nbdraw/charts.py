@@ -70,7 +70,6 @@ def draw_tg(spec, out):
     写“样品质量”（mg）则纵轴为质量，否则为残留质量分数。隐藏里的平台不标数值。"""
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
     from chemcheck import parse, mass
-    from .plots import _pchip
     f0, P = spec["起始"], spec["过程"]; pl = lambda f: guard.re.sub(r"[_{}]", "", str(f)); A = [parse(pl(f))[0] for f in [f0] + [p["产物"] for p in P]]
     el = spec.get("守恒") or next((e for e in A[0] if e not in ("H", "O", "C", "N", "S", "Cl") and all(e in a for a in A)), None)
     if not el or not all(el in a for a in A): raise ValueError("找不到各步都保留的元素，请写“守恒”，例如 \"守恒\":\"Ca\"")

@@ -30,7 +30,8 @@ def main():
     if a.out:
         for g in res:
             f = a.out if len(res) == 1 else a.out.replace(".json", f"-{g}.json")
-            json.dump({"type": "complex", "isomers": a.formula, "geometry": g, **({"charge": q} if q else {}), **({"arrow": True} if a.arrow else {})}, open(f, "w", encoding="utf-8"), ensure_ascii=False)
+            with open(f, "w", encoding="utf-8") as stream:
+                json.dump({"type": "complex", "isomers": a.formula, "geometry": g, **({"charge": q} if q else {}), **({"arrow": True} if a.arrow else {})}, stream, ensure_ascii=False)
             print(f"已写出 {f}（{ZH[g]}），用 draw.py 画出全部异构体")
     return 0
 

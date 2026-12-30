@@ -24,7 +24,7 @@ def alike(a, b): return SequenceMatcher(None, re.sub(r"\W", "", a), re.sub(r"\W"
 def blank(x): return not isinstance(x, (str, int, float)) or bool(re.search(EMPTY, str(x)))
 
 
-WHO = ("老师选定", "老师让我定", "无人可问")
+WHO = ("老师选定", "老师让我定", "无人可问", "系统比选")
 
 
 def check(path, need, kind="命题", auto=False):
@@ -34,11 +34,15 @@ def check(path, need, kind="命题", auto=False):
     if blank(g) or len(g) < 14: must.append("“目标”没有写成一句完整的话：学生能根据____，推理出____，从而说明____")
     elif not re.search(r"根据|由|利用|通过", g) or not re.search(r"推|判断|解释|说明|设计|评价|选择", g): must.append("“目标”只写了知识点。改成学生的动作：根据什么，推出什么，说明什么")
     if blank(d.get("教材落点")) or not re.search(r"必修", str(d.get("教材落点"))) or "章" not in str(d.get("教材落点")): must.append("“教材落点”写到册—章—节—栏目或实验、图号")
+    from .facts import citations
+    m,a=citations(d.get("教材落点",""))
+    must+=m
+    ask+=a
     Q = d.get("题") if isinstance(d.get("题"), list) else []; hard = bool(re.search("压轴|拔高", need.get("难度", "") + need.get("题型", ""))); big = [q for q in Q if isinstance(q, dict) and q.get("类型") == "大题"]
     if not Q or not all(isinstance(q, dict) for q in Q): return must + ["“题”是列表，每题一个对象，写题号、类型、分值和考点"], ask
     # 三案
     P = d.get("三案") if isinstance(d.get("三案"), list) else []
-    if big or len(Q) <= 2:
+    if big or len(Q) <= 2 or need.get("选案")=="老师选定":
         full = [p for p in P if isinstance(p, dict) and not any(blank(p.get(k)) for k in ("给什么", "建立什么关系", "得到什么"))]
         if len(full) < 3: must.append(f"“三案”写全了 {len(full)} 个，要 3 个。每案写：给什么、学生自己建立什么关系、得到什么")
         for i in range(len(full)):
@@ -47,10 +51,12 @@ def check(path, need, kind="命题", auto=False):
                 if r > .62: must.append(f"第 {j + 1} 案和第 {i + 1} 案要学生建立的关系几乎一样（相似 {r:.0%}）。只换素材不算新方案，换一条推理")
         if d.get("选") not in (1, 2, 3): must.append("“选”写 1、2 或 3")
         if blank(d.get("理由")) or len(str(d.get("理由"))) < 10: must.append("“理由”写明为什么淘汰另两案")
-    if big or kind in ("专题", "组卷"):                 # 定方案是开工后要问老师的第一处，见 references/intake.md 第五节
+    if big or kind in ("专题", "组卷") or need.get("选案"):
         w = str(d.get("选定", "")).strip()
-        if w not in WHO: must.append("三案先给老师挑：把三案和推荐的一案各写一行发给老师，停下等回答。老师挑了，“选定”写“老师选定”，“选”改成老师挑的那一案；老师说“你定”，写“老师让我定”。开工时加了 --auto、没人可问的，写“无人可问”")
-        elif w == "无人可问" and not auto: must.append("这个任务开工时没有加 --auto，有老师可问。把三案和推荐的一案各写一行发给老师挑，等回答后把“选定”改成“老师选定”或“老师让我定”")
+        if need.get("选案")=="老师选定" and w!="老师选定": must.append("老师明确要求先看三案或蓝图，等待其选择后再继续")
+        if need.get("选案")=="老师让我定" and w!="老师让我定": must.append("已授权系统比选，选定写老师让我定，沿用原限制")
+        if w not in WHO and not need.get("选案"): must.append("请标明选案来源。通常写“系统比选”。仅当教师明确要求三案先给老师挑时才等待选择，取得原话后运行 select")
+        elif w=="无人可问" and not auto: must.append("当前有老师可问，未要求先选则写“系统比选”，有明确委托则据实登记，不能标成“无人可问”")
     # 每题
     asks, seen = [], {}
     for q in Q:
@@ -72,7 +78,7 @@ def check(path, need, kind="命题", auto=False):
             if hard and 3 <= top < 4: must.append(f"需求卡要求拔高或压轴，第 {n} 题最高 {top} 级。至少一问到 4 级：由结果反推，或自己选择对照、选择关系")
         else:
             e = q.get("误区") if isinstance(q.get("误区"), dict) else {}; W = {k: str(v) for k, v in e.items() if str(v).strip()!="正确"}
-            if set(e) != set("ABCD") or len(W) != 3: must.append(f"第 {n} 题的“误区”写 A、B、C、D 四项，正确项写“正确”，其余写这个选项对应的错误想法")
+            if set(e) != set("ABCD") or (len(W)>3 if q.get("多选") else len(W)!=3): must.append(f"第 {n} 题的“误区”写 A、B、C、D 四项，正确项写“正确”，其余写这个选项对应的错误想法")
             for k, v in W.items():
                 if blank(v) or len(v) < 5: must.append(f"第 {n} 题 {k} 项没有写清对应什么错误想法")
             K = list(W); [must.append(f"第 {n} 题 {K[j]}、{K[i]} 两项的误区相同，换掉一个") for i in range(len(K)) for j in range(i) if alike(W[K[i]], W[K[j]]) > .75]
@@ -82,7 +88,10 @@ def check(path, need, kind="命题", auto=False):
                 if alike(k, v) > .8: ask.append(f"第 {m} 题和第 {n} 题的关键一步很像，确认不是同一道题换了物质")
             seen[n] = k
             if q.get("级别") not in LEVEL: must.append(f"第 {n} 题的“级别”写 1–5：" + "、".join(f"{a} {b}" for a, b in LEVEL.items()))
-            elif q["级别"] < 2: (ask if "基础" in need.get("难度", "") else must).append(f"第 {n} 题只到 1 级，学生辨认或代公式就能选出。正确选项应不低于 2 级")
+            elif q["级别"]==1:
+                if re.search("证据推理|归因|融合|反推|读图推理",str(q.get("用途",""))): must.append(f"第 {n} 题声称考推理，实际只需一步辨认，请核对教学目标")
+                elif not re.search("分类|辨认|识别|概念|基础|常识|记忆",str(q.get("用途",""))+str(q.get("考点",""))):
+                    ask.append(f"第 {n} 题可一步作答，核对是否用于基础辨认并说明误区")
     # 条件和图都要有着落
     names = {f"{n}{w}" for n, w, _ in asks} | {w for _, w, _ in asks if w} | {n for n, _, _ in asks}
     def where(x):
@@ -109,7 +118,7 @@ def check(path, need, kind="命题", auto=False):
     F = figures(d, True)
     if F and big and not any(u.get("必须看图") for _, _, u in asks): must.append("有图，但没有一问标为“必须看图”。遮住图照样能答，图就没有参与作答")
     if need.get("配图") == "不配图" and F: must.append("老师说过不配图，设计卡里却有图")
-    if big and not F and need.get("配图") != "不配图": ask.append("大题没有配图。真卷每道大题至少一图，确认是否需要")
+    if big and not F and need.get("配图") != "不配图": ask.append("大题没有配图，请按任务目标判断是否需要图示证据")
     return must, ask
 
 
@@ -132,6 +141,7 @@ def match(task, doc):
         if it.score and it.score!=q.get("分值"): bad.append(f"第 {it.no} 题标分与设计卡不符")
         if it.kind=="选择":
             correct=[k for k,v in q.get("误区",{}).items() if str(v).strip()=="正确"]
-            if correct and doc.letters.get(it.no) not in correct: bad.append(f"第 {it.no} 题答案与设计卡的正确项不一致")
+            if bool(q.get("多选"))!=bool(getattr(it,"multi",False)): bad.append(f"第 {it.no} 题单选或多选与设计不符")
+            if correct and doc.letters.get(it.no)!="".join(sorted(correct)): bad.append(f"第 {it.no} 题答案与设计卡的正确项不一致")
         elif len(q.get("设问",[]))!=len(it.parts): bad.append(f"第 {it.no} 题的分问数量与设计卡不符")
     return bad

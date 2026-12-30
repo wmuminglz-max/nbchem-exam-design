@@ -64,7 +64,8 @@ def copied(spec):
     def words(v): return {str(v)} if isinstance(v, (str, float)) and len(str(v)) > 1 else set().union(*map(words, v.values() if isinstance(v, dict) else v)) if isinstance(v, (dict, list)) and v else set()
     A = words({k: x for k, x in spec.items() if k != "type"})
     for e in examples(spec.get("type")):
-        B = words({k: x for k, x in json.load(open(e, encoding="utf-8")).items() if k != "type"})
+        with open(e, encoding="utf-8") as stream:
+            B = words({k: x for k, x in json.load(stream).items() if k != "type"})
         if len(A) > 4 and len(A & B) / len(A | B) > .6: return os.path.basename(e)
 
 
@@ -135,7 +136,11 @@ def selftest():
     bad = 0
     with tempfile.TemporaryDirectory() as d:
         for f in examples():
-            raw = json.load(open(f, encoding="utf-8")); n = os.path.basename(f); two = versions(raw, False)[1]; iss = []
+            with open(f, encoding="utf-8") as stream:
+                raw = json.load(stream)
+            n = os.path.basename(f)
+            two = versions(raw, False)[1]
+            iss = []
             for t in ((False, True) if two else (False,)):
                 guard.ISSUES.clear(); guard.NOTES.clear(); spec = versions(raw, t)[0]
                 try:
@@ -179,16 +184,23 @@ def main():
     if a.new:
         ex = sorted(examples(a.new),key=lambda p:int(os.path.basename(p).rsplit("-",1)[-1].split(".")[0]) if re.search(r"-[0-9]+\.json$",p) else 9999)
         if not ex: sys.exit(f"没有这一类。可用：{'、'.join(TYPES)}")
-        t = open(ex[0], encoding="utf-8").read()
+        with open(ex[0], encoding="utf-8") as stream:
+            t = stream.read()
         if a.out and os.path.exists(a.out): sys.exit("模板文件已存在。请另取文件名，避免覆盖已写的图说明。")
-        if a.out: open(a.out, "x", encoding="utf-8").write(t); print(f"已写入 {a.out}。同类样例还有：{'、'.join(os.path.basename(e) for e in ex[1:]) or '无'}。物质、数据、布局都要换成自己题里的。")
+        if a.out:
+            with open(a.out, "x", encoding="utf-8") as stream:
+                stream.write(t)
+            print(f"已写入 {a.out}。同类样例还有：{'、'.join(os.path.basename(e) for e in ex[1:]) or '无'}。物质、数据、布局都要换成自己题里的。")
         else: print(t)
         return
     if a.list or not a.spec:
         for k, v in TYPES.items(): print(f"{k:<13}{v[2]}    示例：{', '.join(os.path.basename(e) for e in examples(k)) or '—'}")
         return
     a.out = a.out or "figure.png"; nbenv.need("numpy", "matplotlib", "PIL")
-    try: spec = json.load(sys.stdin if a.spec == "-" else open(a.spec, encoding="utf-8"))
+    try:
+        if a.spec == "-": spec=json.load(sys.stdin)
+        else:
+            with open(a.spec, encoding="utf-8") as source: spec=json.load(source)
     except json.JSONDecodeError as e: retire(a.out); sys.exit(f"说明书不是合法的 JSON：第 {e.lineno} 行第 {e.colno} 列附近，{e.msg}。常见原因：少逗号、多逗号、用了中文引号。")
     stu, two = versions(spec, False); root, ext = os.path.splitext(a.out); tea = versions(spec, True)[0] if two else None
     why = hollow(stu, tea, two)

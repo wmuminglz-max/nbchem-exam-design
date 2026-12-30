@@ -1,7 +1,6 @@
 """常用配件与独立仪器，外露接口均以命名端口返回。"""
 import math
-from .labpen import Pen,TUBE, smooth
-from . import guard
+from .labpen import Pen
 
 
 def pipette(cv,it,x,y):

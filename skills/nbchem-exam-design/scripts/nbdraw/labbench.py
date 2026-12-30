@@ -1,6 +1,6 @@
 """实验台线稿。接管、筛板、夹具和加热器可在单件与成套图中共用。"""
 import math
-from .labpen import Pen,TUBE
+from .labpen import Pen
 from .labglass import neck_ports
 from .labmeasure import value
 

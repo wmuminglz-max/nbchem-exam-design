@@ -16,8 +16,8 @@ import nbenv
 from fractions import Fraction
 from functools import reduce
 
-APPROX = dict(H=1, He=4, Li=7, Be=9, B=11, C=12, N=14, O=16, F=19, Ne=20, Na=23, Mg=24, Al=27, Si=28, P=31, S=32, Cl=35.5, Ar=40, K=39, Ca=40, Ti=48, V=51, Cr=52, Mn=55, Fe=56, Co=59, Ni=59, Cu=64, Zn=65, As=75, Se=79, Br=80, Rb=85.5, Sr=88, Zr=91, Mo=96, Pd=106, Ag=108, Cd=112, Sn=119, Sb=122, I=127, Cs=133, Ba=137, La=139, Ce=140, W=184, Pt=195, Au=197, Hg=201, Pb=207, Bi=209)
-EXACT = dict(H=1.008, He=4.0026, Li=6.94, Be=9.0122, B=10.81, C=12.011, N=14.007, O=15.999, F=18.998, Ne=20.180, Na=22.990, Mg=24.305, Al=26.982, Si=28.085, P=30.974, S=32.06, Cl=35.45, Ar=39.95, K=39.098, Ca=40.078, Sc=44.956, Ti=47.867, V=50.942, Cr=51.996, Mn=54.938, Fe=55.845, Co=58.933, Ni=58.693, Cu=63.546, Zn=65.38, Ga=69.723, Ge=72.630, As=74.922, Se=78.971, Br=79.904, Kr=83.798, Rb=85.468, Sr=87.62, Y=88.906, Zr=91.224, Nb=92.906, Mo=95.95, Tc=98, Ru=101.07, Rh=102.91, Pd=106.42, Ag=107.87, Cd=112.41, In=114.82, Sn=118.71, Sb=121.76, Te=127.60, I=126.90, Xe=131.29, Cs=132.91, Ba=137.33, La=138.91, Ce=140.12, Pr=140.91, Nd=144.24, Sm=150.36, Eu=151.96, Gd=157.25, Tb=158.93, Dy=162.50, Ho=164.93, Er=167.26, Tm=168.93, Yb=173.05, Lu=174.97, Hf=178.49, Ta=180.95, W=183.84, Re=186.21, Os=190.23, Ir=192.22, Pt=195.08, Au=196.97, Hg=200.59, Tl=204.38, Pb=207.2, Bi=208.98, Th=232.04, U=238.03)
+APPROX = dict(D=2, H=1, He=4, Li=7, Be=9, B=11, C=12, N=14, O=16, F=19, Ne=20, Na=23, Mg=24, Al=27, Si=28, P=31, S=32, Cl=35.5, Ar=40, K=39, Ca=40, Ti=48, V=51, Cr=52, Mn=55, Fe=56, Co=59, Ni=59, Cu=64, Zn=65, As=75, Se=79, Br=80, Rb=85.5, Sr=88, Zr=91, Mo=96, Pd=106, Ag=108, Cd=112, Sn=119, Sb=122, I=127, Cs=133, Ba=137, La=139, Ce=140, W=184, Pt=195, Au=197, Hg=201, Pb=207, Bi=209)
+EXACT = dict(D=2.014102, H=1.008, He=4.0026, Li=6.94, Be=9.0122, B=10.81, C=12.011, N=14.007, O=15.999, F=18.998, Ne=20.180, Na=22.990, Mg=24.305, Al=26.982, Si=28.085, P=30.974, S=32.06, Cl=35.45, Ar=39.95, K=39.098, Ca=40.078, Sc=44.956, Ti=47.867, V=50.942, Cr=51.996, Mn=54.938, Fe=55.845, Co=58.933, Ni=58.693, Cu=63.546, Zn=65.38, Ga=69.723, Ge=72.630, As=74.922, Se=78.971, Br=79.904, Kr=83.798, Rb=85.468, Sr=87.62, Y=88.906, Zr=91.224, Nb=92.906, Mo=95.95, Tc=98, Ru=101.07, Rh=102.91, Pd=106.42, Ag=107.87, Cd=112.41, In=114.82, Sn=118.71, Sb=121.76, Te=127.60, I=126.90, Xe=131.29, Cs=132.91, Ba=137.33, La=138.91, Ce=140.12, Pr=140.91, Nd=144.24, Sm=150.36, Eu=151.96, Gd=157.25, Tb=158.93, Dy=162.50, Ho=164.93, Er=167.26, Tm=168.93, Yb=173.05, Lu=174.97, Hf=178.49, Ta=180.95, W=183.84, Re=186.21, Os=190.23, Ir=192.22, Pt=195.08, Au=196.97, Hg=200.59, Tl=204.38, Pb=207.2, Bi=208.98, Th=232.04, U=238.03)
 SUB = str.maketrans("₀₁₂₃₄₅₆₇₈₉₊₋⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻−–", "0123456789+-0123456789+---")
 
 
@@ -43,21 +43,25 @@ def parse(f):
     tot = {}
     for part in s.split("·"):
         k = re.match(r"^(\d+)(?=[A-Z\[(])", part); mul = int(k.group(1)) if k else 1; part = part[k.end():] if k else part
-        st = [{}]; i = 0
+        if not part or not mul: raise ValueError(f"{f}：化学式片段为空或系数为零")
+        st = [{}]; brackets=[]; i = 0
         while i < len(part):
             c = part[i]
-            if c in "([{": st.append({}); i += 1; continue
+            if c in "([{": brackets.append(c); st.append({}); i += 1; continue
             if c in ")]}":
                 m = re.match(r"\d+(\.\d+)?", part[i + 1:]); n = Fraction(m.group()) if m else 1; i += 1 + (m.end() if m else 0)
-                if len(st) < 2: raise ValueError(f"{f}：括号不配对")
+                if not brackets or brackets.pop() != {"}":"{","]":"[",")":"("}[c]:
+                    raise ValueError(f"{f}：括号不匹配，检查 {c}")
+                if not st[-1] or n<=0: raise ValueError(f"{f}：空括号或下标为零")
                 top = st.pop()
                 for e, v in top.items(): st[-1][e] = st[-1].get(e, 0) + v * n
                 continue
             m = re.match(r"([A-Z][a-z]?)(\d+(?:\.\d+)?)?", part[i:])
             if m and m.group(1) not in EXACT and m.group(1) != "D" and len(m.group(1)) == 2: m = re.match(r"([A-Z])(\d+(?:\.\d+)?)?", part[i:])
             if not m or (m.group(1) not in EXACT and m.group(1) != "D"): raise ValueError(f"{f}：无法识别 “{part[i:]}”")
+            if m.group(2) and not Fraction(m.group(2)): raise ValueError(f"{f}：下标为零")
             st[-1][m.group(1)] = st[-1].get(m.group(1), 0) + (Fraction(m.group(2)) if m.group(2) else 1); i += m.end()
-        if len(st) != 1: raise ValueError(f"{f}：括号不配对")
+        if len(st) != 1: raise ValueError(f"{f}：括号不匹配，缺少闭括号")
         for e, v in st[0].items(): tot[e] = tot.get(e, 0) + v * mul
     if not tot: raise ValueError(f"{f}：空化学式")
     return tot, q
@@ -91,18 +95,21 @@ def split_side(s):
         t = t.strip()
         if not t: raise ValueError("存在空项")
         sg = -1 if t[0] == "~" else 1; t = t.lstrip("~")
-        m = re.match(r"^(\d+/\d+|\d+\.\d+|\d+)(?=[A-Z\[(e])", t); res.append((sg * (Fraction(m.group(1)) if m else Fraction(1)), t[m.end():] if m else t))
+        m = re.match(r"^(\d+/\d+|\d+\.\d+|\d+)(?=[A-Z\[(e])", t)
+        if m and re.search(r"/0+$",m[1]): raise ValueError("计量系数分母不能为零")
+        res.append((sg * (Fraction(m.group(1)) if m else Fraction(1)), t[m.end():] if m else t))
     return res
 
 
 def check(eq):
     """返回 (是否守恒, 说明, 建议配平)"""
-    P = [p for p in re.split(ARROW, eq) if p.strip()]
-    if len(P) != 2: raise ValueError("需要恰好一个等号/箭头")
+    P = re.split(ARROW, eq.replace("＝","=").replace("＋","+"))
+    if len(P) != 2 or not all(p.strip() for p in P): raise ValueError("需要恰好一个等号/箭头")
     sides = [split_side(p) for p in P]; tot = []; sp = []
     for k, sd in enumerate(sides):
         t = {}
         for n, f in sd:
+            if not n: raise ValueError("计量系数不能为零")
             a, q = parse(f); sp.append((f, a, q, 1 if k == 0 else -1))
             for e, v in list(a.items()) + [("电荷", q)]: t[e] = t.get(e, 0) + n * v
         tot.append(t)
@@ -135,29 +142,45 @@ def balance(sp, sides):
 SPECIES = r"(?:\d+(?:/\d+)?\s*)?(?:[\[(]*[A-Z][A-Za-z0-9\[\]()·•_{}^+\-−₀-₉⁰¹²³⁴-⁹⁺⁻⁰.]*|(?:\d*e(?:\^\{?[-−]\}?|⁻|-)))(?:\((?:s|l|g|aq)\)|（(?:s|l|g|aq)）)?[↑↓]?"
 JOIN = r"(?:\s*(?:[+＋]|[-–−](?=\s*\d*\s*e))\s*"
 EQ_RE = re.compile(SPECIES + JOIN + SPECIES + r")*\s*" + ARROW + r"\s*" + SPECIES + JOIN + SPECIES + r")*")
-BOND = re.compile(r"((?:C(?:H(?:_\{[123]\}|[123])?)?|(?<![A-Za-z])(?:HO)?N|(?<![A-Za-z])S|(?<![A-Za-z])Se|(?<![A-Za-z])Te|(?<![A-Za-z])P))\s*[=＝]\s*(?=(?:C|O|N|S)(?![a-z]))")
+BOND = re.compile(r"((?:C(?:H(?:_\{[123]\}|[123])?)?|(?<![A-Za-z])O|(?<![A-Za-z])(?:HO)?N|(?<![A-Za-z])S|(?<![A-Za-z])Se|(?<![A-Za-z])Te|(?<![A-Za-z])P))\s*[=＝]\s*(?=(?:C|O|N|S)(?![a-z]))")
 
 
 def scan(text):
     """→ (可核对的方程式, 无法解析的)。C=O 等双键、A→B 之类的转化关系会被略过。"""
-    seen, rows, skip = set(), [], []
+    rows, skip = [], []
     text = re.sub(r"([_^]\{)\s*([^{}]*?)\s*\}", r"\1\2}", text)
     for ln, line in enumerate(text.split("\n"), 1):
         line = re.sub(r"[(（]\s*\d+(?:\.\d)?\s*分[^)）]*[)）]|(?<![A-Za-z\d}\])])\(\d{1,2}\)|(?:反应|步骤|方程式|过程)\s*\d+(?=\s)", "，", line)      # 去掉“(4分)”和小题号“(1)”
-        line = BOND.sub(r"\1", re.sub(r"([=→⇌])\[[^\]]*\]\1", r"\1", re.sub(r"ce\{((?:[^{}]|\{[^}]*\})*)\}", r"\1", line.replace("＋", "+"))))
+        line = re.sub(r"([=→⇌])\[[^\]]*\]\1",r"\1",re.sub(r"ce\{((?:[^{}]|\{[^}]*\})*)\}", r"\1", line.replace("＋","+").replace("＝","=")))
+        # C=O、CH2=CH2 属于结构。CO2+C=CO 中的等号是唯一的反应分隔符。
+        def bond(m):
+            left=re.split(r"[，。；,;：:|]",line[:m.start()])[-1]
+            right=re.split(r"[，。；,;：:|]",line[m.end():])[0]
+            if ("+" in left+right and not re.search(ARROW,left+right)
+                    and re.search(r"(?:^|[+\s])\d*$",left)
+                    and re.match(r"(?:CO2?|O2?|N2?|SO[23])(?:\s|[+↑↓]|$|[^a-zA-Z0-9])",right)):
+                return m.group()
+            return m.group(1)
+        line=BOND.sub(bond,line)
+        found=False
         for m in EQ_RE.finditer(line):
             s = m.group().strip().rstrip("，。；,;.")
-            if s in seen or "···" in s or line[:m.start()].endswith("p") or re.search(r"(?<![A-Za-z])(pH|K[aspwbh]?|Ka|Kb|Ksp|T|V|M|N_\{?A|ΔH|ΔS|ΔG)\s*=", s) or not re.search(r"[A-Z].*" + ARROW + ".*[A-Z]", s): continue
+            if "···" in s or line[:m.start()].endswith("p") or re.search(r"(?<![A-Za-z])(pH|K[aspwbh]?|Ka|Kb|Ksp|T|V|M|N_\{?A|ΔH|ΔS|ΔG)\s*=", s) or not re.search(r"[A-Z].*" + ARROW + ".*[A-Z]", s): continue
             sides = [x.strip() for x in re.split(ARROW, s) if x.strip()]
             if len(sides) == 2 and all(re.fullmatch(r"[A-Z](_\{?\d+\}?|\d)?", x) for x in sides): continue      # 路线代号 A→B
-            seen.add(s)
+            found=True
             if re.search(r"[+\-–−·)\]]\s*$", line[:m.start()]) or re.match(r"\s*[+]\s*\S", line[m.end():]): skip.append((ln, s, "前后还有未能识别的项")); continue
             try:
                 ok, msg, sug = check(s)
                 single = all("+" not in re.sub(r"\^\{?\d*\+\}?", "", x) for x in sides)
                 if not ok and single and re.search("→|⟶|->", s) and "按现有物种" in (sug or ""): skip.append((ln, s, "只写了主要物种的转化关系")); continue
                 rows.append((ln, s, ok, msg, sug))
-            except ValueError as e: skip.append((ln, s, str(e)))
+            except (ValueError,ZeroDivisionError) as e: skip.append((ln, s, str(e)))
+        # 从剩余文字中剔除孤立的路线代号。不可吞掉有反应物加号的式子，也不跳过同一行的其他异常。
+        rest=re.sub(r"(?<![A-Za-z0-9+])([A-Z])\s*(?:→|⟶|->)\s*([A-Z])(?![A-Za-z0-9+])","路线代号",re.sub(r"\s*([+])\s*",r"\1",line))
+        if not found and re.search(ARROW,rest) and re.search(r"[A-Z].*[+⇌→]|[+⇌→].*[A-Z]",rest):
+            if not re.search(r"(?:pH|Δ[HSG]|[KTV]|K[a-z]+)\s*=",rest):
+                skip.append((ln,line.strip()[:150],"反应式不完整或含未知符号"))
     return rows, skip
 
 
@@ -190,8 +213,8 @@ def solve_ph(sys_, pKw=14.0):
 
 
 def rounding(expr, given, target=None):
-    """代入题给数值算一次，再让每个数在修约范围内变动，返回 (代入值, 最小, 最大, 目标值)。整数视为准确值。"""
-    import ast, itertools, operator as op
+    """返回代入值、区间算术估计的上下界、目标值。整数视为准确值。"""
+    import ast, operator as op
     F = {"lg": math.log10, "log10": math.log10, "ln": math.log, "sqrt": math.sqrt, "exp": math.exp, "abs": abs}; B = {ast.Add: op.add, ast.Sub: op.sub, ast.Mult: op.mul, ast.Div: op.truediv, ast.Pow: op.pow}
     def ev(n, v):
         if isinstance(n, ast.Expression): return ev(n.body, v)
@@ -203,11 +226,58 @@ def rounding(expr, given, target=None):
         raise ValueError("式子里有不认识的部分：" + (n.id if isinstance(n, ast.Name) else type(n).__name__) + "（可用 + - * / **、lg ln sqrt exp，变量要给出数值）")
     val, half = {}, {}
     for g in given:
-        k, t = g.split("=", 1); val[k] = float(t); m = re.match(r"[+-]?\d*(?:\.(\d*))?(?:[eE]([+-]?\d+))?$", t.strip()); d = m.group(1) if m else None
+        k, t = (i.strip() for i in g.split("=", 1))
+        if k in val or not k.isidentifier(): raise ValueError("变量名重复或不合法")
+        if not math.isfinite(float(t)): raise ValueError("不能使用非有限数")
+        val[k] = float(t); m = re.match(r"[+-]?\d*(?:\.(\d*))?(?:[eE]([+-]?\d+))?$", t.strip()); d = m.group(1) if m else None
         half[k] = 0 if d is None else .5 * 10 ** (int(m.group(2) or 0) - len(d))
-    T = ast.parse(expr.replace("^", "**"), mode="eval"); G = ast.parse(target.replace("^", "**"), mode="eval") if target else None; x = ev(T, val); free = [k for k in val if half[k]][:10]
-    S = [ev(T, {**val, **{k: val[k] + s * half[k] for k, s in zip(free, z)}}) for z in itertools.product((-1, 1), repeat=len(free))]
-    return x, min(S), max(S), ev(G, val) if G else None
+    def tree(expression):
+        return ast.parse(expression.replace("^","**").replace("−","-").replace("²","**2"), mode="eval")
+    T=tree(expr)
+    # 逐节点做区间运算。变量重复出现时可能高估范围，不把端点采样当极值。
+    def span(node):
+        if isinstance(node,ast.Expression): return span(node.body)
+        if isinstance(node,ast.Constant) and type(node.value) in (int,float):
+            v=float(node.value)
+            return v,v
+        if isinstance(node,ast.Name) and node.id in val:
+            v,h=val[node.id],half[node.id]
+            return v-h,v+h
+        if isinstance(node,ast.UnaryOp) and isinstance(node.op,(ast.UAdd,ast.USub)):
+            a,b=span(node.operand)
+            return (-b,-a) if isinstance(node.op,ast.USub) else (a,b)
+        if isinstance(node,ast.Call) and isinstance(node.func,ast.Name) and node.func.id in F and len(node.args)==1 and not node.keywords:
+            a,b=span(node.args[0])
+            func=F[node.func.id]
+            if func is abs: return (0.0 if a<=0<=b else min(abs(a),abs(b)),max(abs(a),abs(b)))
+            return func(a),func(b)
+        if isinstance(node,ast.BinOp) and type(node.op) in B:
+            a,b=span(node.left)
+            c,d=span(node.right)
+            if isinstance(node.op,ast.Div) and c<=0<=d: raise ValueError("分母区间包含零，不能给出有限界限")
+            if isinstance(node.op,ast.Pow):
+                if a<=0 and (c!=d or not float(c).is_integer()): raise ValueError("非正底数的变指数无法作实数区间估计")
+                if a<=0<=b and c<=0: raise ValueError("底数区间含零，非正指数无可靠界限")
+            fun=B[type(node.op)]
+            vals=[fun(p,q) for p in (a,b) for q in (c,d)]
+            if isinstance(node.op,ast.Pow) and a<=0<=b and c>0: vals.append(0.)
+            if not all(math.isfinite(z) for z in vals): raise ValueError("计算结果超出有限范围")
+            return min(vals),max(vals)
+        raise ValueError("无法估计该表达式的修约范围")
+    lo,hi=span(T)
+    x=ev(T,val)
+    return x,min(x,lo),max(x,hi),ev(tree(target),val) if target else None
+
+
+def thermo(h,s,t):
+    if t<=0 or not all(map(math.isfinite,(h,s,t))): raise ValueError("请给出有限的焓、熵和正的绝对温度")
+    from decimal import Decimal
+    g=float(Decimal(str(h))-Decimal(str(t))*Decimal(str(s))/1000)
+    state="正向自发" if g<0 else "正向不自发" if g>0 else "平衡临界，正逆向均无净驱动力"
+    if h*s>0: detail=f"ΔG=0 的温度约 {h*1000/s:.6g} K，{'低于' if h<0 else '高于'}此温度正向自发"
+    elif h==s==0: detail="任意正温度下 ΔG=0"
+    else: detail="任意正温度下"+state+"，没有正的转折温度"
+    return g,state,detail
 
 
 def main():
@@ -221,11 +291,14 @@ def main():
     a = sp.add_parser("round"); a.add_argument("expr"); a.add_argument("given", nargs="*", metavar="量=题给数值"); a.add_argument("--is", dest="target", help="精确关系给出的值或式子")
     o = ap.parse_args(); bad = 0
     if o.cmd == "mass":
-        for f in o.f: print(f"{f}: {mass(f, o.precise):g} g/mol")
+        for f in o.f:
+            try:
+                print(f"{f}: {mass(f,o.precise):.8g} g/mol" + ("（D 按 2.014102）" if o.precise else "（D 取 2，教学近似）") * ("D" in f))
+            except ValueError as e: print(e); bad=1
     elif o.cmd == "eq":
         for e in o.e:
             try: ok, msg, sug = check(e)
-            except ValueError as x: print(f"？ {e}\n   无法解析：{x}"); bad = 1; continue
+            except (ValueError,ZeroDivisionError) as x: print(f"？ {e}\n   无法解析：{x}"); bad = 1; continue
             print(("✓ " if ok else "✗ ") + e + ("" if ok else f"\n   {msg}\n   建议：{sug}")); bad |= not ok
     elif o.cmd == "scan":
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from readdoc import read
@@ -236,21 +309,23 @@ def main():
         for ln, s, e in skip: print(f"？ 第{ln}行 {s}  （{e}）")
         print("说明：选项中的“错误方程式”本就应不守恒或不符合事实；守恒≠正确，产物与条件仍需人工判断。")
     elif o.cmd == "thermo":
-        G = o.dH - o.T * o.dS / 1000; print(f"T={o.T} K: ΔG = {G:.4g} kJ/mol，{'能' if G < 0 else '不能'}自发；ln K = {-G * 1000 / 8.314 / o.T:.4g}，lg K = {-G * 1000 / 8.314 / o.T / math.log(10):.4g}")
-        if o.dH * o.dS > 0: print(f"ΔG=0 的温度 ≈ {o.dH * 1000 / o.dS:.4g} K（{'低于' if o.dH < 0 else '高于'}此温度自发；假定 ΔH、ΔS 不随温度变化）")
-        else: print("ΔH、ΔS 异号：" + ("任何温度都自发" if o.dH < 0 else "任何温度都不自发") + "（不存在正的转折温度）")
+        try: G,state,detail=thermo(o.dH,o.dS,o.T)
+        except ValueError as e: sys.exit(str(e))
+        ln=-G*1000/8.314/o.T
+        print(f"T={o.T} K，ΔG = {G:.8g} kJ/mol，{state}。按标准态估算 ln K = {ln:.5g}，lg K = {ln/math.log(10):.5g}")
+        print(detail+"（假定 ΔH、ΔS 不随温度变化）")
     elif o.cmd == "ph":
         s = json.loads(o.json); pH, C = solve_ph(s); print(f"pH = {pH:.3f}")
         for a, c in zip(s["components"], C): print(f"  {a.get('name', 'pKa=' + str(a['pKa']))}：由高到低质子化型体浓度 " + "、".join(f"{x:.3e}" for x in c))
     elif o.cmd == "round":
         try: x, lo, hi, t = rounding(o.expr, o.given, o.target)
         except (ValueError, SyntaxError, ZeroDivisionError, OverflowError) as e: sys.exit(f"算不出来：{e}")
-        print(f"代入题给数值：{x:.5g}\n题给数值在修约范围内变动时：{lo:.5g} ~ {hi:.5g}")
+        print(f"代入题给数值：{x:.5g}\n区间算术估计：{lo:.9g} ~ {hi:.9g}（浮点近似，重复变量可能放宽区间，不代表精确极值）")
         if t is not None:
             sig = lambda v: float(f"{v:.3g}"); same = sig(x) == sig(t); print(f"精确关系：{t:.5g}")
             if same: print("✓ 两条路得到同一结果（三位有效数字）")
-            elif lo <= t <= hi or hi <= t <= lo: bad = 1; print(f"✗ 直接代入得到“{'大于' if x > t else '小于'}”，精确关系得到“等于”，差别来自修约。学生两种答法都有依据：把这个数改成字母，或删去其中一个条件，或把设问改成不受修约影响的问法。")
-            else: bad = 1; print("✗ 两条路结果不同，而且修约解释不了：数据或关系式有误。")
+            elif lo <= t <= hi or hi <= t <= lo: bad = 1; print(f"✗ 直接代入得到“{'大于' if x > t else '小于'}”，精确关系得到“等于”，修约可能影响判断，须复核变量关联。可把这个数改成字母，或删去其中一个条件，或把设问改成不受修约影响的问法。")
+            else: bad = 1; print("✗ 两条路结果不同，目标落在当前估计区间外，请核实数据与关系式。")
     else:
         for p in o.pH: print(f"pH={p}: " + "、".join(f"δ{i}={x:.4g}" for i, x in enumerate(alphas(p, o.pKa))))
     sys.exit(int(bool(bad)))

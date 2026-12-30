@@ -1,7 +1,7 @@
 """磨口玻璃仪器。接头、夹套和管腔分开绘制，所有接口均由同一坐标变换得到。"""
 import math
 import numpy as np
-from .labpen import Pen, smooth, LW, TUBE
+from .labpen import Pen, TUBE
 from . import guard
 
 

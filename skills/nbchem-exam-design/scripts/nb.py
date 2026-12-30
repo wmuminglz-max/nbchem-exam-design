@@ -9,14 +9,23 @@
   nb.py make　check                                         重画、重排、重查全部
   nb.py look --cannot　blind --judge "18（2）=一致|取代位置和连接次序相符"　review --after "改了什么"
   nb.py status　deliver [--draft]　audit                      进度、交付、重算验收单
-  nb.py probe　level 逐步|标准|自主|自动                        校准或指定引导档（可选）
+  nb.py calibrate [--review-only]　probe　level 逐步|标准|自主|自动   查看短测、工具复测或调提示
+  nb.py select 方案号 --quote 原话　resolve [--submit]           登记选案或局部争议
+  nb.py approve 决定 --by 审校人 --code 版本码 --quote 原话         如实登记本版教师决定，不发送
+  nb.py rebuild --dir 旧任务 --to 新目录                         只转入输入和底稿，保留旧记录
+  nb.py sources --dir 任务 [--doi 公开DOI] [--file 本地原文]        核对题录、登记文献或检查引用
+  nb.py diagnose --file 试题.md [--request 教师原话]             只读预检，不写任务和成品
+  nb.py plan --dir 任务                                         查看逐题计划，不启动命题
+  nb.py interpret --dir 任务 --intent 理解.json                  更正本轮语义字段，保留原话
+  nb.py resume --dir 任务 --quote 教师后续原话                    仅计划任务收到继续制作要求后恢复
 WorkBuddy、Claude Code 和 Codex 共用这一份，环境自动识别。任务记录存在任务文件夹的 任务.json 里，不要手改。"""
 import argparse, json, os, re, shutil, subprocess, sys, uuid, shlex, zipfile
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); sys.dont_write_bytecode = True
 import nbenv, stamp
-from nbflow import VERSION, adapt, blind, checks, design, figures, finds, gates, host, look, needs, probe, report, review, store, publish, text as T
+from nbflow import VERSION, adapt, approval, calibration, blind, change, design, figures, finds, gates, host, look, needs, probe, report, review, store, publish, text as T
 from nbflow.gates import BAD, MAN, NOT, OK, OLD
 from nbflow.store import Stop
+from nbflow import course, intent
 
 STEPS = {"设计": ["设计"], "配图": ["配图"], "写题": ["题面", "一致", "方程式", "范围", "结构", "配图"], "改稿": ["改动", "题面", "一致", "方程式", "范围", "结构", "配图"], "成品": ["嵌图", "泄答", "版面", "新意"], "要求": ["要求"], "盲做": ["盲做"], "看图": ["看图"], "复核": ["复核"], "问题单": ["问题单"], "文稿": ["文稿", "方程式", "版面"]}
 FLOW = {"改题": ["改稿", "成品", "要求", "盲做", "看图", "复核"], "解析": ["写题", "成品", "要求", "盲做", "看图", "复核"], "审题": ["看图", "问题单", "要求"], "配图": ["配图", "要求", "看图"], "讲评": ["文稿", "要求", "看图"]}
@@ -65,51 +74,87 @@ def recalc(task):
     task["步数上限"]=min(caps) if caps else None
     if "基础需求" not in task: task["基础需求"]=dict(task.get("需求",{}))
     task["需求"]=dict(task["基础需求"])
-    for name in ("配图","难度"):
+    for name in ("配图","难度","有机最低分","融合最低分","主线","融合","选案"):
         values=[x["值"] for x in active if x["类"]==name]
         if values: task["需求"][name]=values[-1]
         elif any(x["类"]==name for x in task["约束"]): task["需求"].pop(name,None)
+    if task["需求"].get("有机最低分"): task["需求"].setdefault("主线","有机")
+    if task["需求"].get("融合最低分"): task["需求"].setdefault("融合","跨模块")
+    if any(x["类"]=="融合" for x in task["约束"]):
+        from nbflow import fusion
+        fusion.restore(task["需求"],[c for c in active if c["类"]=="融合"])
     if any(x["类"]=="排除" for x in task["约束"]): task["需求"]["排除"]="、".join(x["值"] for x in active if x["类"]=="排除")
     if task["状态"] not in ("待回答","进行中"): task["状态"]="进行中"
 
 
 def ledger(task, J):
     F=J["已说清"]; task["基础需求"]={**J["默认"],**F}; task["需求卡"]=J.get("需求卡","")
-    C=needs.extract(task["原话"],F,J["任务"])
+    C=needs.extract(intent.context(task),F,J["任务"])
     prior=task.get("约束",[])
-    old={(x["类"],str(x["值"])):x for x in prior if not x.get("后加")}
+    old={needs.identity(x):x for x in prior if not x.get("后加")}
     seq=max([int(x["编号"][1:]) for x in prior]+[0])
     for c in C:
-        prev=old.get((c["类"],str(c["值"])))
+        prev=old.get(needs.identity(c))
         if prev: c.update(prev)
         else: seq+=1; c["编号"]=f"C{seq}"
-    task["约束"]=C+[x for x in prior if x.get("后加")]
+    task["约束"]=needs.merge(C+[x for x in prior if x.get("后加")])
     recalc(task)
 
 
 def start(a):
     import intake
-    text = intake.load(a.text); J = intake.analyse(text, [os.path.basename(f) for f in a.file], a.answers, a.set, a.task, a.auto); d = a.dir or os.path.join(os.getcwd(), "NBchem-" + store.slug(J["任务"] + re.sub(intake.NEW + "|帮我|给我|请", "", text)))
+    from nbflow import brief, sources
+    user=intake.load(a.text)
+    text,source,adopted=brief.read(user,a.brief)
+    attachments=[os.path.basename(f) for f in a.file]
+    if source: attachments.insert(0,"原稿.txt")
+    info=intent.load(getattr(a,"intent",None))
+    if not info and not a.task and not a.brief and sources.lookup_only(text):
+        print("只查文献无需创建命题任务。按 references/context-literature.md 运行 lit.py search 或 oa 检索公开关键词，doi 核对标识，check 文件 --extract 本地提取。")
+        return
+    J=intake.analyse(text,attachments,a.answers,a.set,a.task,a.auto,info)
+    if info is not None:
+        needs.extract(text,J["已说清"],J["任务"])
+    d = a.dir or os.path.join(os.getcwd(), "NBchem-" + store.slug(J["任务"] + re.sub(intake.NEW + "|帮我|给我|请", "", text)))
     if not a.dir:
         b, i = d, 2
         while os.path.exists(os.path.join(d, store.NAME)): d = f"{b}-{i}"; i += 1
     for f in a.file + a.old:
         if not os.path.isfile(f): raise Stop(f"找不到附件 {f}。写完整路径")
+    material_plan(a.file,bool(source))
     if (os.path.realpath(d)+os.sep).startswith(os.path.realpath(os.path.join(HERE, "..")) + os.sep): raise Stop("任务文件夹不能放在 Skill 自己的目录里。先切换到老师的工作目录，或用 --dir 指定")
-    h = a.host or host.name(); t = store.create(d, dict(编号=uuid.uuid4().hex[:8], 版本=VERSION, 原话=text, 任务=J["任务"], 附件=[os.path.basename(f) for f in a.file], 指定任务=a.task, 自动=a.auto, 环境=h, 指定环境=a.host or "", 模型=a.model or "", 状态="待回答", 建立=store.now(), 旧卷=[os.path.abspath(x) for x in a.old]))
+    h = a.host or host.name(); t = store.create(d, dict(编号=uuid.uuid4().hex[:8], 版本=VERSION, 原话=text, 任务=J["任务"], 附件=attachments, 指定任务=a.task, 自动=a.auto, 环境=h, 指定环境=a.host or "", 模型=a.model or "", 状态="待回答", 建立=store.now(), 旧卷=[os.path.abspath(x) for x in a.old]))
+    brief.save(t,a.brief,adopted,source,user)
+    if info is not None: intent.remember(t,info,"首次理解")
     materials(t, a.file); t["J"] = {"answers": a.answers, "set": a.set}; settle(t, J); t.save(); print(f"任务文件夹：{t.dir}　环境：{h}"); opening(t, J)
 
 
-def materials(t, files):
-    """老师的附件拷进任务文件夹（原件不动）。试卷另抽出图片，并转成能直接改的 试题.md。"""
-    n = 0
-    t["原图"]={}
+def material_plan(files,has_original,existing=()):
+    """整批核对目标，防止附件重名导致只复制了一部分。"""
+    seen={x.casefold() for x in existing}
+    plan=[]
     for f in files:
-        e = os.path.splitext(f)[1].lower(); first = e in (".docx", ".pdf", ".md", ".txt") and not t.files("原稿.*"); dst = t.path("原稿"+e) if first else t.path("附件",os.path.basename(f))
+        e=os.path.splitext(f)[1].lower()
+        first=not has_original and e in (".docx",".pdf",".md",".txt")
+        has_original=has_original or first
+        dest="原稿"+e if first else "附件/"+os.path.basename(f)
+        if dest.casefold() in seen: raise Stop(f"附件重名 {os.path.basename(f)}，请给不同文件使用不同名称")
+        seen.add(dest.casefold())
+        plan.append((f,e,first,dest))
+    return plan
+
+
+def materials(t, files):
+    """保留原件，拷入附件并提取试卷原图。"""
+    n = 0
+    t.setdefault("原图",{})
+    for f,e,first,relpath in material_plan(files,bool(t.files("原稿.*")),t.files("附件/*")):
+        dst=t.path(relpath)
         os.makedirs(os.path.dirname(dst),exist_ok=True)
         if os.path.exists(dst): raise Stop(f"附件重名 {os.path.basename(f)}，请给不同文件使用不同名称")
         shutil.copy2(f,dst)
         if first: t["原件"]=store.digest(dst)
+        else: t.setdefault("原始附件",{})[relpath]=store.digest(dst)
         if first and e in (".txt",".md"):
             with open(dst,encoding="utf-8-sig",errors="replace") as h: raw=h.read()
             for rel in dict.fromkeys(m.group(2) for m in T.IMG.finditer(raw)):
@@ -130,6 +175,10 @@ def draft(t):
     from readdoc import read
     f = next(iter(t.files("原稿.docx", "原稿.md", "原稿.txt", "原稿.pdf")), None)
     if not f: return False
+    if t.get("仅排版"):
+        from nbflow import typeset
+        write(t.path("试题.md"),typeset.from_original(t))
+        return True
     s = read(t.path(f))
     if f.endswith(".md") and "%t{" in s and re.search(T.KEY,s):
         write(t.path("试题.md"),s); return True
@@ -139,7 +188,13 @@ def draft(t):
 
 
 def settle(t, J):
-    t["状态"] = "进行中" if J["可以开工"] else "待回答"; t["要问"] = J["要问"]; t["任务"] = J["任务"]; ledger(t, J)
+    t["仅排版"]=bool(J.get("已说清",{}).get("仅排版"))
+    if J["任务"]=="审题":
+        # 教师限定只看某一处时保持原范围，不要求接手整卷。
+        t["先读学生卷"]=not bool(re.search(r"(?:仅|只)(?:审|看|查|检查|核对|核查)(?:一下)?(?:第|[0-9]|方程式|分值|格式|版式|排版|错别字|答案|配平|单位)",t["原话"]))
+    else:
+        t.pop("先读学生卷",None)
+    t["状态"] = "进行中" if J["可以开工"] else "待回答"; t["要问"] = J["要问"]; t["本轮选项"]=J["_值"]; t["任务"] = J["任务"]; ledger(t, J)
 
 
 def start_picture(t):
@@ -168,36 +223,113 @@ def start_picture(t):
 
 
 def opening(t, J):
+    from nbflow import sources
     for n in J["提醒"]: print("提醒：" + n)
     if not J["可以开工"]:
+        if course.required(t): print(course.guidance(t))
         print(f"\n要问 {len(J['要问'])} 项。{host.way(t['环境'])['ask']}。不要边问边做。\n" + "─" * 40); print(J["发给用户"]); print("─" * 40)
-        print(f"老师回答后运行：\n  {go(t, 'answer', chr(34) + '1A 2B' + chr(34))}\n老师用自己的话回答的，加 --set 字段=值"); return
+        print(f"老师回答后运行：\n  {go(t, 'answer', chr(34) + '1A 2B' + chr(34))}\n自由补答保留老师原话，用 answer \"补充原话\" --intent 增量.json 整理。"); return
     if t["任务"]=="配图":
         start_picture(t)
         print(f"核图并交付，运行 {go(t, 'next')}")
         return
-    print("\n" + J["需求卡"].rsplit("\n", 1)[0]); print(("\n写在回复开头：" if not t.get("自动") else "\n写在交付物开头：") + J["发给用户"].replace("\n", " "))
+    print("\n" + J["需求卡"].rsplit("\n", 1)[0])
+    if not intent.paused(t):
+        print(("\n写在回复开头：" if not t.get("自动") else "\n只写在教师命题档案或给教师的说明中：") + J["发给用户"].replace("\n", " "))
     C = [c for c in t["约束"] if not c.get("撤销")]
     if C:
         print("\n老师的要求记成台账，交付时逐条对照：")
         for c in C: print(f"  {c['编号']}　{c['原话']}" + ("　（程序核对）" if c["核法"] == "程序" else "　（做完后用 confirm 指出落实在哪一句）"))
-    L = needs.loose(t["原话"], C)
+    L = [] if t.get("需求理解") else needs.loose(t["原话"], C)
     if L: print("没有记进台账的话：" + "；".join(L[:6]) + "。其中若有要求，运行 add 补上")
+    if t["需求"].get("题型分组") or t["需求"].get("阶段") or t["需求"].get("融合"):
+        print(intent.plan_text(t))
+    if intent.paused(t):
+        print("本轮只交需求卡和题位计划。教师明确要求继续后，使用 resume --quote 教师后续原话。")
+        return
+    if course.required(t): print("\n"+course.guidance(t))
+    if sources.required(t): print(sources.instruction(t)+" 可运行 "+go(t,"sources"))
     print(f"\n下一步，运行：\n  {go(t, 'next')}")
+
+
+def interpret(t,a):
+    import intake
+    intent.editable(t)
+    info=intent.load(a.intent)
+    opts=t.get("J",{})
+    J=intake.analyse(intent.context(t),t.get("附件",[]),opts.get("answers"),opts.get("set"),t.get("指定任务"),t.get("自动"),info)
+    intent.remember(t,info,"更正理解")
+    settle(t,J); t.save(); opening(t,J)
 
 
 def answer(t, a):
     import intake
-    k = t.get("J", {}); k["answers"] = a.text or k.get("answers"); k["set"] = list(k.get("set") or []) + a.set; J = intake.analyse(t["原话"], t["附件"], k["answers"], k["set"], t.get("指定任务"), t.get("自动")); t["J"] = k; settle(t, J); t.save(); opening(t, J)
+    new_info=intent.load(getattr(a,"intent",None))
+    if new_info is None and a.text and not getattr(a,"file",[]) and not a.set:
+        from nbflow.revisions import simple_answer
+        new_info=simple_answer(t,a.text)
+    if new_info is not None: intent.editable(t)
+    rows=t.get("本轮选项",[])
+    opts=t.get("J",{})
+    if "本轮选项" not in t:
+        rows=intake.analyse(intent.context(t),t.get("附件",[]),opts.get("answers"),opts.get("set"),t.get("指定任务"),t.get("自动"),t.get("需求理解"))["_值"]
+    changes=[] if new_info else intake.resolve(rows,a.text)
+    if new_info:
+        if not a.text.strip(): raise Stop("自由补答请保留本轮教师原话。只修正理解可用 interpret --intent 文件")
+        t.setdefault("教师补述",[]).append(a.text)
+    sources=getattr(a,"file",[])
+    pasted=False
+    for f in sources:
+        if not os.path.isfile(f): raise Stop(f"找不到附件 {f}")
+    if not sources and not new_info and a.text and not changes and len(rows)==1 and not rows[0][1]:
+        field=rows[0][0]
+        if field=="材料" and (t["任务"] in ("审题","解析","改题") or change.required(t)):
+            if t.files("原稿.*"): raise Stop("已经有原件，不能用补答覆盖。")
+            if len(a.text.strip())<8: raise Stop("请粘贴原题全文，或用 answer --file 补附件。")
+            pasted=True
+        else: changes.append(field+"="+a.text)
+    fields=changes+list(a.set)
+    if not (fields or sources or pasted or new_info): raise Stop("请按本轮编号作答，自由回答可用 --intent 增量.json，补附件用 --file。")
+    sets=list(opts.get("set") or [])+fields
+    info=t.get("需求理解")
+    if new_info:
+        info=intent.supplement(info or {},new_info,a.text,intent.context(t))
+    added=["原稿.txt"] if pasted else [os.path.basename(f) for f in sources]
+    attachments=t.get("附件",[])+added
+    J=intake.analyse(intent.context(t),attachments,opts.get("answers"),sets,t.get("指定任务"),t.get("自动"),info)
+    # 输入冲突时不能在任务里留下未登记的附件。
+    if info is not None: needs.extract(intent.context(t),J["已说清"],J["任务"])
+    if pasted:
+        write(t.path("原稿.txt"),a.text)
+        t["原件"]=store.digest(t.path("原稿.txt"))
+    elif sources: materials(t,sources)
+    t["附件"]=attachments
+    if new_info: intent.remember(t,info,"教师补述")
+    t.setdefault("补答",[]).append(dict(问题=t.get("要问",[]),回答=a.text,字段=fields,附件=added))
+    t["J"]={"answers":opts.get("answers"),"set":sets}
+    settle(t,J); t.save(); opening(t,J)
 
 
 def add(t, a):
     import intake
-    _, F, _, _ = intake.read(a.text, []); n = max([int(c["编号"][1:]) for c in t["约束"]] + [0]) + 1; C = needs.extract(a.text, F, t["任务"], n) or [dict(编号=f"C{n}", 类="其他", 值=a.text, 原话=a.text, 核法="引文")]
-    for c in C: c["后加"] = store.now(); print(f"已记下 {c['编号']}　{c['原话']}")
+    info=intent.load(getattr(a,"intent",None))
+    if info is not None:
+        intent.check_keys(info,("融合模块","融合题位","融合","补充要求","难度","主线","排除","配图"))
+        F=intake.analyse(a.text,task=t["任务"],intent=info)["已说清"]
+    else:
+        _,F,_,_=intake.read(a.text,[])
+    count=re.fullmatch(r"(\d+)\s*题",t.get("需求",{}).get("题量",""))
+    if count and any(k!="*" and int(re.match(r"\d+",k)[0])>int(count[1]) for k in F.get("融合题位",{})):
+        raise Stop("新增的融合题位超出当前题量，请核对题号")
+    n=max([int(c["编号"][1:]) for c in t["约束"]]+[0])+1
+    C=needs.extract(a.text,F,t["任务"],n) or [dict(编号=f"C{n}", 类="其他", 值=a.text, 原话=a.text, 核法="引文")]
+    for c in C: c["后加"] = store.now()
     if F.get("难度"):
         C.append(dict(编号=f"C{n+len(C)}",类="难度",值=F["难度"],原话=a.text,核法="引文",后加=store.now()))
-    t["约束"]+=C; recalc(t)
+    for c in C: c["来源"]=["补充要求 "+a.text]
+    t["约束"]=needs.merge(t["约束"]+C); recalc(t)
+    for c in t["约束"]:
+        if not c.get("撤销") and "补充要求 "+a.text in c.get("来源",[]): print(f"已记下 {c['编号']}　{c['原话']}")
     t.save(); print(f"已更新要求。继续：\n  {go(t,'next')}")
 
 
@@ -241,7 +373,9 @@ def build(t, say=print, force=False):
     if c.main == "试题.md":
         miss = [f for f in c.doc.images(False) + c.doc.images(True) if not os.path.exists(t.path(f))]
         if miss: return bad + [f"试题.md 用到的 {f} 还没有画出来" for f in dict.fromkeys(miss)]
-        names = [f"成品/{base(t)}-{e}版" for e in ("学生", "教师")]
+        if not bad: gates.facts.refresh(t)
+        from nbflow import typeset
+        names = [f"成品/{base(t)}-{e}" for e in typeset.editions(t,c.doc)]
     else: names = [f"成品/{base(t)}-{'审题单' if c.kind == '审题' else '讲评稿'}"]
     if bad: return bad
     nbenv.need("docx")
@@ -253,23 +387,59 @@ def base(t):
     """成品文件名：命题-第18题、组卷-第1-20题、审题单。"""
     if t.get("题名"): return store.slug(t["题名"])
     d = gates.Ctx(t).doc if os.path.exists(t.path("试题.md")) else None; n = [x.no for x in d.items] if d else []
-    return t["任务"] + (f"-第{n[0]}题" if len(n) == 1 else f"-第{n[0]}-{n[-1]}题" if n else "")
+    return ("排版" if t.get("仅排版") else t["任务"]) + (f"-第{n[0]}题" if len(n) == 1 else f"-第{n[0]}-{n[-1]}题" if n else "")
 
 
 # ---------------------------------------------------------------- 逐步推进
-def flow(t): return FLOW.get(t["任务"], FULL)
+def flow(t):
+    if t.get("仅排版"): return ["写题","成品","要求","看图"]
+    if t["任务"]=="改题" and calibration.needed(t): return ["设计"]+FLOW["改题"]
+    return FLOW.get(t["任务"],FULL)
 
 
 def scaffold(t, step):
     """这一步要填的文件还没有，就先放一份骨架。返回新建的文件名。"""
     if step == "设计" and not os.path.exists(t.path("设计.json")):
         m = re.findall(r"\d+", t["需求"].get("题量", "1")); ty = t["需求"].get("题型", ""); one = re.search("单选|(?<!非)选择", ty) and not re.search("大题|搭配|推断|流程|说理|路线", ty)
-        card0=design.skeleton(t["需求"], min(int(m[0]) if m else 1, 99), "选择" if one else "大题")
+        limit=999 if t.get("需求理解") else 99
+        card0=design.skeleton(t["需求"], min(int(m[0]) if m else 1, limit), "选择" if one else "大题")
+        counts=t["需求"].get("题型数量",{})
+        if counts and m and sum(counts.values())==int(m[0]):
+            # 未列全的题型只是部分约束，不能据此截短整张设计卡。
+            card0["题"]=[]
+            parts=t["需求"].get("题型分组") or [dict(类型=k,数量=v,题型=k) for k,v in counts.items()]
+            for section in parts:
+                family,count=section["类型"],section["数量"]
+                for row in design.skeleton(t["需求"],min(limit,count),"大题" if family=="大题" else "选择")["题"]:
+                    row["题号"]=str(len(card0["题"])+1)
+                    row["题型"]=section["题型"]
+                    if family=="多选": row["多选"]=True
+                    card0["题"].append(row)
+        layout=t["需求"].get("版式要求","")
+        if layout:
+            card0["版式要求"]=layout
+            for row in card0["题"]:
+                if row.get("题型") and row["题型"] in layout:row["版式要求"]=layout
+        if t["需求"].get("选案")=="老师让我定": card0["选定"]="老师让我定"
+        elif t["需求"].get("选案")!="老师选定": card0["选定"]="系统比选"
         if len(card0["题"])==1:
             score=next((x["值"] for x in t["约束"] if x["类"]=="总分" and not x.get("撤销")),None)
             if score: card0["题"][0]["分值"]=score
+        for c in t.get("约束",[]):
+            if c.get("撤销") or c["类"] not in ("单题分值","每题分值"): continue
+            for row in card0["题"]:
+                if c["位置"] in ("全部","题"+row["题号"],row["类型"]) or (row["类型"]=="选择" and c["位置"]==("多选" if row.get("多选") else "单选")):
+                    row["分值"]=c["值"]
         if t["需求"].get("配图")=="不配图": card0["图"]=[]
+        for c in t.get("约束",[]):
+            if c.get("撤销") or c.get("类")!="题图位置": continue
+            for row in card0["题"]:
+                if c["位置"]==row["题号"] and c["值"]=="读图": row["必须看图"]=True
+        from nbflow import fusion
+        fusion.outline(t,card0)
         write(t.path("设计.json"),card0); return "设计.json"
+    if step=="写题" and change.required(t) and t["任务"]!="解析" and not t.get("仅排版"):
+        return scaffold(t,"改稿")
     if step == "写题" and not os.path.exists(t.path("试题.md")):
         if t["任务"] == "解析" and draft(t): return "试题.md（由原稿转成）"
         write(t.path("试题.md"), paper(t)); return "试题.md"
@@ -279,16 +449,14 @@ def scaffold(t, step):
             if not draft(t): raise Stop("还没有老师的原题。存为任务文件夹里的 原稿.docx 或 原稿.md，再运行 next")
             new.append("试题.md（由原稿转成，直接在上面改）")
         if not os.path.exists(t.path("改动.json")):
-            places=[x["值"] for x in t.get("约束",[]) if x["类"]=="只改" and not x.get("撤销")]
-            edits={"改动":[{"位置":places[0] if places else "", "原来":"", "现在":"", "原因":"", "连带改动":""}]}
+            places=change.permissions(t)
+            edits={"改动":[{"位置":p, "原来":"", "现在":"", "原因":"", "连带改动":""} for p in (places or [""])]}
             if any(x["类"]=="原题边界" and not x.get("撤销") for x in t["约束"]):
                 edits["路线核对"]={"原料":"","目标":"","原分值":0,"已知":[{"编号":"","原文":"","用在":"","理由":""}]}
             write(t.path("改动.json"),edits); new.append("改动.json")
         return "、".join(new)
     if step == "问题单" and not os.path.exists(t.path("问题单.json")):
-        sheet=finds.skeleton()
-        sheet["机检提示"]=[{"编号":n,"级别":level,"内容":x} for n,level,x in finds.machine(t)]
-        write(t.path("问题单.json"),sheet)
+        write(t.path("问题单.json"),finds.prepare(t))
         return "问题单.json"
     if step == "文稿" and not os.path.exists(t.path("讲评稿.md")): write(t.path("讲评稿.md"), "# 讲评稿\n## 一、总体情况\n<填>\n## 二、重点题\n<填>\n## 三、补偿练习\n<填>\n"); return "讲评稿.md"
     return ""
@@ -317,22 +485,56 @@ def paper(t):
 
 def do(t, step, tier):
     """推进一步。返回 True 表示这一步已过。"""
-    G = STEPS[step]; way = host.way(t["环境"]); new = scaffold(t, step)
-    if new: head(t,step,tier,new); return False
+    G = list(STEPS[step]); way = host.way(t["环境"]); new = scaffold(t, step)
+    if step in ("写题","改稿") and course.required(t): G.insert(0,"教材")
+    if step=="写题" and change.required(t): G.insert(0,"改动")
+    if t.get("仅排版"): G=[g for g in G if g in gates.plan(t)]
+    if new and step=="写题" and t.get("仅排版"):
+        print("已从原稿生成排版源文件，仅核对图文和版式，不添加答案。")
+    elif new:
+        head(t,step,tier,new)
+        if step=="问题单" and t.get("先读学生卷"):
+            print("先按问题单开头的初审说明逐问读学生卷。此轮暂不显示机检提示。")
+        return False
+    if step=="问题单":
+        message=finds.compare(t)
+        if message: print(message); return False
     if step=="配图" and not figures.specs(t):
         head(t,step,tier,"")
         print("先在 "+t.path("图")+" 写入图说明书。")
         return False
+    if step in ("成品","盲做") and gates.trial.enabled(t):
+        msg=gates.trial.run(t,gates.Ctx(t).doc,("目标","遮材"))
+        if msg: print(msg); return False
+        result=gates.run(t,["遮材"])["遮材"]
+        if not gates.done(result): print(result["说明"]); return False
     if step in ("配图", "成品", "文稿"):
         bad = build(t) if step != "配图" else [f"{n} 没有画成：{'；'.join(L)}" for n, ok, L in figures.draw_all(t) if not ok]
         if bad: adapt.record(t, "配图" if step == "配图" else "排版", False, store.key(t.prints(figures.specs(t)),bad), len(bad)); t.save(); head(t, step, tier, new); show(bad, tier); return False
     if step in ("写题", "改稿"):
         bad = [f"{n} 没有画成：{'；'.join(L)}" for n, ok, L in figures.draw_all(t) if not ok]
         if bad: adapt.record(t,"配图",False,store.key(t.prints(figures.specs(t)),bad),len(bad)); head(t,step,adapt.level(t)[0],new); show(bad,adapt.level(t)[0]); return False
-    if step == "盲做": return do_blind(t, tier, way)
+        gates.facts.refresh(t)
+    if step == "盲做":
+        if not do_blind(t,tier,way): return False
+        if gates.trial.enabled(t):
+            msg=gates.trial.run(t,gates.Ctx(t).doc,("核问",))
+            if msg: print(msg); return False
+            result=gates.run(t,["核问"])["核问"]
+            if not gates.done(result): print(result["说明"]); return False
+        return True
     if step == "看图": return do_look(t, tier, way)
     if step == "复核": return do_review(t, tier, way)
     R = gates.run(t, G); bad = [f"［{g}］{x}" if len(G) > 1 else x for g in G for x in R[g]["应改"]] + [f"［{g}］{R[g]['说明']}" for g in G if not gates.done(R[g]) and not R[g]["应改"]]
+    if step=="设计" and approval.scheme(t) and not approval.selected(t):
+        other=[m for m in bad if not m.startswith(("老师明确要求先看三案","教师要求自选"))]
+        if not other:
+            t.save()
+            raise Stop("教师希望先看方案。将三案、推荐理由、蓝图和已有卷头一起交给教师。收到明确选择后运行 select 方案号 --quote 教师原话，然后再运行 next。",3)
+    if not bad and step=="设计":
+        msg=gates.workshop.advance(t)
+        if msg: print(msg); return False
+        gates.run(t,["试作"])
     if not bad: print(f"✓ {step}：" + "，".join(f"{g}{R[g]['状态']}" for g in G) + (f"（{sum(len(R[g]['请核']) for g in G)} 条请核，留到复核时答）" if any(R[g]["请核"] for g in G) else "")); return True
     head(t, step, adapt.level(t)[0], ""); show(bad, adapt.level(t)[0]); return False
 
@@ -443,11 +645,45 @@ def do_review(t, tier, way):
     print(f"✓ 复核：{review.gate(t, d)[1]}"); return True
 
 
+def need_textbook(t):
+    msg=course.pending(t)
+    if not msg: return 0
+    print(msg+"\n"+course.guidance(t))
+    print("查看教材候选和已登记页，运行 "+go(t,"textbook"))
+    print("查阅原书后运行 "+go(t,"textbook",'--file "教材.pdf" --page 印刷页 --quote "原页短句"'))
+    print("填写 "+t.path(course.SHEET)+"，再运行 "+go(t,"next"))
+    # 有候选文件由 Agent 先查。无书时向教师一次说明所缺材料。
+    return 1 if t.get(course.PAGES) or course.available(t) else 3
+
+
 def next_(t, a=None):
+    from nbflow import sources
     if t["状态"] == "待回答": raise Stop(f"老师还没有回答，先不要动手。回答后运行：\n  {go(t, 'answer', chr(34) + '1A 2B' + chr(34))}", 3)
     tier, why = adapt.level(t)
-    if t["任务"]=="解析" and not t.files("原稿.*","试题.md"): raise Stop("请提供要解析的题面，原稿放入任务文件夹。")
+    if change.required(t) and not t.files("原稿.*"): raise Stop("请提供原题，运行 answer --file 原题.docx。不能靠回忆证明原稿未动。")
+    info=sources.pending(t)
+    if info:
+        print(info+"\n核对材料和引用，运行 "+go(t,"sources"))
+        if t["需求"].get("文献方式")=="先列候选" and not t.get("选材决定"): return 3
+        return 1
+    if course.explicit(t):
+        wait=need_textbook(t)
+        if wait: return wait
+    pending=calibration.advance(t) or calibration.retest(t)
+    if pending:
+        t.save()
+        print(pending+"\n做完运行 "+go(t,"next"))
+        return 1
+    if not course.explicit(t):
+        wait=need_textbook(t)
+        if wait: return wait
+    if t.get("命题短测"):
+        print(calibration.describe(t))
+        for k,v in adapt.current_levels(t).items():
+            if v!=adapt.current(t).get("起始") or v in ("C","D"):
+                print(k+" "+v+" "+adapt.SCAFFOLD[k])
     for s in flow(t):
+        if s in ("设计","写题","改稿","复核","盲做"): tier=adapt.combined(t,tier)
         if s == "配图" and "写题" in flow(t) and os.path.exists(t.path("试题.md")): continue                 # 题已写成，配图并在写题里一起查
         if s == "配图" and "写题" in flow(t) and not design.figures(store.load_json(t.path("设计.json"))) and not figures.specs(t): print("✓ 配图：设计卡里没有图"); continue
         if s=="要求" and t["任务"]=="审题":
@@ -483,10 +719,21 @@ def deliver(t, a):
         print("继续运行 "+go(t,"next")); return 1
     t["状态"]="草稿" if a.draft else "待人工" if man else "已交付"
     p,k,left=report.write(t,R,a.draft,bad)
+    if not a.draft:
+        errors=report.audit(store.read(t.dir))
+        if errors:
+            t["状态"]="进行中"
+            t.save()
+            report.write(t,R,True,bad+errors)
+            print("刚生成的验收单复算不通过，保留草稿，请先核对")
+            show(errors,adapt.level(t)[0])
+            return 1
     label="草稿，仍需修改" if a.draft else "待人工确认，尚未正式验收" if man else "已完成流程验收"
     print(f"\n{label}。{host.way(t['环境'])['give']}")
     for f in files: print("  "+t.path(f))
     print("  "+p)
+    for f in t.get("验收",{}).get("摘要",{}): print("  "+t.path(f))
+    print(approval.independence(t)+"。"+approval.label(t,k,not (a.draft or man or left or bad)))
     print(f"检查 {len(R)} 项，校验码 {k}。"+("待人工确认 "+"、".join(man)+"。" if man else "")+("尚未通过 "+"、".join(left)+"。" if left else ""))
     return 0 if a.draft or not man else 4
 
@@ -496,11 +743,23 @@ def status(t, a=None):
     current=t.get("指定环境") or host.name()
     previous="（上次为"+t["环境"]+"）" if t["环境"]!=current else ""
     print(f"任务：{t['任务']}（{t['状态']}）　{t.dir}\n环境：{current}{previous}　引导档：{tier}（{why}）")
+    if t.get("验收"):
+        valid=not report.audit(t)
+        print("程序验收"+("记录有效" if valid else "待重验")+"。"+approval.independence(t)+"。"+approval.label(t,t["验收"]["码"],valid and not t["验收"].get("待人工")))
+    if t.get("校准"): print("工具结果",t["校准"].get("结果","待交"))
+    if t.get("命题短测") or calibration.needed(t):
+        print(calibration.describe(t))
+        for k,row in t.get("命题短测",{}).get("分项",{}).items():
+            state=adapt.progress(adapt.current(t),t.get("逐题表现",[]),k)
+            print(" ",k,state["档"],state["原因"],"／".join(x["依据"]+("✓" if x["得分"] else "×") for x in row["证据"]))
     c = gates.Ctx(t); S = t.get("检查", {})
     if t["状态"] == "待回答": print("在等老师回答"); return 0
-    for g in gates.PLAN[t["任务"]]:
+    for g in gates.plan(t):
         r = S.get(g) or {}; s = r.get("状态", NOT)
-        if g in ("盲做", "复核"): s = (blind.gate(t, c.doc) if g == "盲做" else review.gate(t, c.doc))[0] if c.doc else NOT
+        if g=="短测": s=calibration.gate(t)[0]
+        elif g=="试作": s=gates.workshop.gate(t)[0] if t.get("试作") else NOT
+        elif g in ("遮材","核问"): s=gates.trial.stage(t,c.doc,g)[0] if c.doc else NOT
+        elif g in ("盲做", "复核"): s = (blind.gate(t, c.doc) if g == "盲做" else review.gate(t, c.doc))[0] if c.doc else NOT
         elif g == "看图": s = look.gate(t)[0]
         elif r and r.get("指纹") != gates.finger(t, g): s = OLD
         print(f"  {g:<5}{s}")
@@ -556,49 +815,139 @@ def doctor(a):
 
 
 def main(argv=None):
+    from nbflow import updates
     cli = argv is None  # 程序内显式传参调用时，由上层决定何时查新版
     argv = sys.argv[1:] if argv is None else argv; ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); sp = ap.add_subparsers(dest="cmd", required=True, metavar="命令")
     def P(n, **k): x = sp.add_parser(n, **k); x.add_argument("--dir", help="任务文件夹；不写时自动找"); return x
-    ap.add_argument("--version", action="version", version="NBchem " + VERSION)
+    # 旧版自动化读取三段数字。任务档案、doctor 和本地版本名保留原始写法。
+    ap.add_argument("--version", action="version", version="NBchem " + ".".join(map(str, updates.number(VERSION))))
     u = sp.add_parser("update", help="查正式版或开关自动检查，不安装")
     group = u.add_mutually_exclusive_group()
     group.add_argument("--check", action="store_true", help="立即联网核对正式版（默认）")
     group.add_argument("--on", action="store_true", help="开启自动检查")
     group.add_argument("--off", action="store_true", help="关闭自动检查，仍可手动检查")
     u.add_argument("--json", action="store_true", help="以 JSON 输出")
+    s=P("diagnose",help="教师侧预检，读取试题、选项和可复算的数据，不生成文件")
+    s.add_argument("--file",help="学生卷或试题底稿，不与任务目录混用")
+    s.add_argument("--request",default="",help="单份试题对应的教师原话")
     s=P("doctor"); s.add_argument("--host",choices=list(host.WAY))
-    s = P("start"); s.add_argument("text"); s.add_argument("--file", nargs="*", default=[]); s.add_argument("--auto", action="store_true", help="不能提问的场合"); s.add_argument("--answers"); s.add_argument("--set", nargs="*", default=[]); s.add_argument("--task", choices=list(gates.PLAN)); s.add_argument("--host", choices=list(host.WAY)); s.add_argument("--model", help="只作记录"); s.add_argument("--old", nargs="*", default=[], help="老师的旧卷，用来查撞题")
-    s = P("answer"); s.add_argument("text", nargs="?", default=""); s.add_argument("--set", nargs="*", default=[])
-    s = P("add"); s.add_argument("text"); s = P("drop"); s.add_argument("id"); s.add_argument("--why", default=""); s = P("confirm"); s.add_argument("id"); s.add_argument("--quote"); s.add_argument("--teacher", metavar="请老师看什么")
+    s = P("rebuild",help="从原始材料重建独立新任务，原任务只读"); s.add_argument("--to",required=True)
+    s=P("textbook",help="列出教师教材或从指定高中教材原页核对短句。只在本机读取")
+    s.add_argument("--file",help="教材 PDF、原页照片或扫描图")
+    pg=s.add_mutually_exclusive_group()
+    pg.add_argument("--page",type=int,help="印刷页码")
+    pg.add_argument("--pdf-page",type=int,help="从 1 起的文件页，单张原页图用 1")
+    s.add_argument("--quote",help="同页原文短句")
+    s.add_argument("--book",help="封面未识别时登记所用版本及册次")
+    s.add_argument("--location",help="章、节、栏目或图号")
+    s.add_argument("--figure",help="实际读图所得的细节")
+    s = P("sources",help="核对题录并登记文献。只在指定 --doi 时联网")
+    s.add_argument("--doi",help="公开 DOI"); s.add_argument("--file",help="可复核的论文或出版页摘录")
+    s.add_argument("--enable",action="store_true",help="命题过程中另引入文献时开启来源检查")
+    s.add_argument("--candidates",help="供教师选择的文献列表"); s.add_argument("--choose",type=int); s.add_argument("--quote")
+    P("plan",help="只读需求卡和题位计划")
+    P("interpret",help="更正模型整理的需求").add_argument("--intent",required=True)
+    P("resume",help="记录教师从看计划转入制作的明确要求").add_argument("--quote",required=True)
+    s = P("start"); s.add_argument("text"); s.add_argument("--brief",help="仅指定教师明确采用其命题要求的任务书。原题和普通资料用 --file"); s.add_argument("--file", nargs="*", default=[]); s.add_argument("--auto", action="store_true", help="不能提问的场合"); s.add_argument("--answers"); s.add_argument("--set", nargs="*", default=[]); s.add_argument("--task", choices=list(gates.PLAN)); s.add_argument("--host", choices=list(host.WAY)); s.add_argument("--model", help="只作记录"); s.add_argument("--old", nargs="*", default=[], help="老师的旧卷，用来查撞题")
+    s.add_argument("--intent",help="当前模型据原话整理的 JSON 文件")
+    s = P("answer"); s.add_argument("text", nargs="?", default=""); s.add_argument("--file",nargs="+",default=[]); s.add_argument("--set", nargs="*", default=[])
+    s.add_argument("--intent",help="本轮教师补述的新增语义字段")
+    s = P("add"); s.add_argument("text"); s.add_argument("--intent",help="新增融合题位或其他限定。开工前更改题数、分值用 answer --intent"); s = P("drop"); s.add_argument("id"); s.add_argument("--why", default=""); s = P("confirm"); s.add_argument("id"); s.add_argument("--quote"); s.add_argument("--teacher", metavar="请老师看什么")
     for n in ("next", "make", "check", "status", "audit", "ask"): P(n)
+    s=P("select",help="仅在教师明确要求看方案后使用")
+    s.add_argument("option",type=int,choices=[1,2,3])
+    s.add_argument("--quote",required=True)
+    s=P("resolve",help="仅核未决采分点。登记真实的教师或独立复核内容，不能覆盖硬错误")
+    s.add_argument("--submit",action="store_true")
+    s=P("approve",help="仅如实登记教师对本版的决定，不触发发送")
+    s.add_argument("decision",choices=approval.DECISIONS)
+    s.add_argument("--by",required=True)
+    s.add_argument("--code",required=True)
+    s.add_argument("--quote",required=True)
+    s=P("calibrate",help="模型短测、专项或有据换测")
+    change_arg=s.add_mutually_exclusive_group()
+    change_arg.add_argument("--change",choices=calibration.REASONS)
+    change_arg.add_argument("--review-only",action="store_true")
+    change_arg.add_argument("--unavailable",action="store_true")
+    s.add_argument("--why",default="")
     s = P("blind"); s.add_argument("--judge"); s.add_argument("--redo", action="store_true"); s = P("look"); s.add_argument("--redo", action="store_true"); s.add_argument("--cannot", nargs="?", const="当前模型不能查看图片"); s = P("review"); s.add_argument("--after", default="")
     s = P("deliver"); s.add_argument("--draft", action="store_true"); s = P("probe"); s.add_argument("--submit", action="store_true"); s = P("level"); s.add_argument("tier", choices=[*adapt.TIERS, "自动"]); a = ap.parse_args(argv)
     try:
         if a.cmd == "update":
-            from nbflow import updates
             return updates.command(a)
         if a.cmd in ("start", "next") and cli:
-            from nbflow import updates
             updates.automatic()
         if a.cmd=="doctor": return doctor(a)
+        if a.cmd=="diagnose":
+            from nbflow import diagnose
+            result,code=diagnose.analyse(a.file,a.dir,a.request)
+            print(json.dumps(result,ensure_ascii=False,indent=2))
+            return code
         if a.cmd == "start": start(a); return 0
         t = store.find(a.dir)
+        if a.cmd=="plan":
+            print(t.get("需求卡","")); print(intent.plan_text(t))
+            if t.get("要问"): print("待确认　"+"、".join(x["question"] for x in t["要问"]))
+            return 0
+        if a.cmd=="rebuild":
+            from nbflow import brief
+            new=brief.rebuild(t,a.to,VERSION)
+            print("源任务保持不变，已将输入和底稿复制到 "+new.dir+"。须重做校准、配图、逐问检查和验收。")
+            return 0
         if a.cmd not in ("audit","status","ask") and (os.path.realpath(t.dir)+os.sep).startswith(os.path.realpath(os.path.join(HERE, ".."))+os.sep):
             raise Stop("安装目录内的样题仅供查看和 audit 复算。请将整份样题复制到工作区，再在副本上练习。")
+        if a.cmd not in ("audit","status","ask"):
+            if "版本" not in t and t.get("创建版本")==VERSION and not (t.get("验收") or t.files("验收单.md")):
+                t["版本"]=VERSION
+            if t.get("版本")!=VERSION:
+                raise Stop("旧版归档保持只读。请使用 rebuild --dir 原任务 --to 新目录 从原始材料重做本版验收。")
+            from nbflow import brief
+            if brief.verify(t): raise Stop(brief.verify(t)[0])
+        if intent.paused(t) and a.cmd in ("next","make","check","deliver","look","blind","review","probe","select","approve","calibrate"):
+            raise Stop("教师只要计划。请先交需求卡和题位计划，收到继续制作的原话后运行 resume --quote。",3)
         if a.cmd in ("next","make","check","deliver","audit","look","blind","review","probe"):
             r = libs(argv,t)
             if r is not None: return r
         if a.cmd not in ("audit","status","ask"):
-            t["环境"]=t.get("指定环境") or host.name()
-            if t.get("版本")!=VERSION:
-                import intake
-                options=t.get("J",{})
-                j=intake.analyse(t["原话"],t.get("附件",[]),options.get("answers"),options.get("set"),t.get("指定任务") or t["任务"],t.get("自动"))
-                ledger(t,j); t["版本"]=VERSION; t["检查"]={}; t.pop("验收",None)
-                t["盲做"]={}; t["看图"]={}; t.pop("复核",None)
-                t.save(); print("沿用原题和设计，程序版本已更新，重新检查成品。")
-        if a.cmd == "ask": print(json.dumps({"questions": [{k: x[k] for k in ("question", "header", "options", "multiSelect")} for x in t.get("要问", []) if x["options"]]}, ensure_ascii=False, indent=1)); return 0
+            if a.cmd!="approve": t["环境"]=t.get("指定环境") or host.name()
+        if a.cmd == "ask": print(json.dumps({"questions": [{k: x[k] for k in ("question", "header", "options", "multiSelect","free") if k in x} for x in t.get("要问", [])]+course.ask(t)}, ensure_ascii=False, indent=1)); return 0
         if a.cmd in ("answer", "add", "drop", "confirm"): {"answer": answer, "add": add, "drop": drop, "confirm": confirm}[a.cmd](t, a); return 0
+        if a.cmd=="interpret": interpret(t,a); return 0
+        if a.cmd=="resume": intent.resume(t,a.quote); return 0
+        if a.cmd=="textbook": return course.command(t,a)
+        if a.cmd in ("make","check","deliver","look","blind","review") and course.required(t) and (a.cmd!="deliver" or t.files("试题.md","成品/*")):
+            wait=need_textbook(t)
+            if wait: return wait
+            pre=gates.run(t,["教材"])["教材"]
+            if not gates.done(pre):
+                print("还不能排印或交付。"+(pre["应改"] or [pre["说明"]])[0])
+                return 1
+        if a.cmd=="sources":
+            from nbflow import sources
+            return sources.command(t,a)
+        if a.cmd=="resolve":
+            from nbflow import adjudicate
+            current=gates.Ctx(t).doc
+            if not a.submit:
+                path=adjudicate.prepare(t,current)
+                print("仅向实际审校人提供必要题位及双方依据。请据实填 "+t.path(path)+"，再运行 "+go(t,"resolve","--submit"))
+                return 4
+            adjudicate.submit(t,current)
+            return next_(t,a)
+        if a.cmd=="approve":
+            approval.record(t,a.decision,a.by,a.code,a.quote)
+            return 0
+        if a.cmd=="select":
+            approval.selection(t,a.option,a.quote)
+            return next_(t,a)
+        if a.cmd=="calibrate":
+            if a.review_only:
+                if t["任务"]!="审题": raise Stop("只审不改任务才可做③⑥专项")
+                calibration.start(t,"审题专项",("③","⑥"))
+            if a.change: calibration.change(t,a.change,a.why)
+            if a.unavailable: calibration.unavailable(t,a.why)
+            t.save()
+            return next_(t,a)
         if a.cmd == "next": return next_(t, a)
         if a.cmd in ("make", "check"): return check(t, a)
         if a.cmd == "status": return status(t, a)
@@ -609,6 +958,7 @@ def main(argv=None):
                 print("验收单对不上\n"+"\n".join("  ✗ "+x for x in bad)); return 1
             manual=t["验收"].get("待人工",[])
             print("验收单、文件和复算记录一致。"+("仍待人工确认 "+"、".join(manual) if manual else ""))
+            print(approval.independence(t)+"。"+approval.label(t,t["验收"]["码"],not manual))
             return 4 if manual else 0
         if a.cmd == "blind":
             d = gates.Ctx(t).doc

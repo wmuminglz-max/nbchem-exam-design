@@ -128,7 +128,7 @@ def examine(raw, key=None, kind=None, say=print):
     calc = [n for n, t in Q.items() if re.search(r"计算(?!机)|求(?!助)|换算|多少", t)]; c = sum(S.get(n, 0) for n in calc)
     if T and c > .4 * T: must.append(f"第（{'）（'.join(map(str, calc))}）问以计算为主，共 {c:g} 分，占 {100 * c / T:.0f}%：真卷大题中动笔算的空不超过一两个，把中间量改成题给，或改成判断、读图、说理")
     n = len(re.findall("写出计算过程|计算过程", q)); n and ask.append(f"“写出计算过程”出现 {n} 次：全卷最多一处，确认必要")
-    if Q and not re.search(r"原因|理由|为什么|说明|解释", q): ask.append("全题没有一空写理由，测不到证据推理")
+    if Q and not re.search(r"原因|理由|为什么|说明|解释", q): ask.append("未单列理由空，若要考查证据推理，请核对解题过程是否有对应得分点")
     # 设问
     for w, why in VAGUE.items():
         for m in re.finditer(w, "\n".join(Q.values())): must.append(f"设问用了“{w}”：{why}"); break
@@ -143,10 +143,10 @@ def examine(raw, key=None, kind=None, say=print):
     imgs = len(re.findall(r"!\[|\[图\]", q)); body = "\n".join(Q.values()); tab = bool(re.search(r"(?m)^\|", q))
     if imgs and not re.search(r"图|装置|曲线|晶胞|流程|步骤", body): must.append("有图，但没有一问提到图：遮住图照样能做，图没有参与作答。见 references/figure-design.md")
     elif imgs and not re.search(r"如?图\s*\d?|图中|由图|据图", body): ask.append("分问里没有出现“图”字，确认至少一问离不开图")
-    if Q and not imgs: ask.append("没有图：真卷每道大题至少一图")
+    if Q and not imgs: ask.append("没有图，请按任务目标判断是否需要图示证据")
     # 模块
     mods = [a for a, r in MOD.items() if re.search(r, q)]; main_ = {a: len(re.findall(r, q)) for a, r in MOD.items()}; s = sum(main_.values()) or 1; top = max(main_, key=main_.get)
-    if T and T >= 10 and main_[top] / s > .7: ask.append(f"内容集中在“{top}”（约 {100 * main_[top] / s:.0f}%）：真卷大题会再连两三块，如结构、平衡、实验")
+    if T and T >= 10 and main_[top] / s > .7: ask.append(f"内容集中在“{top}”（约 {100 * main_[top] / s:.0f}%）：仅在有融合目标时核对是否需要结构、平衡或实验证据")
     if kind:
         nm, (a, b), (x, y) = SPEC[kind]
         if T and not a <= T <= b: must.append(f"第 {kind} 题（{nm}）为 {a if a == b else f'{a}–{b}'} 分，本题 {T:g} 分")

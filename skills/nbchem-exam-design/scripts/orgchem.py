@@ -344,7 +344,10 @@ def c_isomers(a):
         if st: print(f"  其中 {len(st)} 种有顺反异构，题目要写明是否考虑立体异构")
         for i, (s, m) in enumerate(sorted(ok.items(), key=lambda x: x[0])[:a.show], 1): print(f"  {i}. {s}   氢谱 {':'.join(map(str, hydrogens(m)[0]))}")
         if len(ok) > a.show: print(f"  其余 {len(ok) - a.show} 种未列出，用 --show 调整")
-    if a.out and ok: json.dump({"type": "structure", "cols": 4, "mols": [{"smiles": s, "label": str(i)} for i, s in enumerate(sorted(ok), 1)]}, open(a.out, "w", encoding="utf-8"), ensure_ascii=False, indent=1); print(f"  已写成绘图说明书 {a.out}，用 draw.py 画出即可核对")
+    if a.out and ok:
+        with open(a.out, "w", encoding="utf-8") as stream:
+            json.dump({"type": "structure", "cols": 4, "mols": [{"smiles": s, "label": str(i)} for i, s in enumerate(sorted(ok), 1)]}, stream, ensure_ascii=False, indent=1)
+        print(f"  已写成绘图说明书 {a.out}，用 draw.py 画出即可核对")
     bad = 0; got = {}
     for x in a.answers:
         m = mol(x); s = flat(m); w = None
@@ -753,7 +756,8 @@ def c_conf(a):
         os.makedirs(a.out, exist_ok=True); items = []
         for k, i, shp in keep:
             f = os.path.join(a.out, f"构象{k}.mol"); Chem.MolToMolFile(h, f, confId=i); items.append({"mol": os.path.abspath(f), "name": shp or f"构象{k}", "rot": [72, 0, 8] if shp else [22, -18, 0]})
-        json.dump({"type": "ballstick", "items": items[:3]}, open(os.path.join(a.out, "球棍图.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+        with open(os.path.join(a.out, "球棍图.json"), "w", encoding="utf-8") as stream:
+            json.dump({"type": "ballstick", "items": items[:3]}, stream, ensure_ascii=False, indent=1)
         print(f"  已写出 {len(keep)} 个 .mol 和 {os.path.join(a.out, '球棍图.json')}（draw.py 可直接画）")
     print("  力场能量只作定性比较；教材不要求构象能量，用到时作为信息给出。")
     return 0
@@ -794,7 +798,8 @@ def c_scan(a):
     lo = [x for x, y in zip(X, Y) if y == 0]; print(f"  最低点在 {'、'.join(f'{x}°' for x in lo)}；最高 {max(Y)} kJ/mol（{X[Y.index(max(Y))]}°）")
     if 180 not in lo and m.HasSubstructMatch(Chem.MolFromSmarts("[OX2H1,NX3;!H0]")): print("  最低点不在 180°：两端基团之间可能形成分子内氢键，使邻位交叉式更稳定。这一点可以设问，但须给出信息")
     if a.out:
-        json.dump({"type": "curve", "xlabel": "二面角/(°)", "ylabel": "相对能量/(kJ·mol^{−1})", "xlim": [0, 360], "xticks": list(range(0, 361, 60)), "series": [{"x": X, "y": Y, "smooth": True}], "说明": f"MMFF94 力场计算，{a.x}"}, open(a.out, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+        with open(a.out, "w", encoding="utf-8") as stream:
+            json.dump({"type": "curve", "xlabel": "二面角/(°)", "ylabel": "相对能量/(kJ·mol^{−1})", "xlim": [0, 360], "xticks": list(range(0, 361, 60)), "series": [{"x": X, "y": Y, "smooth": True}], "说明": f"MMFF94 力场计算，{a.x}"}, stream, ensure_ascii=False, indent=1)
         print(f"  已写出 {a.out}，用 draw.py 画成曲线；题中注明“计算值”")
     return 0
 
@@ -838,7 +843,9 @@ def c_names(a):
     import lit
     L = list(a.x)
     if a.src:
-        t = open(a.src, encoding="utf-8", errors="replace").read(); t = re.sub(r"[‐‑‒–—]", "-", t)
+        with open(a.src, encoding="utf-8", errors="replace") as stream:
+            t = stream.read()
+        t = re.sub(r"[‐‑‒–—]", "-", t)
         def tidy(x):
             x = x.strip(" ,.;")
             while x.count("(") > x.count(")") and x.startswith("(") is False and "(" in x: x = x[:x.rindex("(")].strip(" -")
@@ -859,7 +866,10 @@ def c_names(a):
         m = Chem.MolFromSmiles(r["smiles"]); rows.append((n, canon(m), CalcMolFormula(m), how))
     for n, s, f, h in rows: print(f"  {n}\n    {s}　{f.translate(SUB)}　（{h}）" + (f"　中文名：{name_of(s)}" if name_of(s) else ""))
     if bad: print("  读不出：" + "；".join(bad) + "。检查拼写；商品名、缩写请查原文给出的结构")
-    if a.out and rows: json.dump({"type": "structure", "cols": 4, "mols": [{"smiles": s, "label": name_of(s) or n} for n, s, f, h in rows]}, open(a.out, "w", encoding="utf-8"), ensure_ascii=False, indent=1); print(f"  已写出结构式说明书 {a.out}")
+    if a.out and rows:
+        with open(a.out, "w", encoding="utf-8") as stream:
+            json.dump({"type": "structure", "cols": 4, "mols": [{"smiles": s, "label": name_of(s) or n} for n, s, f, h in rows]}, stream, ensure_ascii=False, indent=1)
+        print(f"  已写出结构式说明书 {a.out}")
     print("  名称由程序解析，写进题目前要与原文的结构图对照一遍；文中结构以原文图为准。")
     return 1 if bad else 0
 
@@ -875,7 +885,8 @@ def bank_smiles(d):
     for root, _, F in os.walk(d):
         for f in F:
             if not f.endswith((".json", ".md", ".txt")): continue
-            t = open(os.path.join(root, f), encoding="utf-8", errors="ignore").read()
+            with open(os.path.join(root, f), encoding="utf-8", errors="ignore") as stream:
+                t = stream.read()
             for s in re.findall(r'"smiles"\s*:\s*"([^"]+)"', t) + re.findall(r'"名称"\s*:\s*"([^"]+)"', t):
                 try: out.append((mol(s), os.path.relpath(os.path.join(root, f), d), s))
                 except Exception: pass
@@ -931,7 +942,8 @@ def c_trend(a):
     for x, xv, v, p in zip(a.x, X, V, pred): print(f"  {x:<10} {a.xd} {xv:<6} {a.prop} {v:<8} 偏离直线 {v - p:+.1f}")
     print(f"  线性拟合 {a.prop} = {k:.3g}×{a.xd} {b:+.3g}，R² = {r2:.3f}" + ("；偏离大的点往往有氢键、对称性或支链的影响，正是可以设问的地方" if r2 < .98 else ""))
     if a.out:
-        json.dump({"type": "curve", "xlabel": a.xd, "ylabel": PROP.get(a.prop, (0, a.prop))[1], "xticks": sorted(set(X)), "series": [{"x": X, "y": V, "marker": "o", "ls": "-" if a.xd == "碳原子数" else "none"}], "说明": "数据来源须在题中注明"}, open(a.out, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+        with open(a.out, "w", encoding="utf-8") as stream:
+            json.dump({"type": "curve", "xlabel": a.xd, "ylabel": PROP.get(a.prop, (0, a.prop))[1], "xticks": sorted(set(X)), "series": [{"x": X, "y": V, "marker": "o", "ls": "-" if a.xd == "碳原子数" else "none"}], "说明": "数据来源须在题中注明"}, stream, ensure_ascii=False, indent=1)
         print(f"  已写出 {a.out}")
     return 0
 

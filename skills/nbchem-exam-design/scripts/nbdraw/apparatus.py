@@ -2,10 +2,9 @@
 import math
 import re
 import numpy as np
-from matplotlib.path import Path
 from . import guard
 from .common import Canvas, text_size, plt
-from .labpen import Pen, LW, TUBE, draw_tube, smooth, sleeve, clean_points
+from .labpen import Pen, TUBE, draw_tube, smooth, sleeve, clean_points
 from .labglass import round_flask, neck_ports, gas_bottle, beaker, sep_funnel, condenser
 from .labtrain import (burner, stand, gauze, ring_gauze, boat, hard_tube,
                        tube_furnace, tap, tee, adapter, setup_train)
@@ -143,7 +142,12 @@ def separation(cv, it, x, y):
     return ports, 46
 
 
-KINDS = {k: v for k, v in globals().items() if callable(v) and k in ("round_flask conical_flask gas_bottle beaker test_tube sep_funnel condenser burner stirrer mantle drying_tube u_tube hard_tube buchner thermometer burette stand dish trough funnel volumetric_flask cylinder crucible separation".split())}
+# 显式列出基础仪器。拼错或漏导入时在装载阶段报错。
+KINDS = {fn.__name__: fn for fn in (
+    round_flask, gas_bottle, beaker, sep_funnel, condenser, burner, stand, hard_tube,
+    conical_flask, buchner, stirrer, mantle, crucible, dish, burette, cylinder,
+    volumetric_flask, thermometer, test_tube, drying_tube, u_tube, trough, funnel, separation,
+)}
 HALF = dict(round_flask=26, conical_flask=25, gas_bottle=18, beaker=27, test_tube=8, burner=15, drying_tube=40, u_tube=32, hard_tube=62, burette=8, stand=10, dish=26, trough=41, stirrer=30, funnel=72, volumetric_flask=22, cylinder=15, crucible=17, separation=52)
 
 

@@ -3,7 +3,6 @@
 import argparse
 import datetime
 import filecmp
-import os
 from pathlib import Path
 import shutil
 import sys

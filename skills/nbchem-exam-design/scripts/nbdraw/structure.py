@@ -1,5 +1,5 @@
 """有机结构式、结构式网格、合成路线（RDKit 键线式，统一键长，ACS 比例）。"""
-import csv, difflib, io, json, os, re, sys
+import csv, difflib, io, json, os, re
 import numpy as np
 from PIL import Image
 from . import guard
@@ -328,7 +328,10 @@ def export(spec, root):
         n = re.sub(r"<[^>]*>|[\\/:*?\"<>|\s{}^_]+", "", str(x.get("label") or x.get("name") or x.get("名称") or k + 1).split("\n")[0]) or str(k + 1)
         p = f"{root}.mol" if len(M) == 1 else f"{root}-{n}.mol"
         if p in F: p = f"{root}-{n}-{k + 1}.mol"
-        open(p, "w", encoding="utf-8").write(B); F.append(p); seen[c] = p
+        with open(p, "w", encoding="utf-8") as stream:
+            stream.write(B)
+        F.append(p)
+        seen[c] = p
     if t == "ballstick": return F
     import importlib, tempfile                                                        # 缩写在 ChemDraw 中不能识别，按全部展开的结构重排一次再写
     from . import editable

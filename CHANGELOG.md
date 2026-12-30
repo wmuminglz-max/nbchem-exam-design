@@ -2,6 +2,24 @@
 
 [国内下载最新版 ZIP](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/dist/nbchem-exam-design.zip)　·　[WorkBuddy 五页图解](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/docs/workbuddy-guide.pdf)　·　[教师手册 PDF](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/docs/teacher-guide.pdf)　·　[扫码下载](docs/images/nbchem-download.png)　·　[GitHub 正式版](https://github.com/wmuminglz-max/nbchem-exam-design/releases/latest)
 
+## v3.0.2　2026 年 12 月 29 日
+
+**NBchem Skills 3.0 首次公开发布**　从 v2.2.3 升级时请先备份同名技能。只需安装一次 3.0.2。旧任务从原始材料在新目录重建，重新核图、验收和审定，保留原目录。
+
+### 命题和审题
+
+- **理解要求**　模型整理教师原话，程序复核题位和分值。多轮改口保留未变的题组，试探性问句不直接覆盖方案。支持仅交计划、只改指定选项和只审不改。
+- **先试做，再审校**　命题前由模型完成工具题和六类化学短测，再按薄弱项分步试作。纯绘图、排版和知识咨询跳过整套命题短测。各档执行同一套终审。
+- **逐问审查**　先用学生能看到的内容作答，再看参考答案和机检提示。逐项遮掉图表、条件和数据，复核反例、跨问泄答及各模块是否真正参与推理。
+- **教材和文献**　日常练习先核所用教材原页，记录到题号。没有相应材料时先给计划。文献改题区分原文实测、换算和教学自拟数据。
+- **交付与审定**　检查学生文件中可能泄露答案的内容。验收单分列程序核验、独立复核和教师决定。正式卷须由教师审定对应版本，改动后重新核验。
+
+### 安装与复测
+
+- 自动检查新版默认关闭，可手动开启。检查只提醒，不覆盖已有安装。
+- 从发布包解压后离线运行 820 项单元测试，实绘 70 个示例，复算第 18 题并检查 18 组基础和 38 组强化变更。模拟三个平台的目录试装、备份和续做。这些结果不代表模型审题准确率。
+- [三端使用指南](skills/nbchem-exam-design/references/Skills强化与优化说明.md) · [核验与复现](skills/nbchem-exam-design/references/验收与复现.md) · [第 18 题审定摘要](skills/nbchem-exam-design/evals/验收样题/第18题/审定摘要.pdf)
+
 ## v2.2.3　2026 年 12 月 28 日
 
 - **直接出图**　“画一套蒸馏装置”直接生成 PNG、分组 SVG 和 JSON。支持图册中的 171 项、部分仪器对照图和常见有机物结构式。可指定电热套、冷却水标注等细节。

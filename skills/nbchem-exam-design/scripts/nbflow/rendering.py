@@ -193,6 +193,41 @@ def _check_png(doc, originals, images):
     return ""
 
 
+def page_order(pdf,docx):
+    """根据页码和可见位置核正文图次序，不把 PDF 内部 xref 顺序当阅读顺序。"""
+    import stamp
+    try:
+        import pymupdf as fitz
+        want=[_visible_pixels(x["字节"]) for x in stamp.in_docx(docx)]
+        found=[]
+        with fitz.open(str(pdf)) as doc:
+            cache={}
+            for page in doc:
+                pictures=[]
+                for info in page.get_image_info(xrefs=True):
+                    ref=info.get("xref")
+                    if not ref: return "",f"学生 PDF 第 {page.number+1} 页有内联图，逐图核对位置"
+                    if ref not in cache:
+                        raw=doc.extract_image(ref)
+                        mask=raw.get("smask",0)
+                        cache[ref]=_visible_pixels(raw["image"],doc.extract_image(mask)["image"] if mask else None)
+                    pictures.append((info["bbox"],cache[ref]))
+                # 横向并排的图可能有不同的高度，先按中心行分组。
+                lines=[]
+                for box,pixel in sorted(pictures,key=lambda a:a[0][1]+a[0][3]):
+                    center=(box[1]+box[3])/2
+                    if not lines or center-lines[-1][0]>5: lines.append((center,[]))
+                    lines[-1][1].append((box[0],pixel))
+                for _,line in lines: found.extend(px for _,px in sorted(line))
+        if len(found)!=len(want):
+            return f"学生 PDF 有 {len(found)} 处图片，Word 有 {len(want)} 处，核对重复、缺漏和多余图",""
+        if Counter(want)!=Counter(found): return "学生 PDF 与 Word 图像尺寸或像素不同",""
+        if want!=found: return "学生 PDF 图在可见页面上的次序与 Word 不同，请核对对应题位",""
+        return "",""
+    except (ImportError, OSError, ValueError, RuntimeError, KeyError, TypeError) as exc:
+        return "",f"学生 PDF 图序未能解析，需逐页核对，{type(exc).__name__}"
+
+
 def pdf_problem(pdf, docx=None):
     try:
         import pymupdf
@@ -227,3 +262,31 @@ if __name__ == "__main__" and len(sys.argv) == 5 and sys.argv[1] == "--glyphs":
     import pymupdf
     with pymupdf.open(sys.argv[2]) as doc:
         print(_trace_problem(doc, int(sys.argv[3]), int(sys.argv[4])) or "OK")
+
+
+def breaks(pdf,teacher=False):
+    """按实际导出的 PDF 回查跨页，不用 Word 分页属性推断最终版面。"""
+    import re
+    must,ask=[],[]
+    try:
+        try: import pymupdf as fitz
+        except ImportError: import fitz
+        previous=""
+        with fitz.open(str(pdf)) as doc:
+            for page in doc:
+                body=[re.sub(r"\s","",s) for s in page.get_text("text",sort=True).splitlines() if s.strip() and
+                      not re.search(r"第\s*\d+\s*页.{0,12}共\s*\d+\s*页",s)]
+                if not body: previous=""; continue
+                n=page.number+1
+                first=body[0]
+                if previous and re.match(r"^D[.．、](?!\d)",first) and re.search(r"(?:^|\n)C[.．、](?!\d)",previous):
+                    must.append(f"第 {n} 页首只有 D 项，上一页已有 C 项，请把末两项一起排")
+                caption=re.match(r"^第(\d+)题图(?:[(（]?\d+[）)]?)?$",first)
+                if previous and caption and page.get_image_info() and not teacher:
+                    ask.append(f"第 {n} 页从第 {caption[1]} 题图开始，核对引导句与题图是否应同页")
+                if teacher and previous and n==len(doc) and len("".join(body))<=65 and not page.get_image_info():
+                    ask.append(f"教师版末页仅少量文字，核对是否有必要单独分页")
+                previous="\n".join(body[-10:])
+    except (ImportError,TypeError,ValueError,RuntimeError,OSError,AttributeError):
+        ask.append("未能取得各页阅读顺序，须目视核对选项、表格和图注的分页")
+    return must,ask

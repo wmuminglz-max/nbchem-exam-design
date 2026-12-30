@@ -1,6 +1,8 @@
 """在临时目录执行三端安装与续做测试。需要支持绘图、Word 和 PDF 的本地环境。"""
 import json,shutil,subprocess,sys,os,hashlib,tempfile
 from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parent/"strength"))
+import replay
 
 def main_test():
     root=Path(__file__).resolve().parents[1]
@@ -12,9 +14,11 @@ def main_test():
     script=root/"scripts/install.py"
     main=sys.executable
     env=os.environ.copy()
-    for k in ("CLAUDECODE","CODEX_THREAD_ID","NBCHEM_HOST","NBCHEM_HOP","NBCHEM_PYTHON"):
+    for k in ("CLAUDECODE","CODEX_THREAD_ID","CODEBUDDY_SESSION_ID","WORKBUDDY_SESSION_ID","NBCHEM_HOST","NBCHEM_HOP","NBCHEM_PYTHON"):
         env.pop(k,None)
     env["PYTHONDONTWRITEBYTECODE"]="1"
+    env["NBCHEM_OFFLINE"]="1"
+    env["NBCHEM_TEXTBOOKS"]=str(target/"未提供教材")
     env["NBCHEM_UPDATE_CHECK"]="0"  # 隔离测试不联网，不碰实际版本缓存
     def load(p):return json.loads(p.read_text(encoding="utf-8"))
     def filemap(path):
@@ -62,11 +66,58 @@ def main_test():
     step(wb,"start",task["原话"],"--auto",want=0)
     firstid=v()["编号"]
     assert len(v()["约束"])==len(task["约束"]) and v()["环境"]=="WorkBuddy"
+    msg=step(wb,"next",want=3)
+    assert "全套" in msg and not (draft/"试题.md").exists()
+    assert "全套" in step(wb,"ask",want=0)
+    # 用实际登记过的短句合成临时测试页，只验证读书步骤，不复制原书，也不继承其他任务的登记号。
+    try: import pymupdf as fitz
+    except ImportError: import fitz
+    fixture=target/"跨端教材接口测试.pdf"
+    with fitz.open() as pdf:
+        for key,rec in task["教材原页"].items():
+            pg=pdf.new_page()
+            pg.insert_text((22,48),"测试节选 普通高中教科书 化学 选择性必修3 人民教育出版社",fontname="china-s")
+            pg.insert_text((22,95),rec["摘录"],fontname="china-s")
+        pdf.save(fixture)
+    for i,(key,rec) in enumerate(task["教材原页"].items(),1):
+        msg=step(wb,"textbook","--file",fixture,"--pdf-page",i,"--quote",rec["摘录"],
+                 "--location",rec["定位"],want=0)
+        assert key+"　" in msg and "原页文字" in msg
+    shutil.copyfile(sm/"教材依据.json",draft/"教材依据.json")
+    assert v()["教材原页"]["T1"]["校验"]!=task["教材原页"]["T1"]["校验"]
+    note("缺书时提示教师提供全套并暂停。以临时节选测试页模拟补书，六处重新登记后继续。")
     step(wb,"next")
+    def save(p,o):p.write_text(json.dumps(o,ensure_ascii=False,indent=1),encoding="utf-8")
+    def reproduce(name):
+        src=load(next((sm/"逐题").glob("*-"+name+".json")))
+        out=next((draft/"逐题").glob("*-"+name+".json"))
+        d=load(out)
+        if "试作" in name:
+            for key,item in d["题"].items(): item["填写"]=src["题"][key]["填写"]
+        else:
+            for role in ("作答人","复核人"):
+                if role in d: d[role]="同一会话"
+            for key,item in d["逐问"].items():
+                item.update({k:v for k,v in src["逐问"][key].items() if k!="题面"})
+        d["提交"]=True
+        save(out,d)
+    q1=next((draft/"短测").glob("*-首答.json"))
+    saved=q1.read_bytes()
+    step(wb,"next")
+    assert q1.read_bytes()==saved and not list((draft/"短测").glob("*-变式.json"))
+    save(draft/"校准.json",replay.tool((draft/"工具题.txt").read_text(encoding="utf-8"),"看不了"))
+    replay.fill(q1)
+    step(wb,"next")
+    kept=q1.read_bytes()
+    replay.fill(next((draft/"短测").glob("*-变式.json")),q1)
+    step(wb,"next")
+    assert q1.read_bytes()==kept
     assert (draft/"设计.json").is_file()
     shutil.copyfile(sm/"设计.json",draft/"设计.json")
     step(wb,"next")
-    note("WorkBuddy 路径启动新任务，识别原始 10 条要求，完成设计卡。")
+    reproduce("试作-01")
+    step(wb,"next")
+    note("WorkBuddy 路径启动新任务，识别原始要求，回放两轮客观题和首题试作，工具看图据实记未看。")
     assert "Claude Code" in step(cl,"status",want=0) and v()["环境"]=="WorkBuddy"
     for i in (sm/"图").glob("*.json"): shutil.copyfile(i,draft/"图"/i.name)
     r=step(cl,"next")
@@ -80,6 +131,9 @@ def main_test():
     for c in task["约束"]:
         if c.get("引文"):step(cx,"confirm",c["编号"],"--quote",c["引文"],want=0)
     r=step(cx,"next")
+    for name in ("目标","遮材"):
+        reproduce(name)
+        r=step(cx,"next")
     if not (draft/"盲做.json").exists(): print(r[-1600:])
     assert (draft/"盲做.json").is_file()
     assert len(list((draft/"成品").glob("*.pdf")))==2 and len(list((draft/"成品").glob("*.docx")))==2
@@ -91,6 +145,8 @@ def main_test():
     step(cx,"next")
     judge="；".join(f"{n}={d['判']}|{d['判据']}" for b in task['盲做'].values() for n,d in b['空'].items() if d.get("判据"))
     r=step(cx,"blind","--judge",judge)
+    reproduce("核问")
+    r=step(cx,"next")
     assert (draft/"看图.json").is_file()
     r=step(cx,"look","--cannot","隔离复验未提供页面读取工具")
     if not (draft/"审题.json").is_file():print(r[-1300:])
@@ -101,6 +157,16 @@ def main_test():
     assert task["原话"]==v()["原话"] and v()["约束"]==task["约束"]
     note("用同一题的既有答卷和复核数据回放。模拟无法看图，next 与跨端 audit 均为 4，明确待人工。")
     assert filemap(base)==first and filemap(root)==source
+    # 在隔离目录模拟有旧版、未批准换入、带备份换入三种情况。
+    existing=base/".workbuddy/skills/nbchem-exam-design"
+    (existing/"旧版示意.txt").write_text("保留",encoding="utf-8")
+    older=filemap(existing)
+    run(script,"--base",base,"--apply",want=2)
+    assert filemap(existing)==older
+    run(script,"--base",base,"--apply","--backup-existing")
+    backups=list((base/".workbuddy/nbchem-backups").glob("*/nbchem-exam-design"))
+    assert len(backups)==1 and filemap(backups[0])==older and filemap(existing)==source
+    note("旧版不会被静默覆盖，带备份更新后新旧内容逐文件相符。")
     note("使用真实本地命令行和隔离目录。全程未更改实际安装目录，也未调用平台模型。")
     temp.cleanup()
 

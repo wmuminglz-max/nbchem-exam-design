@@ -1,6 +1,6 @@
 interface:
   display_name: "NBchem 高中化学命题"
-  short_description: "设计与审校高中化学试题，绘制真实分子结构与实验装置，核对学生卷与教师卷"
+  short_description: "理解教师要求，练习先查教材，缺书建议提供全套，设计与审校高中化学试题，绘图并复查师生卷"
   brand_color: "#135E63"
   default_prompt: "请用 $nbchem-exam-design 按原题要求改进高中化学题，画出所需的真实结构图，检查并交付成品。"
 policy:

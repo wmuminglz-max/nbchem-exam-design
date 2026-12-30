@@ -118,10 +118,12 @@ def main():
         from nbflow import updates
         updates.automatic()
     have = check(); miss = [m for m in have if not have[m]]
-    if miss and not a.check: install(miss, a.private); have = check()
+    offline=os.getenv("NBCHEM_OFFLINE","").strip().lower() in ("1","yes","true","on")
+    if miss and not a.check and not offline: install(miss, a.private); have = check()
     for m, x in have.items(): print(("✓ " + nbenv.PKGS[m][0] + " " + x) if x else ("✗ 缺少 " if nbenv.PKGS[m][2] else "－ 未装（不影响画图和排版）") + nbenv.PKGS[m][0] + "：" + nbenv.PKGS[m][1])
     lack = [m for m in have if not have[m] and nbenv.PKGS[m][2]]
     if lack:
+        if offline: sys.exit("当前处于离线模式，未尝试联网安装。请使用本机已具备所需库的 Python。")
         if a.check: sys.exit("运行 python scripts/setup_env.py 安装。")
         sys.exit("没有装齐。把上面的提示原样告诉用户，不要用别的办法代替画图。" + ("RDKit 只影响结构式、合成路线和球棍模型，晶胞和其他图照常能画。" if lack == ["rdkit"] else ""))
     sys.exit(0 if trial() and not print("可以开工。") else 1)

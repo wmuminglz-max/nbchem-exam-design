@@ -69,21 +69,24 @@ def main():
         files += sorted(f for e in ("docx", "pdf", "md", "txt") for f in glob.glob(os.path.join(p, "**", "*." + e), recursive=True) if not os.path.basename(f).startswith("~$")) if os.path.isdir(p) else [p]
     own = [os.path.realpath(os.path.join(ROOT, f)) for f in OWN]; named = {os.path.realpath(p) for p in o.extra}      # 扫文件夹时跳过 Skill 自身的说明文件
     files = [f for f in dict.fromkeys(files) if os.path.realpath(f) != os.path.realpath(o.draft) and (os.path.realpath(f) in own or os.path.realpath(f) in named or not os.path.realpath(f).startswith(os.path.realpath(ROOT) + os.sep))]
-    C, bad = [], []
+    C, bad, short_files = [], [], set()
     for f in files:
         try: t = read(f)
         except Exception as e: bad.append(f"{os.path.basename(f)}（{e.__class__.__name__}）"); continue
         if len(norm(t)) < 60:
             if f.lower().endswith((".docx", ".pdf")): bad.append(f"{os.path.basename(f)}（几乎没有文字，可能是图片或扫描件，要人工看）")
-            continue
+            # 短题不作近似判断，保留有足够文本的整段完全重复。不能用缺文字的扫描件证明没有撞题。
+            if len(norm(t))<24: continue
+            short_files.add(f)
         for n, b in blocks(f, t):
-            x = norm(b); C.append((os.path.basename(os.path.dirname(f)) + "/" + os.path.basename(f), n, x, {x[i:i + 5] for i in range(len(x) - 4)}, species(b)))
+            x = norm(b); C.append((os.path.basename(os.path.dirname(f)) + "/" + os.path.basename(f), n, x, {x[i:i + 5] for i in range(len(x) - 4)}, species(b), f in short_files))
     D = blocks(o.draft, read(o.draft)); DF = Counter(g for c in C for g in c[3])
     print(f"新题 {len(D)} 块，比对材料 {len(files) - len(bad)} 份、{len(C)} 块"); [print("  未能比对：" + b) for b in bad[:12]]; len(bad) > 12 and print(f"  另有 {len(bad) - 12} 份未能比对"); worst = 0
     for n, b in D:
         x = norm(b); g = {x[i:i + 5] for i in range(len(x) - 4)}; sp = species(b); R = []
-        for f, cn, cx, cg, cs in C:
-            both = g & cg; r = len(both) / max(60, min(len(g), len(cg))); com = sp & cs; rare = terms(x, {q for q in both if DF[q] <= 3})
+        for f, cn, cx, cg, cs, short in C:
+            if short and not (x==cx and len(x)>=24): continue
+            both = g & cg; r = 1.0 if short else len(both) / max(60, min(len(g), len(cg))); com = sp & cs; rare = terms(x, {q for q in both if DF[q] <= 3})
             if r < .04 and len(com) < 2 and not rare: continue
             m = SequenceMatcher(None, x, cx, autojunk=False).find_longest_match(0, len(x), 0, len(cx)); lv = 2 if r >= .30 or m.size >= 28 else 1 if r >= .12 or m.size >= 16 or len(com) >= 3 or com and (len(rare) >= 2 or any(len(w) >= 6 for w in rare)) or len(rare) >= 4 else 0
             R.append((lv, r + .05 * len(com) + .03 * len(rare), r, m.size, x[m.a:m.a + min(m.size, 30)], com, f, cn, rare))

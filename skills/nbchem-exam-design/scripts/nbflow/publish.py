@@ -1,6 +1,5 @@
 """在任务内临时排版，成功后才更新成品。优先从 Word 导出 PDF，缺少本机转换程序则由浏览器排 PDF。"""
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -53,10 +52,11 @@ def render(t, src, names, say=print, force=False):
         good,msg=generate(docs)
         if not good or not all(map(valid,docs)):
             return ["Word 排版未完成，未替换原有成品。"+msg]
-        engine=""; reason=""
+        engine=""; reason=""; attempts=[]
         def accepted():
             nonlocal reason
             if not all(map(valid,pdfs)):
+                reason="缺少有效文件 "+"、".join(p.name for p in pdfs if not valid(p))+"。"+reason
                 return False
             for pdf,doc in zip(pdfs,docs):
                 issue=rendering.pdf_problem(pdf,doc)
@@ -80,13 +80,17 @@ def render(t, src, names, say=print, force=False):
 
 
         if not engine:
+            attempts.append("LibreOffice "+((reason or "转换未完成") if office else "未找到可执行文件"))
+            say(attempts[-1]+"。尝试浏览器独立排版，保留浏览器沙箱。")
             for p in pdfs:
                 if p.exists(): p.unlink()
-            ok,other=generate(pdfs)
+            ok,reason=generate(pdfs)
             if ok and accepted(): engine="浏览器按同一份源稿另排，Word 分页可能有差异"
-            else: reason=reason or other
+            else:
+                attempts.append("浏览器 "+(reason or "未完成，检查 Chrome 或 Edge"))
+                reason="。".join(attempts)
         if not engine:
-            say("PDF 未生成。请检查 LibreOffice 或 Chrome / Edge，随后运行 make 重试。")
+            say("PDF 未生成，缺 "+"、".join(p.name for p in pdfs)+"。"+reason+"。修复后运行 make 重试。")
             pdfs=[]
         if needed and not engine and before and any(f.endswith(".pdf") for f in before):
             return ["要求 PDF，生成未完成，保留上次成品。"+reason]
@@ -102,7 +106,7 @@ def render(t, src, names, say=print, force=False):
             elif not backup.exists(): shutil.copy2(dest,backup)
         for rel,p in ready.items(): os.replace(p,t.path(rel))
         t["排版"]={"源":store.digest(src),"图":c.pictures(),"成品":t.prints(list(ready)), "程序":gates.code(),
-                   "时间":store.now(),"PDF":engine or "未生成","页脚":t.get("页脚") or "化学"}
+                   "时间":store.now(),"PDF":engine or "未生成","导出诊断":attempts,"页脚":t.get("页脚") or "化学"}
         t.save()
         say("已排版 " + "、".join(ready))
         return ["要求 PDF，生成没有成功。"+reason] if needed and not engine else []

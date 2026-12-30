@@ -25,7 +25,9 @@ def version(value):
 
 
 def number(v):
-    return tuple(map(int, v.split(".")))
+    """本地两段版号的补丁位按零比较，显示名和外部标签各自保留原格式。"""
+    parts=tuple(map(int,v.split(".")))
+    return parts+(0,) if len(parts)==2 else parts
 
 
 def public(host, path, seconds, method="GET", size=1024):
@@ -127,6 +129,12 @@ def offline():
             or os.getenv("NBCHEM_OFFLINE", "").strip().lower() in ("1","on","true","yes"))
 
 
+def opted_in(directory):
+    """本地试用包只在明确启用时自动查询。无偏好时不联网、不创建缓存。"""
+    return (os.getenv("NBCHEM_UPDATE_CHECK","").strip().lower() in ("1","true","yes","on") or
+            (directory/"local-enabled").is_file())
+
+
 def recent(f, now):
     try:
         with f.open("rb") as stream:
@@ -160,7 +168,7 @@ def check(manual=False):
     """自动提示每个本地版本三端共用。手动检查跳过缓存，离线开关仍然有效。"""
     local = {"current": VERSION}
     directory = folder()
-    if offline() or (not manual and (directory / "disabled").exists()):
+    if offline() or (not manual and ((directory / "disabled").exists() or not opted_in(directory))):
         return dict(local, status="off")
     cache = directory / (VERSION + ".json")
     if not manual and recent(cache, time.time()):
@@ -175,7 +183,7 @@ def check(manual=False):
         result = dict(local, status="new", latest=value, source=source,
                       github=f"{GH}/download/v{value}/{FILE}", domestic=f"{CN}@v{value}/dist/{FILE}",
                       notes=f"{GH}/tag/v{value}")
-    elif source == "github" and value == VERSION:
+    elif source == "github" and number(value)==number(VERSION):
         result = dict(local, status="current", latest=value, source=source)
     else:
         # 镜像可能滞后，本地也可能是尚未发布的版本。两种情况都不推荐降级。
@@ -203,7 +211,7 @@ def automatic():
     """短时互斥只保护自动检查。缓存只读、并发或网络异常时静默跳过。"""
     try:
         d = folder()
-        if offline() or (d / "disabled").exists():
+        if offline() or (d / "disabled").exists() or not opted_in(d):
             return
         if recent(d / (VERSION + ".json"), time.time()):
             return
@@ -228,7 +236,10 @@ def command(args):
         if args.off:
             marker.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
             marker.touch()
+            (marker.parent/"local-enabled").unlink(missing_ok=True)
         else:
+            marker.parent.mkdir(mode=0o700,parents=True,exist_ok=True)
+            (marker.parent/"local-enabled").touch()
             marker.unlink(missing_ok=True)
         enabled = not args.off and not offline()
         result = {"current":VERSION, "automatic":enabled}

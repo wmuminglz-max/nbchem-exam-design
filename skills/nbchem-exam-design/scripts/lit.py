@@ -1,20 +1,21 @@
 #!/usr/bin/env python3
-"""文献与化合物查证。只用标准库；不发送任何个人信息。
+"""文献与化合物查证。联网只提交检索词或公开标识，文件留在本机。设 NBCHEM_OFFLINE=1 禁止联网。
 
   lit.py search "chalcopyrite leaching kinetics" [-n 8] [--from 2015] [--journal Hydrometallurgy]
   lit.py doi 10.1021/acs.jchemed.6b00623 [更多 DOI] [--abstract]
-  lit.py check 试题.docx            抽出文件里的全部 DOI 逐个核验（docx/md/txt/csv）
+  lit.py check 试题.docx [--extract]   提取 DOI 并核题录（docx/pdf/md/txt/csv）。--extract 只在本机提取
+  lit.py status                      查看离线模式、可用数据源与 OpenAlex 配置，不联网
   lit.py compound aspirin [--safety] 查 PubChem：分子式、相对分子质量、SMILES、可选 GHS（英文名、CAS 号或 SMILES）
   lit.py props ethanol [--only 沸点 熔点]   PubChem 收录的实验性质：熔点、沸点、密度、溶解度、pKa 等，逐条带数据来源
   lit.py formula C8H8O2 [-n 30]      PubChem 中同一分子式的已收录物质（核对同分异构体有没有漏、有没有怪结构）
   lit.py similar "CC(=O)Oc1ccccc1C(=O)O" [--sub]   相似结构或含此子结构的已收录物质
   lit.py nist 75-19-4               查 NIST WebBook 的生成焓、熵（CAS 号或英文名）
-  lit.py oa "aluminum air battery anode" [--from 2019] [--abstract]   OpenAlex 检索，只列开放获取、可读全文的论文
+  lit.py oa "aluminum air battery anode" [--from 2019] [--abstract]   OpenAlex 检索开放获取线索，须另开原文
   lit.py cites 10.1021/ed8001286    这篇文献之后谁引用了它：后续研究、更正与评论
   lit.py cod TiO2 | rutile          晶体学开放数据库（COD）检索晶胞；--get 编号 -o 文件.cif 下载，交给 draw.py 的 crystal 画图
 
 PubChem、OpenAlex 的用法参考并改写自 Google DeepMind Science Skills（Apache-2.0）中 pubchem_database 与 literature_search_openalex 两项，
-改为只用标准库、不需要密钥；COD 数据为公有领域。见 assets/licenses/NOTICE.md。
+文献查询不要求预先配置密钥。OpenAlex 限流时可设置 OPENALEX_API_KEY。COD 数据为公有领域。见 assets/licenses/NOTICE.md。
 
 IUPAC 术语定义（Gold Book，goldbook.iupac.org）设有人机验证，不能由脚本读取，请在浏览器里打开核对。
 
@@ -33,7 +34,25 @@ class Net(Exception):
     pass
 
 
+def offline():
+    # 关闭版本提醒与禁止文献查询是两个独立设置。
+    return os.getenv("NBCHEM_OFFLINE", "").strip().lower() in ("1", "on", "true", "yes")
+
+
+def online():
+    if offline():
+        raise Net("当前为离线模式，未发出请求。可用 check 文件 --extract 提取 DOI，或先读本地文献")
+
+
+def status(a):
+    print("本地文献读取和 DOI 提取可用。PDF 文字层需 PyMuPDF。")
+    print("联网查询已关闭（NBCHEM_OFFLINE）" if offline() else "允许按需查询 Crossref、DOI 与 OpenAlex。尚未测试网络。")
+    print("OpenAlex 密钥已配置" if os.getenv("OPENALEX_API_KEY", "").strip() else "OpenAlex 使用匿名额度，可能限流。")
+    return 0
+
+
 def get(url, raw=False, tries=3):
+    online()
     for k in range(tries):
         try:
             with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': UA}), timeout=20) as r:
@@ -45,10 +64,10 @@ def get(url, raw=False, tries=3):
             if e.code in (429, 500, 502, 503, 504) and k < tries - 1:
                 time.sleep(1.5 * (k + 1)); continue
             raise Net(f'{urllib.parse.urlsplit(url).netloc} 返回 {e.code}')
-        except (urllib.error.URLError, TimeoutError, ConnectionError, json.JSONDecodeError) as e:
+        except (OSError, json.JSONDecodeError) as e:
             if k < tries - 1:
                 time.sleep(1.5 * (k + 1)); continue
-            raise Net(f'连不上 {urllib.parse.urlsplit(url).netloc}（{e}）')
+            raise Net(f'{urllib.parse.urlsplit(url).netloc} 连接或响应异常（{type(e).__name__}）')
 
 
 def clean(s):
@@ -76,8 +95,9 @@ def flags(m):
     out = []
     for u in m.get('updated-by') or []:
         t = u.get('type', '')
-        out.append({'retraction': '【已撤稿】', 'correction': '【有更正】', 'erratum': '【有勘误】', 'expression_of_concern': '【编辑关注】'}.get(t, f'【{t}】'))
-    if re.match(r'\s*(retracted|withdrawn)', clean((m.get('title') or [''])[0]), re.I): out.append('【已撤稿】')
+        out.append({'retraction': '【已撤稿】', 'withdrawal': '【已撤稿】', 'correction': '【有更正】', 'erratum': '【有勘误】', 'expression_of_concern': '【编辑关注】'}.get(t.replace('-', '_'), f'【{t}】'))
+    if re.match(r'\s*(retracted|withdrawn)\s*[:：\[\-–—]', clean((m.get('title') or [''])[0]), re.I): out.append('【已撤稿】')
+    if m.get("update-to"): out.append("【更新通知，核对原文】")
     if m.get('type') == 'posted-content': out.append('【预印本，未经同行评议】')
     return ''.join(dict.fromkeys(out))
 
@@ -90,9 +110,10 @@ def search(a):
     if f: p['filter'] = ','.join(f)
     if a.journal: p['query.container-title'] = a.journal
     d = get('https://api.crossref.org/works?' + urllib.parse.urlencode(p))
+    if not d or not isinstance(d.get('message',{}).get('items'),list): raise Net('Crossref 未返回检索记录，无法核实')
     it = d['message']['items']
     if a.journal:
-        it = [m for m in it if a.journal.lower() in clean((m.get('container-title') or [''])[0]).lower()] or it
+        it = [m for m in it if a.journal.lower() in clean((m.get('container-title') or [''])[0]).lower()]
     for i, m in enumerate(it[:a.n], 1):
         print(f"{i}. {flags(m)}{cite(m)}\n   https://doi.org/{m['DOI']}  被引 {m.get('is-referenced-by-count', 0)}")
     if not it: print('没有结果。换更通用的英文关键词，或去掉年份、期刊限制。')
@@ -102,41 +123,20 @@ def search(a):
 
 def one(doi):
     m = get('https://api.crossref.org/works/' + q(doi, safe='/'))
-    if m: return m['message'], None
+    if m is not None:
+        data=m.get("message") if isinstance(m,dict) else None
+        if not isinstance(data,dict) or not data.get("DOI") or data["DOI"].casefold()!=doi.casefold():
+            raise Net("Crossref 返回的标识与请求不一致，需到出版页核对")
+        return data, None
     r = get('https://doi.org/api/handles/' + q(doi, safe='/'))   # 中文期刊多在其他登记机构
     if r and r.get('responseCode') == 1:
         u = next((v['data']['value'] for v in r.get('values', []) if v.get('type') == 'URL'), '')
         return None, u or '已登记'
+    if r is not None and r.get("responseCode") != 100: raise Net("DOI 登记服务响应异常")
     return None, None
 
 
-def verify(dois, abstract=False, ctx=None):
-    bad = 0
-    with cf.ThreadPoolExecutor(4) as ex:
-        fs = {d: ex.submit(one, d) for d in dois}
-    for d in dois:
-        try: m, u = fs[d].result()
-        except Net as e: print(f'？ {d}  {e}，未能核验'); bad += 1; continue
-        if m:
-            fl = flags(m); print(f"{'×' if '撤稿' in fl else '√'} {d}  {fl}{cite(m)}")
-            if '撤稿' in fl: bad += 1
-            if ctx:
-                c = ctx.get(d, ''); y = year(m); ys = re.findall(r'(?<!\d)(?:19|20)\d\d(?!\d)', c.replace(d, ''))
-                if ys and y and all(abs(int(x) - y) > 1 for x in ys): print(f'   注意：文中写的年份 {"、".join(dict.fromkeys(ys))} 与登记年份 {y} 不符')
-                w = {x for x in re.findall(r'[a-z]{5,}', clean((m.get('title') or [''])[0]).lower())}
-                if re.search(r'[A-Za-z]{5,}(\s+[A-Za-z]{3,}){4}', c.replace(d, '')) and w and not any(x in c.lower() for x in w): print('   注意：文中题名与登记题名对不上，请核对')
-            if abstract:
-                ab = clean(m.get('abstract'))
-                if not ab:
-                    try: w = oa_get('https://api.openalex.org/works/doi:' + q(d, safe='/')); ab = abstract(w) if w else ''; ab = ab and ab + '（摘要取自 OpenAlex）'
-                    except Net: pass
-                print('   摘要：' + (ab or '登记信息中没有摘要，请打开 https://doi.org/' + d))
-        elif u: print(f'√ {d}  DOI 有效，不在 Crossref 登记，题录须在此核对：{u}')
-        else: print(f'× {d}  查无此 DOI'); bad += 1
-    return 1 if bad else 0
-
-
-DOI = re.compile(r'10\.\d{4,9}/[^\s"<>，。；、（）【】”’]+')
+DOI = re.compile(r'(?<![0-9])10\.\d{4,9}/[^\s"<>，。；、（）【】“”‘’：！？《》\u4e00-\u9fff]+',re.I)
 
 
 def trim(d):
@@ -145,20 +145,123 @@ def trim(d):
     return d
 
 
+def normalize(value):
+    d=re.sub(r"^doi\s*[:：]\s*", "", value.strip(), flags=re.I)
+    if re.match(r"^(?:https?://)?(?:dx\.)?doi\.org/",d,re.I):
+        d=urllib.parse.unquote(re.split(r"[?#]",re.sub(r"^(?:https?://)?(?:dx\.)?doi\.org/","",d,flags=re.I),maxsplit=1)[0])
+    return trim(d)
+
+
+def identifiers(text):
+    """仅本机解析。保留首次出现的段落供题名和年份比对，大小写不同的同一 DOI 只查一次。"""
+    found={}
+    for line in text.splitlines():
+        line=line.replace("\u200b","").replace("\xad","")
+        for m in DOI.finditer(line):
+            value=m[0]
+            if re.search(r"(?:dx\.)?doi\.org/$",line[:m.start()],re.I):
+                value="https://doi.org/"+value
+            d=normalize(value)
+            if DOI.fullmatch(d): found.setdefault(d.casefold(), (d,line))
+    return {d:line for d,line in found.values()}
+
+
+def lookup(d, want_abstract=False):
+    """返回可供命题流程读取的题录状态。这里从不声称读过原文。"""
+    d=normalize(d)
+    record={"DOI":d,"状态":"未核","题录":"","提示":"","摘要":"","摘要来源":""}
+    if not DOI.fullmatch(d):
+        record.update(状态="格式有误",提示="请给出完整 DOI")
+        return record
+    try:
+        m,u=one(d)
+        if not m:
+            if u: record.update(状态="仅登记",提示="DOI 有登记，尚无匹配题录",链接=u)
+            else: record.update(状态="未查到",提示="Crossref 和 DOI 登记服务均未找到该标识")
+            return record
+        marker=flags(m)
+        state="已撤稿" if "已撤稿" in marker else "需复核" if marker else "题录匹配"
+        record.update(状态=state,题录=cite(m),题名=clean((m.get("title") or [""])[0]),年份=year(m),提示=marker)
+        if not record["题名"] and state=="题录匹配": record.update(状态="仅登记",提示="题名缺失，请核对出版页")
+        if want_abstract and state!="已撤稿":
+            ab=clean(m.get("abstract"))
+            if ab:
+                record.update(摘要=ab,摘要来源="Crossref")
+            else:
+                try:
+                    w=oa_get("https://api.openalex.org/works/doi:"+q(d,safe="/"))
+                    if w and w.get("doi") and normalize(w["doi"]).casefold()!=d.casefold():
+                        raise Net("OpenAlex 返回了其他论文")
+                    if w and w.get("is_retracted"):
+                        record.update(状态="已撤稿",提示=marker+"【OpenAlex 已撤稿】")
+                    elif w and abstract(w):
+                        record.update(摘要=abstract(w),摘要来源="OpenAlex")
+                except Net as e:
+                    record["摘要提示"]=str(e)
+    except (Net,ValueError,TypeError,KeyError,AttributeError,IndexError) as e:
+        record.update(状态="未核",提示=str(e) if isinstance(e,Net) else "题录数据不完整，请核对出版页")
+    return record
+
+
+def verify(dois, abstract=False, ctx=None, as_json=False):
+    unique={}
+    for value in dois:
+        d=normalize(value)
+        unique.setdefault(d.casefold(),d)
+    with cf.ThreadPoolExecutor(4) as ex:
+        results=list(ex.map(lambda d: lookup(d,abstract),unique.values()))
+    rc=0
+    for item in results:
+        d=item["DOI"]; state=item["状态"]
+        if state=="未核" or item.get("摘要提示"): rc=2
+        elif state in ("已撤稿","格式有误","未查到"): rc=max(rc,1)
+        if ctx and item.get("题名"):
+            c=ctx.get(d,"").replace(d,""); y=item["年份"]
+            ys=re.findall(r"(?<!\d)(?:19|20)\d\d(?!\d)",c)
+            if ys and y and all(abs(int(x)-int(y))>1 for x in ys):
+                item["提示"]+=f' 文中年份 {"、".join(dict.fromkeys(ys))} 与登记年份 {y} 不符。'
+            words=set(re.findall(r'[a-z]{5,}',item["题名"].lower()))
+            if re.search(r'[A-Za-z]{5,}(\s+[A-Za-z]{3,}){4}',c) and words and not any(x in c.lower() for x in words):
+                item["提示"]+=" 文中题名与登记题名对不上，请核对。"
+        if as_json: continue
+        print(f'{d}  {state}  {item["题录"]} {item["提示"]} {item.get("链接","")}'.strip())
+        if abstract and state in ("题录匹配","需复核","仅登记"):
+            if item["摘要"]: print(f'   摘要（{item["摘要来源"]}）  {item["摘要"]}')
+            else: print('   '+item.get("摘要提示","登记记录无摘要")+"。请打开 https://doi.org/"+d+" 核对正文。")
+    if as_json: print(json.dumps(results,ensure_ascii=False,indent=2))
+    elif results: print("上述结果仅核对题录。引用实验条件、图表和结论前请定位原文。")
+    return rc
+
+
 def check(a):
-    if a.file.lower().endswith('.docx'):
-        z = zipfile.ZipFile(a.file); x = ''
-        for n in z.namelist():
-            if re.match(r'word/(document|footnotes|endnotes|header\d*|footer\d*|_rels/document\.xml)', n): x += re.sub(r'</w:p>', '\n', z.read(n).decode('utf-8', 'replace'))
-        t = html.unescape(re.sub(r'<(?!Relationship)[^>]+>', '', x))
-    elif a.file.lower().endswith('.pdf'):
-        print('PDF 请先用 readdoc.py 转成文本再核验。'); return 2
-    else: t = open(a.file, encoding='utf-8', errors='replace').read()
-    ctx = {}
-    for ln in t.split('\n'):
-        for m in DOI.finditer(ln): ctx.setdefault(trim(m[0]), ln)
-    if not ctx: print('文件里没有 DOI。注明出处的文献没有 DOI 时，要另行人工核对。'); return 0
-    print(f'共 {len(ctx)} 个 DOI'); return verify(list(ctx), ctx=ctx)
+    file=str(a.file)
+    if file.lower().endswith(".docx"):
+        import xml.etree.ElementTree as ET
+        chunks=[]
+        with zipfile.ZipFile(file) as z:
+            for n in z.namelist():
+                if re.fullmatch(r'word/(document|footnotes|endnotes|header\d*|footer\d*)\.xml',n):
+                    root=ET.fromstring(z.read(n))
+                    for p in root.iter():
+                        if p.tag.endswith("}p"): chunks.append("".join(p.itertext()))
+                elif re.fullmatch(r'word/_rels/(document|footnotes|endnotes|header\d*|footer\d*)\.xml\.rels',n):
+                    chunks.extend(el.get("Target","") for el in ET.fromstring(z.read(n)) if el.get("Type","").endswith("/hyperlink"))
+        t="\n".join(chunks)
+    elif file.lower().endswith('.pdf'):
+        from readdoc import read
+        t=re.sub(r'=== 第\d+页 ===','',read(file))
+        if not t.strip(): print("PDF 没有可读取的文字层，须逐页查看或先识别文字。"); return 2
+    elif file.lower().endswith((".txt",".md",".csv",".ris",".bib")):
+        with open(file,encoding='utf-8-sig',errors='replace') as f: t=f.read()
+    else:
+        print("请提供 PDF、DOCX、TXT、MD、CSV、RIS 或 BIB 文件。"); return 2
+    ctx=identifiers(t)
+    if not ctx:
+        print('没有提取到 DOI。无标识或扫描件需另核原文。'); return 0
+    print(f'共 {len(ctx)} 个 DOI')
+    if getattr(a,"extract",False):
+        print("\n".join(ctx)); print("仅本地提取，未联网核对。"); return 0
+    return verify(list(ctx),ctx=ctx)
 
 
 def compound(a):
@@ -294,18 +397,26 @@ def opsin(name):
 
 
 def oa_get(url):
-    """OpenAlex：匿名访问繁忙时返回 429 并给出等待秒数，等一次再试。"""
+    """OpenAlex 临时不可用时最多重试一次。过长的等待由调用方决定。"""
+    online()
+    if urllib.parse.urlsplit(url).scheme!="https" or urllib.parse.urlsplit(url).netloc!="api.openalex.org":
+        raise Net("OpenAlex 地址有误")
+    key=os.getenv("OPENALEX_API_KEY","").strip()
+    if key: url+=("&" if "?" in url else "?")+urllib.parse.urlencode({"api_key":key})
     for k in range(2):
         try:
             with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': UA}), timeout=25) as r: return json.loads(r.read())
         except urllib.error.HTTPError as e:
             if e.code == 404: return None
-            if e.code == 429 and k == 0:
-                try: w = min(int(json.loads(e.read()).get('retryAfter', 20)), 40)
-                except Exception: w = 20
+            if e.code in (429,500,502,503,504) and k == 0:
+                try: w = max(1,int(e.headers.get("Retry-After") or json.loads(e.read()).get("retryAfter",20 if e.code==429 else 2)))
+                except (ValueError,TypeError,AttributeError,OSError): w=20 if e.code==429 else 2
+                if w>60: raise Net(f"OpenAlex 繁忙，服务端建议至少 {w} 秒后重试")
                 print(f'（OpenAlex 繁忙，等 {w} 秒再试）', file=sys.stderr); time.sleep(w); continue
+            if e.code==429: raise Net("OpenAlex 仍在限流，请稍后再试或配置 OPENALEX_API_KEY")
+            if e.code in (401,403): raise Net("OpenAlex 暂不可访问，请核对访问权限和 OPENALEX_API_KEY")
             raise Net(f'api.openalex.org 返回 {e.code}')
-        except (urllib.error.URLError, TimeoutError, ConnectionError) as e: raise Net(f'连不上 api.openalex.org（{e}）')
+        except (OSError, ValueError) as e: raise Net(f'OpenAlex 连接或响应异常（{type(e).__name__}）')
     raise Net('OpenAlex 一直繁忙')
 
 
@@ -316,10 +427,10 @@ def abstract(w):
 
 def oa_line(i, w):
     loc = w.get('best_oa_location') or {}; src = ((w.get('primary_location') or {}).get('source') or {}).get('display_name') or ''
-    au = [x['author']['display_name'] for x in (w.get('authorships') or [])[:3]]
+    au = [(x.get('author') or {}).get('display_name') or '佚名' for x in (w.get('authorships') or [])[:3]]
     fl = ('【已撤稿】' if w.get('is_retracted') else '') + ('【预印本】' if w.get('type') == 'preprint' else '')
     return (f"{i}. {fl}{', '.join(au)}{' 等' if len(w.get('authorships') or []) > 3 else ''}. {clean(w.get('display_name') or '')}. {src}, {w.get('publication_year')}.  被引 {w.get('cited_by_count', 0)}\n"
-            f"   {w.get('doi') or w.get('id')}\n   全文：{loc.get('pdf_url') or loc.get('landing_page_url') or '无开放全文'}" + (f"（许可 {loc['license']}）" if loc.get('license') else ''))
+            f"   {w.get('doi') or w.get('id')}\n   原文入口（未核读） {loc.get('pdf_url') or loc.get('landing_page_url') or '无开放链接'}" + (f"（许可 {loc['license']}）" if loc.get('license') else ''))
 
 
 SEL = 'id,doi,display_name,publication_year,cited_by_count,best_oa_location,primary_location,authorships,is_retracted,type,abstract_inverted_index'
@@ -328,8 +439,11 @@ SEL = 'id,doi,display_name,publication_year,cited_by_count,best_oa_location,prim
 def oa(a):
     f = ['type:article|review'] + ([] if a.all else ['is_oa:true']) + ([f'from_publication_date:{a.since}-01-01'] if a.since else [])
     try: d = oa_get('https://api.openalex.org/works?' + urllib.parse.urlencode({'search': a.words, 'filter': ','.join(f), 'per-page': a.n, 'select': SEL}))
-    except Net as e: print(f'{e}，改用 Crossref 检索。'); a.journal = None; a.all = False; return search(a)
-    L = d.get('results', []) if d else []
+    except Net as e:
+        if offline(): raise
+        raise Net(f"{e}。可另用 search 检索 Crossref，后者不保证开放获取")
+    if not isinstance(d,dict) or not isinstance(d.get('results'),list): raise Net("OpenAlex 未返回有效结果")
+    L = d['results']
     for i, w in enumerate(L, 1):
         print(oa_line(i, w))
         if a.abstract: print('   摘要：' + (abstract(w)[:600] or '无'))
@@ -339,7 +453,8 @@ def oa(a):
 
 
 def cites(a):
-    doi = trim(re.sub(r'^(https?://(dx\.)?doi\.org/|doi:\s*)', '', a.doi, flags=re.I))
+    doi = normalize(a.doi)
+    if not DOI.fullmatch(doi): print("请提供完整 DOI"); return 2
     w = oa_get('https://api.openalex.org/works/doi:' + q(doi, safe='/'))
     if not w: print('OpenAlex 没有这条 DOI。'); return 1
     print(f"{clean(w.get('display_name') or '')}（{w.get('publication_year')}），被引 {w.get('cited_by_count', 0)} 次。下面是引用它的文献，按被引次数排列：")
@@ -352,7 +467,9 @@ def cod(a):
     if a.get:
         t = get(f'https://www.crystallography.net/cod/{a.get}.cif', raw=True, tries=5)
         if not t or 'data_' not in t: print('没有这个编号。'); return 1
-        out = a.o or f'COD-{a.get}.cif'; open(out, 'w', encoding='utf-8').write(t)
+        out = a.o or f'COD-{a.get}.cif'
+        with open(out, 'w', encoding='utf-8') as stream:
+            stream.write(t)
         g = lambda k: (re.search(rf'^{k}\s+(.+)$', t, re.M) or [None, '—'])[1].strip().strip("'\"")
         print(f"已保存 {out}：{g('_chemical_formula_sum')}，{g('_chemical_name_mineral')}，空间群 {g('_symmetry_space_group_name_H-M')}，a={g('_cell_length_a')} b={g('_cell_length_b')} c={g('_cell_length_c')} Å")
         print(f'画图：说明书写 {{"type":"crystal","cif":"{out}"}}；数据出自 COD（公有领域），题中注明“晶体学开放数据库 COD {a.get}”。'); return 0
@@ -372,8 +489,9 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); s = p.add_subparsers(dest='c', required=True)
     x = s.add_parser('search'); x.add_argument('words'); x.add_argument('-n', type=int, default=8); x.add_argument('--from', dest='since', type=int); x.add_argument('--journal'); x.add_argument('--all', action='store_true', help='包括图书、会议、预印本'); x.set_defaults(f=search)
     x = s.add_parser('doi'); x.add_argument('dois', nargs='+'); x.add_argument('--abstract', action='store_true')
-    x.set_defaults(f=lambda a: verify([trim(re.sub(r'^(https?://(dx\.)?doi\.org/|doi:\s*)', '', d, flags=re.I)) for d in a.dois], a.abstract))
-    x = s.add_parser('check'); x.add_argument('file'); x.set_defaults(f=check)
+    x.add_argument('--json',action='store_true'); x.set_defaults(f=lambda a: verify(a.dois,a.abstract,as_json=a.json))
+    x = s.add_parser('check'); x.add_argument('file'); x.add_argument('--extract',action='store_true'); x.set_defaults(f=check)
+    s.add_parser('status').set_defaults(f=status)
     x = s.add_parser('compound'); x.add_argument('name'); x.add_argument('--safety', action='store_true'); x.set_defaults(f=compound)
     x = s.add_parser('nist'); x.add_argument('name'); x.set_defaults(f=nist)
     x = s.add_parser('props'); x.add_argument('name'); x.add_argument('--only', nargs='*'); x.add_argument('-n', type=int, default=4); x.set_defaults(f=props)
@@ -383,9 +501,12 @@ def main():
     x = s.add_parser('cites'); x.add_argument('doi'); x.add_argument('-n', type=int, default=10); x.set_defaults(f=cites)
     x = s.add_parser('cod'); x.add_argument('q', nargs='?', default=''); x.add_argument('--get'); x.add_argument('-o'); x.add_argument('-n', type=int, default=15); x.set_defaults(f=cod)
     a = p.parse_args()
+    if hasattr(a,'n') and not 1<=a.n<=100: p.error("-n 请填 1 至 100")
     try: sys.exit(a.f(a))
     except Net as e: print(f'{e}。\n联网核验未完成，相关事实在命题档案里标为“未核”，不要凭记忆补。'); sys.exit(2)
     except FileNotFoundError as e: print(f'找不到文件：{e.filename}'); sys.exit(2)
+    except (ValueError, OSError, RuntimeError, KeyError, TypeError, AttributeError, IndexError, zipfile.BadZipFile, SyntaxError, ImportError) as e:
+        print(f'读取文件或查询响应异常（{type(e).__name__}）。本次未核，请检查格式或改用出版页。'); sys.exit(2)
 
 
 if __name__ == '__main__':

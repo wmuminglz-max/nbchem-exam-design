@@ -109,4 +109,5 @@ def write(cv, path):
             for i in range(len(a[0]) - 1): d.line((a[0][i], a[1][i]), (a[0][i + 1], a[1][i + 1]), a[2])
         elif k == "arrow": d.arrow(*a)
         elif k == "curve": d.curve(*a)
-    open(path, "w", encoding="utf-8").write(d.dump())
+    with open(path, "w", encoding="utf-8") as stream:
+        stream.write(d.dump())

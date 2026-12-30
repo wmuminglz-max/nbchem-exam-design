@@ -1,12 +1,12 @@
 """复核：程序判断不了的几件事，逐条写结论和依据。依据必须引用成品里的原句，引文找不到就不算。"""
 import json, os, re
 from . import text as T
-from .store import digest, load_json, now, key, Stop
-from . import evidence
+from .store import instructions, digest, load_json, now, key, Stop
+from . import course, evidence
 
 BASE = [("事实", "教材以外的事实和数据，逐个写来源：书名版次与页码、DOI，或者写明是题面注明的模拟数据。没有教材以外的事实，就引出教材依据"),
-        ("唯一", "为每个错误选项、每个空找一条“其实也说得通”的理由。写出最像样的一条，以及题面哪句话堵住了它"),
-        ("捷径", "遮住图表和数据，只凭常识能直接答出哪几空。核心一问在其中，就要改题"),
+        ("唯一", "按设问核单选唯一性或多选正确集合与漏选规则。逐空举反例，指出哪一条件排除它。开放题给出等价解和不计分边界，评价题允许有依据地否定结论"),
+        ("捷径", "对照逐问遮材和完整试做，核对跨问提示。基础辨认允许一步完成，证据型设问要说明关键条件改变了什么"),
         ("台阶", "把学生没学过的词逐个列出，引用题面里解释它的那句话。没有陌生词，写明查过哪几个词"),
         ("推理", "哪一问要学生自己建立关系，题面有没有替他说破。引用那一问"),
         ("细则", "学生最可能写出的另一种答案是什么，细则给不给分。引用细则里的那句")]
@@ -27,6 +27,10 @@ def entries(task, doc, notes=()):
             L.append((f"R{len(L)+1}","保护取舍",tip))
         else:
             L.append((f"R{len(L)+1}",*PROTECTION))
+    if course.required(task) and task.get(course.PAGES):
+        rows,_,_=course.validate(task,doc)
+        for i,row in enumerate(rows,1):
+            L.append((f"B{i}","教材",course.question(i,row)))
     return L + [(f"Q{i + 1}", "请核", x) for i, x in enumerate(list(dict.fromkeys(notes)))]
 
 
@@ -47,7 +51,7 @@ def prepare(task, doc, notes=()):
 
 
 def source(task, doc):
-    return key(digest(doc.path), task.prints(task.files("图/*.json", "图/*.png", "图/*.jpg", "图/*.jpeg", "原稿.*", "改动.json", "设计.json")), task.get("需求"), task.get("约束"))
+    return key(digest(doc.path), task.prints(task.files("图/*.json", "图/*.png", "图/*.jpg", "图/*.jpeg", "原稿.*", "改动.json", "设计.json")), task.get("需求"), instructions(task),task.get("逐题审查"), task.get("盲做"),task.get("争议裁定"),course.fingerprint(task))
 
 
 def submit(task, doc, changed=""):
@@ -87,10 +91,12 @@ def submit(task, doc, changed=""):
             else:
                 missing=[q for q in Q if not doc.has(q)]
                 if missing: bad.append(f"{n}（{a}）引用的“{missing[0][:24]}”在 试题.md 里找不到。照抄原句")
+        if a=="教材" and c in GOOD:
+            bad.extend(course.check_review(task,n,proof,Q))
         if c=="已改" and last.get("源")==source(task,doc) and any(r["编号"]==n and r["结论"]=="有问题" for r in last.get("条目",[])):
             bad.append(f"{n} 上次提出问题后源稿未改动，不能直接写成已改")
     wrong = [f"{n}（{a}）：{X[n]['依据'][:80]}" for n, a, b in task.get("复核项", []) if str((X.get(n) or {}).get("结论")) == "有问题"]
-    if not bad: task["复核"] = {"源": source(task,doc), "表": digest(task.path("审题.json")), "时间": now(), "复核人": who, "条目": [{"编号": n, "类": a, "查什么": b, "结论": X[n]["结论"], "依据": X[n]["依据"]} for n, a, b in task.get("复核项", [])], "改后说明": changed, "内容": T.norm(json.dumps(d.get("条目"), ensure_ascii=False))}
+    if not bad: task["复核"] = {"来源":d.get("来源","同源性未核") if d.get("来源") in ("同源","同源性未核","自报不同模型") else "同源性未核","源": source(task,doc), "表": digest(task.path("审题.json")), "时间": now(), "复核人": who, "条目": [{"编号": n, "类": a, "查什么": b, "结论": X[n]["结论"], "依据": X[n]["依据"]} for n, a, b in task.get("复核项", [])], "改后说明": changed, "内容": T.norm(json.dumps(d.get("条目"), ensure_ascii=False))}
     return bad, wrong
 
 
@@ -99,6 +105,9 @@ def gate(task, doc):
     if not r: return "未执行", "还没有复核", []
     if r["源"] != source(task,doc) or r.get("表") != digest(task.path("审题.json")): return "已失效", "复核以后试题又改过，重新运行 review", []
     from .gates import notes
+    from .needs import same_review
+    if any(not x.get("撤销") and (x["类"]=="复核方式" or x["类"]=="其他" and same_review(x["值"])) for x in task.get("约束",[])) and r.get("复核人")!="同一会话":
+        return "未通过","本轮明确要求同一会话复核。请按实际身份补做",["复核人和要求不符"]
     if set(entries(task, doc, notes(task))) != {(x["编号"], x["类"], x["查什么"]) for x in r["条目"]}:
         return "已失效", "请核清单有变化，运行 next 复核新增或变更条目", []
     bad = [f"{x['编号']}（{x['类']}）：{x['依据'][:80]}" for x in r["条目"] if x["结论"] == "有问题"]

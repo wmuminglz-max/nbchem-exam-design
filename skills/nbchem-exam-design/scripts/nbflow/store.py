@@ -1,5 +1,5 @@
 """任务文件夹与任务记录。记录里只存事实：原话、约束、每项检查的结果和当时各文件的指纹。"""
-import datetime, hashlib, json, os, re, sys
+import datetime, hashlib, json, os, re
 
 NAME = "任务.json"
 
@@ -67,13 +67,23 @@ def key(*values):
     return hashlib.sha256(json.dumps(values, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()).hexdigest()[:24]
 
 
+def instructions(task):
+    """只取决定题目内容的要求。补引文、记录人工核查理由不改变任务本身。"""
+    return [{k:v for k,v in c.items() if k not in ("引文","说明")} for c in task.get("约束",[])]
+
+
 def create(folder, data):
     os.makedirs(folder, exist_ok=True)
     if os.path.exists(os.path.join(folder, NAME)): raise Stop(f"{folder} 里已经有一个任务。继续做就运行 next；要另开一个，用 --dir 换一个文件夹。")
     if any(not name.startswith(".") for name in os.listdir(folder)):
         raise Stop("这个目录已有其他文件。请用 --dir 指定一个空的任务目录，原稿用 --file 传入。")
     for d in ("图", "成品"): os.makedirs(os.path.join(folder, d), exist_ok=True)
-    t = Task(folder, data); t.save(); return t
+    from . import VERSION
+    t = Task(folder, data)
+    # 调用库可只建输入容器。进入正式流程前不启动命题短测或盲做的前置检查。
+    if "版本" not in t: t["创建版本"]=VERSION
+    t.save()
+    return t
 
 
 def find(folder=None):

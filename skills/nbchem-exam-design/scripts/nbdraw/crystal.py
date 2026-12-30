@@ -54,7 +54,9 @@ def resolve(name):
 def read_cif(path):
     """读 CIF：晶胞参数、对称操作、原子坐标，展开成整个晶胞。→ (cell[Å], [(元素, [坐标…])])"""
     import shlex
-    L = [l.rstrip() for l in open(path, encoding="utf-8", errors="replace")]; tag, loops, i = {}, [], 0
+    with open(path, encoding="utf-8", errors="replace") as stream:
+        L = [l.rstrip() for l in stream]
+    tag, loops, i = {}, [], 0
     num = lambda s: float(re.sub(r"\(.*?\)", "", s))
     def cut(l):
         try: return shlex.split(l)
@@ -162,7 +164,9 @@ def export(spec, root):
          "loop_", "_symmetry_equiv_pos_as_xyz", "  'x, y, z'", "loop_", "_atom_site_label", "_atom_site_type_symbol", "_atom_site_fract_x", "_atom_site_fract_y", "_atom_site_fract_z", "_atom_site_occupancy"]
     cnt = {}
     for e, p, oc in A: cnt[e] = cnt.get(e, 0) + 1; T.append(f"  {e}{cnt[e]} {e} " + " ".join(f"{x % 1:.5f}" for x in p) + f" {oc:g}")
-    open(root + ".cif", "w", encoding="utf-8").write("\n".join(T) + "\n"); return [root + ".cif"]
+    with open(root + ".cif", "w", encoding="utf-8") as stream:
+        stream.write("\n".join(T) + "\n")
+    return [root + ".cif"]
 
 
 def arms(a, j):

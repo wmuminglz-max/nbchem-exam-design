@@ -1,6 +1,6 @@
 """看图确认：把成品页面转成图片，每张角上印一个随机码。抄码只表示能读取该页，具体内容仍要逐页记录。任务记录里只存加盐的指纹，不存码。
 看不了图的模型运行 look --cannot，这一项记为“待人工”，由老师看，不冒充看过。"""
-import hashlib, json, os, random, re, shutil
+import hashlib, os, random, re
 import nbenv
 from .store import Stop, digest, load_json, now, write_json
 from . import evidence
@@ -135,6 +135,8 @@ def gate(task):
         return "待人工", "已核对原稿抽出的图，未查原稿分页", []
     if task["任务"] not in ("审题","配图") and not any(k=="pdf" for k,f in pages(task)):
         return "待人工", "已看单图，未核对完整成品页，请再检查 Word 分页", []
+    if task.get("识图存疑") and (task.files("图/*.png","图/*.jpg","图/*.jpeg","图/*.json") or task.get("原图")):
+        return "待人工","读码记录完整，但结构读图尚未证实。请独立核实化学图或在读图权限确实改变后复测",[]
     return "通过", f"看过 {len(V)} 张，码全部读对", []
 
 

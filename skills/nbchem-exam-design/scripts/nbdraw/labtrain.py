@@ -1,7 +1,6 @@
 """气路、加热和支承部件。各件可独立画，也可借端口连接。"""
 import math
-import numpy as np
-from .labpen import Pen, LW, TUBE
+from .labpen import Pen, TUBE
 from . import guard
 
 

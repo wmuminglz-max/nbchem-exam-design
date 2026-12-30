@@ -1,16 +1,29 @@
-# NBchem 高中化学命题 Skill
+# NBchem Skills 3.0 · 高中化学命题与审题
 
-在 **WorkBuddy、Claude Code 或 Codex** 里出题、改题、审题、组卷。用同一份题稿生成**学生卷**和**教师卷**，导出可编辑的 Word 和可打印的 PDF。教师卷包含答案、解析和逐项评分细则。
+在 **WorkBuddy、Claude Code 或 Codex** 里出题、改题、审题、组卷。从同一份题稿生成**学生卷**和**教师卷**，导出可编辑的 Word 和可打印的 PDF。教师卷包含答案、解析和逐项评分细则。
 
 **[国内下载 ZIP](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/dist/nbchem-exam-design.zip)　·　[GitHub 下载 ZIP](https://github.com/wmuminglz-max/nbchem-exam-design/releases/latest/download/nbchem-exam-design.zip)**　|　[安装图解](docs/workbuddy-guide.pdf)　·　[教师手册](docs/teacher-guide.pdf)　·　[全部下载](docs/下载清单.md)　·　[更新记录](CHANGELOG.md)
 
-三个平台共用 `nbchem-exam-design.zip`，安装时只需下载这一个文件。
+**当前版本 [v3.0.2](https://github.com/wmuminglz-max/nbchem-exam-design/releases/tag/v3.0.2)**　三个平台共用 `nbchem-exam-design.zip`。首次使用请看[三端使用指南](skills/nbchem-exam-design/references/Skills强化与优化说明.md)。配套 PDF 保留历史示例，版本提醒、教材核对与旧稿迁移以本版指南为准。
+
+## 3.0 怎么审一道题
+
+> 只审不改。先替学生做一遍，看看哪一问可以从别处直接抄到答案。请列出题号、原句、受影响的采分点和最小改法。
+
+例如，前文写了“以使易挥发的反应物冷凝回流”，后面又问“冷凝管的作用是什么”。学生可以直接摘抄。要考读图推理，可以删去前文的目的说明，保留装置图，再问蒸气冷凝后回到哪里。
+
+- **先看学生卷。** 逐问写出最短解，再核教师答案和程序提示。遮住图表重做，检查题干复述、跨问提示和表面融合等[六类问题](skills/nbchem-exam-design/references/六类命题缺陷专项审题.md)。
+- **记住改动范围。** 区分改口、追加和假设。说“只改第（6）问”时保留其他题位。说“先看计划”时先核题数、分值和范围。[查看需求示例](skills/nbchem-exam-design/references/需求理解.md)
+- **先查教材，再出练习。** 小测、作业和周练按实际使用的教材原页核对。安装包不含教材，已有原页可直接用，缺页时可以先看计划。[教材核对方法](skills/nbchem-exam-design/references/日常练习查教材.md)
+- **按任务分工。** 命题前由模型完成短测，按薄弱项分步试作。程序核算分值、检查文件并复算记录。程序通过、独立复核与教师审定分别列出，正式卷由教师决定是否采用。[完整流程](skills/nbchem-exam-design/references/verification.md)
+
+**用第 18 题看成品**　[学生卷](skills/nbchem-exam-design/evals/验收样题/第18题/成品/命题-第18题-学生版.pdf) · [教师卷](skills/nbchem-exam-design/evals/验收样题/第18题/成品/命题-第18题-教师版.pdf) · [一页审定摘要](skills/nbchem-exam-design/evals/验收样题/第18题/审定摘要.pdf) · [逐问验收单](skills/nbchem-exam-design/evals/验收样题/第18题/验收单.md) · [本版复测方法](skills/nbchem-exam-design/references/验收与复现.md)
 
 ## 可以做什么
 
 | 任务 | 交给 NBchem 的材料 | 你会拿到 |
 | --- | --- | --- |
-| 命题、改题 | 考点、教材例题、旧题或文献 | 备选方案、题目、配图、参考答案和评分细则 |
+| 命题、改题 | 考点、教材例题、旧题或文献 | 题目、配图、参考答案和评分细则，按需先看方案 |
 | 审题 | 试卷和答案 | 按题号列出条件缺失、选项歧义、图文矛盾、计算和分值问题，附修改建议 |
 | 组卷 | 年级、范围、题型、用时和总分 | 双向细目表、学生卷、教师卷，可按浙江选考卷式排版 |
 | 绘图 | 仪器名称、结构、反应路线或数据 | 试卷用图、可修改的绘图配置，按图种导出矢量图或结构文件 |
@@ -83,7 +96,7 @@
 帮我下载和安装好 https://github.com/wmuminglz-max/nbchem-exam-design，如果 GitHub 无法访问，使用 https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/dist/nbchem-exam-design.zip 并在后续自动使用 Skills。
 ```
 
-安装完成后新开会话。首次绘图或排版需要安装依赖。开工和续做时会自动检查版本，有新版时提醒，更新由你确认。
+安装完成后新开会话。首次绘图或排版需要安装依赖。3.0.2 默认关闭自动更新提醒。可以说“查一下本机的 NBchem 版本”或“开启 NBchem 自动检查”。开启后只提醒，不自动安装。升级前备份旧版，旧任务保留原目录，在新目录重建后重新验收。
 
 > 用 NBchem 给高三出一道 10 分的实验题，考查抽滤和洗涤。先给我三种设问方案。选定后画装置图，分别导出学生卷和带评分细则的教师卷。
 
@@ -108,7 +121,7 @@ python3 scripts/draw.py assets/draw-examples/apparatus-16.json -o titration.png
 
 绘图需要中文字体。Word 中的拉丁字母和数字使用 Times New Roman。PDF 优先由 LibreOffice 从 Word 导出，缺字或替换字体时请核对实排效果。
 
-在仓库根目录执行 `python3 tools/package_skill.py`，按[公开文件清单](tools/skill-files.txt)生成 ZIP 和同内容的 .skill 文件。[校验值](dist/SHA256SUMS) · [测试报告](skills/nbchem-exam-design/references/自动化测试与质量验收报告.md) · [排版标记](skills/nbchem-exam-design/references/typography.md) · [绘图说明](skills/nbchem-exam-design/references/drawing.md)
+在仓库根目录执行 `python3 tools/package_skill.py`，按[公开文件清单](tools/skill-files.txt)生成 ZIP 和同内容的 .skill 文件。[校验值](dist/SHA256SUMS) · [本版核验](skills/nbchem-exam-design/references/验收与复现.md) · [排版标记](skills/nbchem-exam-design/references/typography.md) · [绘图说明](skills/nbchem-exam-design/references/drawing.md)
 
 </details>
 

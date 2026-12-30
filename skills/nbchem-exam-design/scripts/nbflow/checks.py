@@ -1,5 +1,5 @@
 """题面、一致性、方程式、泄答、版面、撞题六类检查。每个函数返回 (应改, 请核)。"""
-import os, re, subprocess, sys, zipfile
+import os, re, subprocess, sys
 from . import text as T
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -45,7 +45,7 @@ def surface(doc, need, kind="命题"):
     """题面写法和分值。"""
     import itemcheck
     must, ask = [], []; whole = doc.src
-    if doc.leak: must.append("“参考答案”没有包在 %t{ … %t} 里，会印到学生卷上")
+    if doc.leak: must.append("参考答案、解析或档案没有包在 %t{ … %t} 里，会印到学生卷上")
     must += [f"还有没写完的地方：{x}" for x in T.holes(whole)] + T.sketch(whole)
     if len({x.no for x in doc.items})!=len(doc.items): must.append("题目编号重复，请同步重排题号、评分细则和解析")
     if not doc.items: return must + ["没有识别到题目。每题以“1．”开头，分问以“（1）”开头，各占一行"], ask
@@ -55,14 +55,14 @@ def surface(doc, need, kind="命题"):
         if it.kind == "选择":
             miss = [x for x in "ABCD" if x not in it.options]
             if miss: must.append(f"第 {it.no} 题缺少选项 {'、'.join(miss)}")
-            if not re.search(r"[（(][\s　]*[）)]|的是|正确|错误|合理", it.stem): ask.append(f"第 {it.no} 题的题干没有明确的设问")
+            if not re.search(r"[（(][\s　]*[）)]|的是|正确|错误|合理|[？?]|(?:为|是|等于|约为|有多少|分别是)\s*[：:]?\s*$", it.stem): ask.append(f"第 {it.no} 题的题干没有明确的设问")
             continue
         if not it.blanks: must.append(f"第 {it.no} 题没有空。要学生填的地方写成 [[答案]]，学生版会自动变成 ▲"); continue
         for n, t in it.parts.items():
             if not T.BLANK.search(t) and not re.search(r"画出|补画|在图|写出[^。]{0,20}路线|设计", t): must.append(f"第 {it.no} 题（{n}）没有空，也没有写明要学生画什么、设计什么")
         stu = re.sub(r"⟦\d+⟧", "▲", _edition(it.text)); rows = [r for r in doc.rows if r["no"] == it.no]
         k = "\n".join(f"{r['label']}{T.plain(r['ans'])}" for r in rows); m, a, _ = itemcheck.examine(stu + ("\n## 参考答案\n" + k if k else ""), say=lambda *_: None)
-        must += [f"第 {it.no} 题：{x}" for x in m if not x.startswith("方程式")]; ask += [f"第 {it.no} 题：{x}" for x in a]
+        must += [f"第 {it.no} 题：{x}" for x in m if not x.startswith("方程式")]; ask += [f"第 {it.no} 题：{x}" for x in a if not (need.get("配图")=="不配图" and x.startswith("没有图"))]
     m, a = zhejiang(doc, need, kind); must += m; ask += a
     return must, ask
 
@@ -84,26 +84,44 @@ def equal(a,b):
     except InvalidOperation: return False
 
 
+def _explained(why):
+    """“原稿中 A、B 均正确”可以是勘误背景，去掉套语后看是否仍有推理。"""
+    from .evidence import valid
+    body = re.sub(r"(?m)^\s*\d+[．.、]\s*", "", T.plain(why))
+    if not re.search(r"均|都|全部|核对|检查|审核|复核",body): return True
+    return valid(body,8)
+
+
 def consistent(doc):
     """题面里的空、答案表、解析、分值四处要说同一件事。"""
     must, ask = [], []
+    must.extend(getattr(doc,"key_issues",[]))
     numbers={it.no for it in doc.items}
+    for n,v in getattr(doc,"points",{}).items():
+        if n not in numbers: must.append(f"分值表出现不存在的第 {n} 题")
+        elif v<=0 or doc.item(n).score and v!=doc.item(n).score:
+            must.append(f"第 {n} 题教师答案表标 {v:g} 分，与题面 {doc.item(n).score} 分不符")
+    header=re.split(r"(?m)^\s*(?:#+\s*)?\d{1,2}\s*[．.、]",doc.stu)[0]
+    for m in re.finditer(r"(?:满分|总分|全卷共|本卷(?:共)?|本试卷共)\s*[为是:：]?\s*(\d+)\s*分(?!钟)",header):
+        if doc.total and int(m[1])!=doc.total: must.append(f"卷首写 {m[1]} 分，逐题合计 {doc.total:g} 分")
     orphan=(set(doc.letters)|{r["no"] for r in doc.rows})-numbers
     if orphan: must.append("答案表列出了不存在的题号 "+"、".join(sorted(orphan)))
     for it in doc.items:
         why = doc.why.get(it.no, ""); w = len(re.sub(r"\s|^\d+[．.、]", "", T.plain(why)))
         if not why.strip(): must.append(f"第 {it.no} 题没有解析")
-        elif re.search(r"已?(?:逐[条项一]|全部|认真)?(?:检查|核对|核实|复核|审核)(?:过|完毕|完成)?[，,]?\s*(?:均|都|全部)?(?:没有|无|未发现)(?:任何)?(?:问题|错误)|(?:均|都|全部)(?:正确|无误|符合要求)", T.plain(why)): must.append(f"第 {it.no} 题的解析写的是检查结论，不是解析。逐问写出推理过程")
+        elif not _explained(why): must.append(f"第 {it.no} 题的解析只有检查结论。逐问写出推理过程")
         elif w < (30 * max(1, len(it.parts)) if it.kind == "大题" else 40): must.append(f"第 {it.no} 题的解析只有 {w} 字，没有逐{'问' if it.kind == '大题' else '项'}说明")
         if it.kind == "选择":
             k = doc.letters.get(it.no)
             if not k: must.append(f"第 {it.no} 题没有答案。答案表写成“| 题号 | 1 | 2 |”“| 答案 | C | D |”两行"); continue
-            tells = set(re.findall(r"故?(?:本题)?(?:应|答案)?选(?:择)?\s*([A-D])(?![A-Za-z])|答案\s*(?:为|是|[:：])\s*([A-D])(?![A-Za-z])", T.plain(why))); tells = {a or b for a, b in tells}
+            if not getattr(it,"multi",False) and len(k)!=1: must.append(f"第 {it.no} 题单选却有多个答案 {k}")
+            if getattr(it,"multi",False) and not re.search("漏选|少选|不全|部分选|未选全",doc.key+it.stem+header): must.append(f"第 {it.no} 题为多选，未说明漏选如何计分")
+            tells = {T.letters(v) for v in re.findall(r"(?:故?(?:本题)?(?:应|答案)?(?<![错不漏多])选(?:择)?|答案\s*(?:为|是|[:：]))\s*([A-D](?:[\s、,，和与]*[A-D]){0,3})(?![A-Za-z])", T.plain(why))}
             if tells and tells != {k}: must.append(f"第 {it.no} 题答案表写 {k}，解析写的是 {'、'.join(sorted(tells))}")
             neg = bool(re.search(r"(?:不正确|错误|不合理|不能|不符合|不可能)[^。\n]{0,8}(?:是|有)", T.plain(it.stem)))
-            for x, v in re.findall(r"(?<![A-Za-z])([A-D])\s*(?:项|选项)?\s*[，、:：]?\s*(不正确|正确|错误|合理|不合理)(?=[。；，,;\n]|$)", T.plain(why)):
+            for x, v in re.findall(r"(?<![A-Za-z])([A-D])\s*(?:项|选项)?\s*[．.，、:：]?\s*(不正确|正确|错误|合理|不合理)(?=[。；，,;\n]|$)", T.plain(why)):
                 good = v in ("正确", "合理")
-                if (x == k) == (good if neg else not good): must.append(f"第 {it.no} 题要选{'错误' if neg else '正确'}的，答案是 {k}，解析却说 {x} {v}")
+                if (x in k) == (good if neg else not good): must.append(f"第 {it.no} 题要选{'错误' if neg else '正确'}的，答案是 {k}，解析却说 {x} {v}")
             for x in "ABCD":
                 if why.strip() and not re.search(rf"(?<![A-Za-z]){x}(?![A-Za-z])", T.plain(why)): ask.append(f"第 {it.no} 题的解析没有说到 {x} 项")
             continue
@@ -129,6 +147,10 @@ def consistent(doc):
                         if ref not in re.findall(r"见(?:答案)?图\s*(\d+)",key) or not re.search(rf"!\[(?:答案)?图\s*{ref}\]",doc.tea):
                             must.append(f"第 {it.no} 题{l}引用的答案图 {ref} 缺失或不一致")
                     continue
+                if T.multiple(b["line"]) and T.letters(b["ans"]):
+                    if T.letters(b["ans"])!=T.letters(key): must.append(f"第 {it.no} 题{l}多选正确集合与答案表不符")
+                    if not re.search("漏选|少选|不全|部分选|未选全",key+"".join(r["rule"] for r in R)+b["line"]): must.append(f"第 {it.no} 题{l}多选题缺漏选细则")
+                    continue
                 if equal(b["ans"],key) or (a and (len(B)>1 or len(R)>1) and a in k) or (len(a)>=4 and a in k and not re.fullmatch(r"[\d.+-]+",a)): continue
                 if T.width(b["ans"]) <= 14: must.append(f"第 {it.no} 题{l}：题面标记的答案是“{T.plain(b['ans'])[:24]}”，答案表写的是“{T.plain(key)[:24]}”")
                 else:
@@ -145,7 +167,7 @@ def consistent(doc):
                 if not r["ans"].strip(): must.append(f"第 {it.no} 题{l}的答案表有空白答案")
                 if r["score"] is None or r["score"]<=0: must.append(f"第 {it.no} 题{l}没有写分值"); continue
                 P = [float(x) for x in re.findall(r"(?<![给得扣\d.])\s*(\d(?:\.\d)?)\s*分", re.split(r"。|只写|只答|仅写", T.plain(r["rule"]))[0]) if float(x) < r["score"] + .01]
-                if P and abs(sum(P)-r["score"])>.01 and not re.search("各|任[答意]|每[个点项步空]", r["rule"]): must.append(f"第 {it.no} 题{l}共 {r['score']:g} 分，细则里的采分点加起来 {sum(P):g} 分")
+                if P and abs(sum(P)-r["score"])>.01 and not re.search("各|任[答意]|每[个点项步空]|漏选|少选|不全", r["rule"]): must.append(f"第 {it.no} 题{l}共 {r['score']:g} 分，细则里的采分点加起来 {sum(P):g} 分")
                 if r["score"] >= 2 and not re.search(r"\d\s*分|不给分|给分", r["rule"]): must.append(f"第 {it.no} 题{l}共 {r['score']:g} 分，细则没有写每一分给在哪里")
                 elif r["score"] >= 2 and T.width(r["ans"]) > 16 and not re.search(r"\d\s*分", r["rule"]) and not re.search(r"══|=|⇌|→", r["ans"]): must.append(f"第 {it.no} 题{l}是说理，{r['score']:g} 分，细则没有写哪几点各得几分")
                 if r["score"] % 1: must.append(f"第 {it.no} 题{l}写了 {r['score']:g} 分。选考按整分给，合并或重排采分点")
@@ -173,34 +195,23 @@ def equations(doc):
     for ln, s, ok, msg, sug in rows:
         if ok: continue
         opt = re.match(r"\s*[A-D]\s*[．.、]", L[ln - 1]) if 0 < ln <= len(L) else None
+        if opt:
+            item=next((it for it in reversed(getattr(doc,"items",[])) if it.no in doc.letters and opt[0].strip()[0] in it.options and T.norm(s) in T.norm(it.options[opt[0].strip()[0]])),None)
+            if item and re.search(r"方程式|反应式|反应的表示",item.stem):
+                neg=bool(re.search(r"错误|不正确|不合理|不符合",item.stem))
+                if (opt[0].strip()[0] in doc.letters[item.no])!=neg:
+                    must.append(f"第 {item.no} 题 {opt[0].strip()[0]} 项按答案应成立，但 {s} {msg}")
+                    continue
         (ask if opt else must).append(f"方程式 {s} {msg}" + (f"；可配平为 {sug}" if sug and "=" in sug else "") + ("。若是故意设错的选项，解析里要写明错在哪里" if opt else ""))
-    if skip: ask.append(f"有 {len(skip)} 个含缩写、未知物或特殊符号的反应式不能自动核对，请按原式逐一检查")
+    for ln,s,reason in skip:
+        ask.append(f"第{ln}行疑似反应式“{s}”无法自动核对，{reason}，请人工确认")
     return must, ask, f"可核 {len(rows)} 个，守恒 {sum(r[2] for r in rows)} 个" + (f"；另 {len(skip)} 个含有机物缩写或未知物，程序没有核" if skip else "")
 
 
-WORDS = r"参考答案|标准答案|采分点|评分细则|命题意图|命题档案|预估难度|故选\s*[A-D]|教师版|教师用"
-def leaks(doc, path):
-    """学生版 Word 里有没有露出答案：正文、批注、修订、隐藏文字、文件属性、图片名。"""
-    from readdoc import read
-    if not os.path.exists(path): return ["还没有学生版 Word"], []
-    must, ask = [], []; raw = read(path); t = T.norm(raw)
-    m = re.search(WORDS, T.plain(raw))
-    if m: must.append(f"学生版里有“{m.group()}”")
-    for it in doc.items:
-        for b in it.blanks:
-            a = T.norm(b["ans"])
-            if "[图]" in a: continue
-            if len(a) >= 10 and a in t: must.append(f"第 {it.no} 题{b['label']}的答案“{T.plain(b['ans'])[:24]}”在学生版里能直接找到")
-            elif 4 <= len(a) < 10 and not a.replace(".", "").isdigit() and a in t: ask.append(f"第 {it.no} 题{b['label']}的答案“{T.plain(b['ans'])}”也出现在题面别处，确认没有提示过头")
-    with zipfile.ZipFile(path) as z:
-        N = z.namelist(); body = z.read("word/document.xml").decode("utf-8", "replace")
-        if any(n.startswith("word/comments") for n in N): must.append("学生版带有批注")
-        if re.search(r"<w:(?:ins|del) ", body): must.append("学生版带有修订痕迹")
-        if "<w:vanish/>" in body: must.append("学生版带有隐藏文字")
-        for n in ("docProps/core.xml", "docProps/app.xml", "docProps/custom.xml"):
-            if n in N and re.search(WORDS, z.read(n).decode("utf-8", "replace")): must.append("学生版的文件属性里写着教师版或答案")
-        for m in re.finditer(r'<(?:wp:docPr|pic:cNvPr)[^>]*(?:name|descr)="([^"]*(?:答案|教师)[^"]*)"', body): must.append(f"学生版图片的名称是“{m.group(1)}”，提示了答案版本"); break
-    return must, ask
+def leaks(doc,path):
+    """独立复查单个 Word 或 PDF。交付时由 student.inspect_task 同查两个版本。"""
+    from .student import inspect
+    return inspect(path,doc)
 
 
 def layout(paper, pdf=None, total=None):

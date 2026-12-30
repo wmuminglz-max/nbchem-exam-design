@@ -21,7 +21,7 @@
         [[答案]] 学生版变成 ▲ 空，教师版显示答案；[[答案||20]] 学生版留 20 字宽的横线
         %t 内容（一行）或 %t{ 到 %t}（多行）只进教师版；%s 内容 或 %s{ 到 %s} 只进学生版；%space 5 学生版留 5 行空白
         文件名含“教师”“答案”“teacher”的输出教师版，其余一律学生版；也可用 --edition student|teacher 指定"""
-import argparse, base64, html, os, re, shutil, struct, subprocess, sys, tempfile
+import argparse, base64, io, html, os, re, shutil, struct, subprocess, sys, tempfile
 from pathlib import Path
 import nbenv, stamp
 from nbflow import option_equations as oe
@@ -158,6 +158,7 @@ def width(s):
 def edition(src, teacher):
     """从同一份源文件取出学生版或教师版。"""
     out, only = [], None
+    before_paper=True
     for l in src.split("\n"):
         s = l.strip()
         if s in ("%t{", "%s{"): only = s[1]; continue
@@ -165,6 +166,11 @@ def edition(src, teacher):
         m = re.match(r"%([ts])\s+(.*)$", s); who = only or (m and m.group(1))
         if who and (who == "t") != teacher: continue
         if m: l = m.group(2)
+        if not teacher and before_paper:
+            # 历史底稿偶有整行自动开工卡。只在卷首识别完整模板，教师版和源稿原样保留。
+            if not who and re.fullmatch(r"按这些设定开工[：:].{5,}没说的按默认[：:][^\n]*",s) and not re.search(r"!\[|\[\[|(?:^|[。；])\s*\d+[．、]",s):
+                continue
+            if re.match(r"(?:#+\s*)?(?:第\s*\d+\s*题|\d+[．.、])",s): before_paper=False
         if teacher and re.match(r"%space\s", s): continue
         def f(m):
             a, n = m.group(1), m.group(2)
@@ -195,7 +201,7 @@ def parse(L, W):
         if s[0] == "|" and i + 1 < len(L) and re.match(r"^\s*\|[\s:|-]+\|\s*$", L[i + 1]):
             R = []
             while i < len(L) and L[i].lstrip().startswith("|"): R.append(cells(L[i])); i += 1
-            R.pop(1); B.append(dict(t="table", rows=R[1:] if not any(R[0]) else R)); continue
+            R.pop(1); B.append(dict(t="table", rows=R[1:] if not any(R[0]) else R, header=any(R[0]))); continue
         O = [OPT.match(L[i + k]) if i + k < len(L) else None for k in range(4)]; n = 4 if all(O) and [m.group(1) for m in O] == list("ABCD") else 3 if all(O[:3]) and [m.group(1) for m in O[:3]] == list("ABC") else 0
         if n:
             ws = [width(m.group(2)) + 1.3 for m in O[:n]]; A = W - hang; pics = sum("![" in m.group(2) for m in O[:n]); c = 1 if 0 < pics < n else n if max(ws) <= A / n - .5 else 2 if n == 4 and max(ws) <= A / 2 - .5 else 1
@@ -232,7 +238,27 @@ def parse(L, W):
             at = max(max(width(b["a"]) for b in G) + 1, min(23.5, W - G[0]["ind"] - sum(cw)))
             for b in G: b["at"], b["cw"] = at, cw
         k = max(j, k + 1)
+    if B and B[0].get("t")=="title" and B[0].get("s")=="审题单":
+        _group_reviews(B, W)
     return B, hang
+
+
+def _group_reviews(blocks, line_width):
+    """审题单的短意见在 Word 与浏览器尽量同页，长意见仍可按段拆开。"""
+    labels=("原文：","问题：","改为：","依据：")
+    for i,b in enumerate(blocks):
+        if b["t"]!="p" or not re.fullmatch(r"<b>\d+．.+（(?:必改|建议)）</b>",b["s"]): continue
+        group=blocks[i:i+5]
+        if len(group)!=5 or any(q["t"]!="p" or not q["s"].startswith(k) for q,k in zip(group[1:],labels)): continue
+        # 若单条预计占到约半页，则只要求标题跟住引文。大段引文可以跨页。
+        heights=[1+int(width(q["s"])/max(1,line_width-q["ind"]-2)) for q in group]
+        end=4 if sum(heights)<=13 else 1
+        if heights[1]<=5:
+            group[0]["review_open"]=True
+            group[end]["review_close"]=True
+        for n,q in enumerate(group):
+            if n<end: q["review_link"]=True
+            if heights[n]<=5: q["review_keep"]=True
 
 
 def find(f, base):
@@ -285,6 +311,33 @@ def tall(x):
     return "tall" if re.search(r'class="up">(?!</span>)', x) else ""
 
 
+def _section(block,prior):
+    if block["t"] not in ("title","part","big"): return prior
+    title=block.get("a",block.get("s","")).strip()
+    if title.startswith(("命题档案","命题说明")): return "archive"
+    if re.match(r"(?:参考)?答案[及与](?:解析|核算|详解)|(?:试题|逐题|逐项)?解析",title): return "explanation"
+    return ""
+
+
+def _link(block,following):
+    """只将相关的两块相连，不把几道题串成一次分页。"""
+    if not following or following["t"] in ("page","title","part","big") or following.get("q"): return False
+    if block.get("review_link"): return True
+    if block["t"]=="figs": return following["t"]=="opts"
+    if block["t"]!="p": return False
+    if following["t"] in ("figs","table","side","opts"): return True
+    return bool(re.search(r"(?:如下|见下图|请回答|回答下列问题|逐项分析|分析如下)[：:]?$",block["s"]))
+
+
+def _table_lines(rows,widths,size):
+    """超出半页的表格允许在行间分页。列宽扣除左右留白，图文行宁可高估。"""
+    from math import ceil
+    def lines(c,w):
+        if "![" in c: return 10
+        return sum(max(1,ceil(width(x)*size/max(size,w-12))) for x in c.split("<br>"))
+    return sum(max((lines(c,w) for c,w in zip(row,widths)),default=1) for row in rows)
+
+
 class Html:
     def __init__(s, st, base, footer): s.st, s.base, s.footer = st, base, footer; s.W = 595.3 - 2 * st["lr"]; s.z = st["size"]
 
@@ -297,7 +350,11 @@ class Html:
                 stream.seek(16)
                 w, h = struct.unpack(">II", stream.read(8))
             if w: extra = f";padding-top:{(1-2*axis)*cm*h/w:.4f}cm"
-        with open(f, "rb") as stream: encoded = base64.b64encode(stream.read()).decode()
+        if TEACHER is None:
+            encoded=base64.b64encode(stamp.student_file(f)).decode()
+            mt="png"
+        else:
+            with open(f,"rb") as stream: encoded=base64.b64encode(stream.read()).decode()
         return f'<img class="{cls}" style="width:{cm:.2f}cm{extra}" src="data:image/{mt};base64,{encoded}">'
 
     def rich(s, t, st0=None):
@@ -339,21 +396,31 @@ class Html:
 
     def blocks(s, B, W):
         o = []; z = s.z
-        for b in B:
+        section=""
+        for index,b in enumerate(B):
             t = b["t"]
-            if t == "p": x = s.inline_reaction(b["s"], stem=True); o.append(f'<p class="{tall(x)}" style="margin-left:{b["ind"]}em;text-indent:{b["first"]}em">{x}</p>')
+            section=_section(b,section)
+            link="linked" if _link(b,B[index+1] if index+1<len(B) else None) else ""
+            if b.get("review_open"): o.append('<div class="review-entry" style="break-inside:avoid">')
+            if t == "p": x = s.inline_reaction(b["s"], stem=True); o.append(f'<p class="{tall(x)} {link} {section}" style="margin-left:{b["ind"]}em;text-indent:{b["first"]}em">{x}</p>')
             elif t == "opts":
                 c = b["cols"]; o.append(f'<div class="op" style="margin-left:{b["ind"]}em;grid-template-columns:repeat({c},1fr)">' + "".join(f'<div>{s.inline_reaction(x)}</div>' for x in b["items"]) + "</div>")
             elif t == "eqn": x = s.rich(b["a"]); o.append(f'<p class="eqn {tall(x)}" style="margin-left:{b["ind"]}em"><span style="min-width:{b.get("at", 0):.2f}em">{x}</span>' + "".join(f'<span style="min-width:{w:.2f}em;white-space:nowrap">{s.rich(x)}</span>' for x, w in zip(b["b"], b.get("cw", []))) + "</p>")
-            elif t == "figs": o.append('<div class="figs">' + "".join(f'<figure>{s.img(g, W / 28.35 / len(b["imgs"]) - .2)}' + (f"<figcaption>{s.rich(g[0])}</figcaption>" if g[0] else "") + "</figure>" for g in b["imgs"]) + "</div>")
+            elif t == "figs": o.append(f'<div class="figs {link}">' + "".join(f'<figure>{s.img(g, W / 28.35 / len(b["imgs"]) - .2)}' + (f"<figcaption>{s.rich(g[0])}</figcaption>" if g[0] else "") + "</figure>" for g in b["imgs"]) + "</div>")
             elif t == "side": g = b["img"]; o.append(f'<div class="side"><div class="sb">{s.blocks(b["body"], W - b["w"] * 28.35)}</div><figure>{s.img((g[0], g[1], str(b["w"])))}' + (f"<figcaption>{s.rich(g[0])}</figcaption>" if g[0] else "") + "</figure></div>")
-            elif t == "table": o.append("<table>" + "".join("<tr>" + "".join(f'<td class="{"l" if a and j in longcols(b["rows"]) else ""}{" nw" if width(c) <= 4 else ""}">{s.rich(c)}</td>' for j, c in enumerate(r)) + "</tr>" for a, r in enumerate(b["rows"])) + "</table>")
+            elif t == "table":
+                rows=b["rows"]
+                left=longcols(rows)
+                rendered=["<tr>"+"".join(f'<td class="{"l" if a and j in left else ""}{" nw" if width(c)<=4 else ""}">{s.rich(c)}</td>' for j,c in enumerate(r))+"</tr>" for a,r in enumerate(rows)]
+                heading="<thead>"+rendered.pop(0)+"</thead>" if rendered and b.get("header",True) else ""
+                o.append("<table>"+heading+"<tbody>"+"".join(rendered)+"</tbody></table>")
             elif t == "title": o.append(f'<h1 class="t">{s.rich(b["s"])}</h1>')
             elif t == "part": o.append(f'<h2 class="part">{s.rich(b["s"])}</h2>')
             elif t == "big": o.append(f'<p class="big"><span class="h">{s.rich(b["a"])}</span><span class="k">{s.rich(b["b"])}</span></p>')
             elif t == "space": o.append(f'<div style="height:{b["n"] * s.st["pitch"]}pt;break-before:avoid;break-inside:avoid"></div>')
             elif t == "page": o.append('<div style="break-after:page"></div>')
             elif t == "head": k, x = b["k"], b["s"]; o.append({"secret": f'<p class="h" style="font-size:12pt;margin-bottom:2pt">{x}</p>', "title": f'<h1 class="tt">{s.rich(x)}</h1>', "subject": f'<h1 class="sj">{("　　" if len(x) < 4 else "").join(x)}</h1>', "id": '<p style="margin-left:1em">姓名<u class="ln" style="width:7em"></u><span style="display:inline-block;width:12em"></span>准考证号<u class="ln" style="width:15.5em"></u></p>', "intro": f'<p style="margin-left:1em;margin-bottom:11pt;line-height:16pt">{s.rich(x)}</p>', "notice": f'<p class="h" style="font-size:10.5pt">{x}</p>', "note": f'<p class="k" style="text-indent:2em">{s.rich(x)}</p>', "mass": '<p style="text-indent:2em;text-align:left">' + s.rich(f"<k>{str(b['n']) + '.' if b.get('n', 0) > 1 else ''}可能用到的相对原子质量：</k>") + "　".join(f'<span style="white-space:nowrap">{html.escape(y)}</span>' for y in re.split(r"\s{2,}|　+", x)) + "</p>"}.get(k, ""))
+            if b.get("review_close"): o.append('</div>')
         return "\n".join(o)
 
     def page(s, B):
@@ -365,7 +432,9 @@ class Html:
 @font-face{{font-family:SymK;src:local("Kaiti SC"),local("STKaiti"),local("KaiTi");unicode-range:U+2014,U+2018-201D,U+2026}}
 @page{{size:A4;margin:{st["top"]}pt {st["lr"]}pt {st["bottom"]}pt;@bottom-center{{content:"{s.footer}　　第 " counter(page) " 页（共 " counter(pages) " 页）";font:{z}pt "Times New Roman","Songti SC",SimSun;vertical-align:top;padding-top:10pt}}}}
 *{{box-sizing:border-box}}body{{margin:0;font:{z}pt/{p}pt Sym,"Times New Roman","Songti SC","STSong",SimSun,"Noto Serif CJK SC";text-align:justify;text-autospace:normal;font-variant-ligatures:none;line-break:strict}}
-p{{margin:0;orphans:2;widows:2}}sub,sup{{font-size:.66em;line-height:0;font-style:normal}}sub{{vertical-align:-.22em}}sup{{vertical-align:.42em}}
+p{{margin:0;orphans:2;widows:2}}.linked{{break-after:avoid}}.op>div{{break-inside:avoid}}thead{{display:table-header-group}}thead tr{{break-after:avoid}}
+p.archive{{line-height:1.4;break-inside:avoid;margin-left:0!important}}p.explanation{{line-height:1.65}}p.archive.tall,p.explanation.tall{{line-height:2}}
+sub,sup{{font-size:.66em;line-height:0;font-style:normal}}sub{{vertical-align:-.22em}}sup{{vertical-align:.42em}}
 .scripts{{display:inline-grid;vertical-align:-.16em;line-height:0;text-align:left;text-indent:0;white-space:nowrap}}
 .scripts>sub,.scripts>sup{{grid-area:1/1;justify-self:start;vertical-align:baseline;line-height:0}}
 .scripts>sub{{margin:.25em 0 -.25em}}.scripts>sup{{margin:-.56em 0 .56em}}
@@ -399,11 +468,29 @@ def browser():
 
 def to_pdf(doc, out):
     b = browser()
-    if not b: h = os.path.splitext(out)[0] + ".html"; open(h, "w", encoding="utf-8").write(doc); print(f"未找到 Chrome/Edge，已改为生成 {h}，请用浏览器打开后打印为 PDF（边距选“默认”，关闭页眉页脚）"); return
-    with tempfile.TemporaryDirectory() as d:
-        h = os.path.join(d, "p.html"); open(h, "w", encoding="utf-8").write(doc)
-        r = subprocess.run([b, "--headless=new", "--disable-gpu", "--no-first-run", "--no-pdf-header-footer", f"--user-data-dir={d}/u", f"--print-to-pdf={os.path.abspath(out)}", Path(h).resolve().as_uri()], capture_output=True, text=True, timeout=120)
-    print(f"已生成 {out}") if os.path.exists(out) else sys.exit("PDF 生成失败：" + r.stderr[-400:])
+    if not b:
+        h = os.path.splitext(out)[0] + ".html"
+        with open(h, "w", encoding="utf-8") as stream:
+            stream.write(doc)
+        print(f"未找到 Chrome/Edge，已改为生成 {h}，请用浏览器打开后打印为 PDF（边距选“默认”，关闭页眉页脚）")
+        return
+    # 浏览器只写临时文件。失败时既不误认旧 PDF 已成功，也不覆盖用户此前的完整成品。
+    target=Path(out).absolute()
+    with tempfile.TemporaryDirectory(dir=str(target.parent)) as d:
+        h=Path(d)/"p.html"
+        h.write_text(doc,encoding="utf-8")
+        result=Path(d)/"check.pdf"
+        args=[b, "--headless=new", "--disable-gpu", "--disable-background-networking", "--disable-sync",
+              "--no-first-run", "--no-pdf-header-footer", f"--user-data-dir={d}/u", f"--print-to-pdf={result}", h.resolve().as_uri()]
+        try: r=subprocess.run(args,capture_output=True,text=True,errors="replace",timeout=120)
+        except subprocess.TimeoutExpired: sys.exit("浏览器导出 PDF 超过 120 秒，请检查进程和临时目录，或使用本机 LibreOffice。原文件未替换。")
+        except OSError as exc: sys.exit(f"无法启动 PDF 导出程序 {Path(b).name}，{exc}。原文件未替换。")
+        blob=result.read_bytes() if result.is_file() else b""
+        if r.returncode or not blob.startswith(b"%PDF-") or b"%%EOF" not in blob[-2048:]:
+            hint=(r.stderr or r.stdout or "").strip()[-400:] or "未获得完整 PDF，请检查浏览器权限及本机导出环境"
+            sys.exit(f"PDF 生成失败，{Path(b).name} 返回 {r.returncode}。{hint}。原文件未替换。")
+        result.replace(target)
+    print(f"已生成 {out}")
 
 
 # ---------------------------------------------------------------- Word
@@ -632,7 +719,11 @@ def to_docx(B, out, st, base, footer, fit_cache=None):
                 pf.line_spacing = Pt(max((pf.line_spacing or Pt(0)).pt, height))
 
     def pic(p, g, maxcm, in_text=False):
-        f = find(g[1], base); r = p.add_run(); pc = r.add_picture(f, width=Cm(float(g[2]))) if g[2] else r.add_picture(f)
+        f=find(g[1],base)
+        # 流对象让 Word 使用中性内部文件名，不把答案、结构或本地路径写成替代文字。
+        data=io.BytesIO(stamp.student_file(f)) if TEACHER is None else f
+        r=p.add_run()
+        pc=r.add_picture(data,width=Cm(float(g[2]))) if g[2] else r.add_picture(data)
         if pc.width > Cm(maxcm): k = Cm(maxcm) / pc.width; pc.width = int(pc.width * k); pc.height = int(pc.height * k)
         if in_text and pc.height:
             h = pc.height.pt
@@ -750,8 +841,12 @@ def to_docx(B, out, st, base, footer, fit_cache=None):
                 p.paragraph_format.page_break_before = True
                 new_page = False
             return p
+        section=""
         for n, b in enumerate(B):
             t = b["t"]
+            section=_section(b,section)
+            following=B[n+1] if n+1<len(B) else None
+            link=_link(b,following)
             if t == "page":
                 # 分页附在下一段，不让一个空的分页段落被挤到新页。表格前保留极小的分页段。
                 if n + 1 < len(B):
@@ -772,10 +867,33 @@ def to_docx(B, out, st, base, footer, fit_cache=None):
                 p.paragraph_format.left_indent = Pt(b["ind"] * z)
                 p.paragraph_format.first_line_indent = Pt(b["first"] * z)
                 inline_reaction(p, b["s"], W, W - (b["ind"] + b["first"]) * z, stem=True)
+                pf=p.paragraph_format
+                pf.widow_control=True
+                if b.get("review_keep"): pf.keep_together=True
+                if link:
+                    pf.keep_with_next=True
+                    if width(b["s"])<=W/z*4: pf.keep_together=True
+                if section and not IMG.search(b["s"]) and not oe.reaction(b["s"]) and "<em>" not in b["s"]:
+                    if section=="archive" and not b.get("q") and b.get("first")==0:
+                        pf.left_indent=Pt(0)
+                    complex_line=bool(re.search(r"ce\{|\^|_\{|[↑↓]|<sup|<sub|▲",b["s"]))
+                    # 末尾保留一小组完整的命题档案，化学排式仍按实际内容增高。
+                    if section=="archive":
+                        if width(b["s"])<W/z*7: pf.keep_together=True
+                        tail=B[n:]
+                        if 1<len(tail)<=4 and all(q["t"]=="p" for q in tail) and sum(width(q["s"]) for q in tail)<W/z*13:
+                            pf.keep_with_next=True
+                    pf.line_spacing=Pt(z*((1.5 if complex_line else 1.4) if section=="archive" else 1.65))
+                    pf.line_spacing_rule=LS.AT_LEAST if complex_line else LS.EXACTLY
             elif t == "opts":
                 c = b["cols"]; A = W - b["ind"] * z
-                for k in range(0, len(b["items"]), c):
+                total=len(b["items"])
+                compact=not any("![" in x for x in b["items"]) and sum(width(x) for x in b["items"]) < 3*A/z and (not n or B[n-1]["t"]!="figs")
+                for k in range(0, total, c):
                     p = para(AL.LEFT); pf = p.paragraph_format; pf.left_indent = Pt((b["ind"] + (0 if c > 1 else 1.25)) * z); pf.first_line_indent = Pt(0 if c > 1 else -1.25 * z); [pf.tab_stops.add_tab_stop(Pt(b["ind"] * z + A / c * (j + 1))) for j in range(c - 1)]
+                    pf.keep_together=True
+                    if k+c<total and (compact or k==0 or k+2*c==total):
+                        pf.keep_with_next=True
                     for j, x in enumerate(b["items"][k:k + c]):
                         if j: p.add_run("\t")
                         if c == 1: inline_reaction(p, x, W, A)
@@ -787,10 +905,18 @@ def to_docx(B, out, st, base, footer, fit_cache=None):
                 g = b["imgs"]; mx = W / 28.35 / len(g) - .3
                 if len(g) == 1:
                     p = loose(para(AL.CENTER)); pic(p, g[0], mx)
-                    if g[0][0]: p.paragraph_format.keep_with_next = True; cap(para(), g[0][0])
+                    if g[0][0]:
+                        p.paragraph_format.keep_with_next=True
+                        p=para()
+                        cap(p,g[0][0])
+                    if link: p.paragraph_format.keep_with_next=True
                 else:
                     T = table(box, 2, len(g), W)
                     for k, x in enumerate(g): p = loose(T.cell(0, k).paragraphs[0]); p.alignment = AL.CENTER; T.cell(0, k).vertical_alignment = VA.BOTTOM; pic(p, x, mx); cap(T.cell(1, k).paragraphs[0], x[0])
+                    for row_index,tr in enumerate(T.rows):
+                        tr._tr.get_or_add_trPr().append(el("cantSplit"))
+                        for cell in tr.cells:
+                            cell.paragraphs[0].paragraph_format.keep_with_next=(row_index==0 or link)
             elif t == "side":
                 w = b["w"] * 28.35; T = table(box, 1, 2, W)
                 # 侧图、图题及对应选项成组放置，避免图题独占下一页。
@@ -807,14 +933,18 @@ def to_docx(B, out, st, base, footer, fit_cache=None):
                     T.columns[c].width = Pt(w[c])
                     for q in T.columns[c].cells: q.width = Pt(w[c])
                 long = longcols(R)
+                together=_table_lines(R,w,z)<=17
                 for a, r in enumerate(R):
-                    if any(oe.reaction(x) for x in r):
-                        T.rows[a]._tr.get_or_add_trPr().append(el("cantSplit"))
+                    pr=T.rows[a]._tr.get_or_add_trPr()
+                    if _table_lines([r],w,z)*max(16,z*1.6)<620: pr.append(el("cantSplit"))
+                    if a==0 and b.get("header",True): pr.append(el("tblHeader"))
                     for c in range(n):
                         x = r[c] if c < len(r) else ""
                         q = T.cell(a, c)
                         q.vertical_alignment = VA.CENTER
                         p = q.paragraphs[0]
+                        if a+1<len(R) and (together or a==0 or a==len(R)-2):
+                            p.paragraph_format.keep_with_next=True
                         p.paragraph_format.line_spacing_rule = LS.AT_LEAST
                         paired = any(k == "pair" for k, _, _ in layout_tokens(x))
                         p.paragraph_format.line_spacing = Pt(max(pitch, 18) if paired else 16)
@@ -846,17 +976,23 @@ def to_docx(B, out, st, base, footer, fit_cache=None):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); ap.add_argument("src"); ap.add_argument("-o", "--out", nargs="+", required=True); ap.add_argument("--style", choices=list(STYLES), default="zhejiang"); ap.add_argument("--footer", default="化学试题"); ap.add_argument("--edition", choices=["student", "teacher"]); a = ap.parse_args()
-    st = STYLES[a.style]; base = os.path.dirname(os.path.abspath(a.src)); src = open(a.src, encoding="utf-8").read()
+    st = STYLES[a.style]
+    base = os.path.dirname(os.path.abspath(a.src))
+    with open(a.src, encoding="utf-8") as stream:
+        src = stream.read()
     two = bool(re.search(r"(?m)^\s*%[ts](?:\{|\s)|\[\[.+?\]\]", src))
     fit_cache = {}
     for o in a.out:
         t = a.edition == "teacher" if a.edition else bool(re.search(r"教师|答案|teacher", os.path.basename(o), re.I)); foot = a.footer + ("" if not two or re.search(r"[学教][生师]版", a.footer) else "　教师版" if t else "　学生版")
-        global TEACHER; TEACHER = True if t or not two and not a.edition else None          # None：学生版，不许出现教师版的图
+        global TEACHER; TEACHER = True if t or not two and not a.edition and not re.search("学生|student",os.path.basename(o),re.I) else None          # None：学生版，不许出现教师版的图
         B, _ = parse((edition(src, t) if two else src).split("\n"), (595.3 - 2 * st["lr"]) / st["size"])
         if two: print("教师版（含答案）：" if t else "学生版（不含答案）：", end="")
         if o.lower().endswith(".pdf"): to_pdf(Html(st, base, foot).page(B), o)
         elif o.lower().endswith(".docx"): to_docx(B, o, st, base, foot, fit_cache)
-        elif o.lower().endswith(".html"): open(o, "w", encoding="utf-8").write(Html(st, base, foot).page(B)); print(f"已生成 {o}")
+        elif o.lower().endswith(".html"):
+            with open(o, "w", encoding="utf-8") as stream:
+                stream.write(Html(st, base, foot).page(B))
+            print(f"已生成 {o}")
         else: sys.exit(f"不支持的输出格式：{o}")
 
 

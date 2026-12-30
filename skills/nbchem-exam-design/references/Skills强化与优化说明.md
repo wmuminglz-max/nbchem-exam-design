@@ -1,4 +1,6 @@
-# NBchem 2.2 使用指南
+# NBchem 3.0.2 本地使用指南
+
+教师直接说要求。模型整理[需求与题位](需求理解.md)，查论文或用研究材料命题时先[核对来源](context-literature.md)。日常练习交教师选用，正式卷另等教师审定。模型答短测并核验逐问，不要求教师操作脚本。先看[一页教师摘要](../evals/验收样题/第18题/审定摘要.pdf)、[选案和签发](verification.md)或[本版验收与复现](验收与复现.md)。
 
 **一个 ZIP，适用 WorkBuddy、Claude Code 和 Codex。** 三端用同一份命题规则、绘图工具和检查程序。换平台时，带上整个任务文件夹即可续做。学生只能收到文件名含“学生版”的成品。
 
@@ -8,11 +10,15 @@
 | 为什么不再用名称框画有机物 | [截图原题的结构路线示范](../evals/验收样题/原题结构示范/原题路线结构示范.pdf) |
 | 学生哪些位置留空，教师怎样给分 | [学生卷 PDF](../evals/验收样题/第18题/成品/命题-第18题-学生版.pdf) · [教师卷 PDF](../evals/验收样题/第18题/成品/命题-第18题-教师版.pdf) |
 | 想改成自己的练习 | [学生卷 Word](../evals/验收样题/第18题/成品/命题-第18题-学生版.docx) · [教师卷 Word](../evals/验收样题/第18题/成品/命题-第18题-教师版.docx) · [题稿](../evals/验收样题/第18题/试题.md) |
-| 想查这次实际做了什么 | [逐项验收单](../evals/验收样题/第18题/验收单.md) · [测试报告](自动化测试与质量验收报告.md) · [模型适配说明](模型能力适配机制说明.md) |
+| 想查这次实际做了什么 | [逐项验收单](../evals/验收样题/第18题/验收单.md) · [上版测试存档](自动化测试与质量验收报告.md) · [模型适配说明](模型能力适配机制说明.md) |
+
+第一次使用请先看[需求理解](需求理解.md)与[命题质量复核](命题质量复核.md)。例如“第1—5题单选，第6—8题填空”应为 5 道单选、3 道填空。融合题要看每个指定模块撤去后还存在哪些候选。只读预检可运行 `python3 scripts/nb.py diagnose --file 学生卷.docx`。
 
 ## 1　安装一次
 
-把 `nbchem-exam-design.zip` 解压到普通文件夹。进入解压出的 `nbchem-exam-design`，确认本层能看到 `SKILL.md`、`scripts`、`references`。下文命令均从这一层运行。建议用 Python 3.10 或以上版本，Windows 可把 `python3` 改为 `python`。
+把本地安装包解压到普通文件夹。进入解压出的 `nbchem-exam-design`，确认本层能看到 `SKILL.md`、`scripts`、`references`。下文命令均从这一层运行。建议用 Python 3.10 或以上版本，Windows 可把 `python3` 改为 `python`。
+
+当前发布版本为 **3.0.2**。运行 `python3 scripts/nb.py --version` 应显示 `NBchem 3.0.2`。旧版任务保留原目录，运行 `python3 scripts/nb.py rebuild --dir 原目录 --to 新目录` 重建后重新核图与验收。
 
 先预览三端的位置，不会写入。
 
@@ -37,13 +43,13 @@ python3 scripts/install.py --apply --backup-existing
 | Claude Code | `~/.claude/skills/nbchem-exam-design` | 完整复制同名目录，或按项目放入 `.claude/skills/`，可用 `/nbchem-exam-design` 调用。[官方说明](https://code.claude.com/docs/en/skills) |
 | Codex | `~/.agents/skills/nbchem-exam-design` | 完整复制到用户或项目的 `.agents/skills/` 下，可用 `$nbchem-exam-design` 调用。[官方说明](https://developers.openai.com/codex/skills/) |
 
-**装好以后第一次用，模型会先装库。** SKILL.md 把 `python3 scripts/setup_env.py` 列为开工第一步：缺什么装什么，自动选最快的镜像，当前 Python 不让装时改装到 `~/.nbchem/libs`，都齐了几秒结束。WorkBuddy 自带的 Python 没有这些库，第一次会多等一两分钟。也可以自己先在终端运行这一条。
+**第一次使用。** 先检查依赖。装齐后运行 `python3 scripts/setup_env.py` 即可试画。离线环境设置 `NBCHEM_OFFLINE=1`，或加 `--check` 只检查。允许联网和安装时脚本可以补齐缺少的库。
 
 `~` 表示当前用户主目录。WorkBuddy 的本地路径取自本机已有安装。三端共用安装包不代表某个客户端会替其他客户端注册技能。需要一次装三端时，用上面的安装命令。本包用于本地使用，未走 [WorkBuddy 市场发布](https://open.workbuddy.cn/docs/skill) 审核。
 
 ### 使用时检查更新
 
-从 2.1.5 起，使用 NBchem 时会查一次新版。有更新就给出两个带版本号的下载地址。老师可以先做完手头的试卷，想升级时再把新 ZIP 拖给助手，请它备份后安装。已经生成的文件保持原样，旧题要使用新版排版请重新导出。
+本版默认不进行自动版本查询。主动打开自动提醒后，使用 NBchem 时会按缓存检查公开正式版。有更新就给出两个带版本号的下载地址。老师可以先做完手头的试卷，想升级时再把新 ZIP 拖给助手，请它备份后安装。已经生成的文件保持原样，旧题要使用新版排版请重新导出。
 
 | 对助手说 | 实际动作 |
 |---|---|
@@ -52,11 +58,11 @@ python3 scripts/install.py --apply --backup-existing
 | 关闭 NBchem 自动检查 | `python3 scripts/nb.py update --off`，仍可手动查 |
 | 重新开启 NBchem 自动检查 | `python3 scripts/nb.py update --on` |
 
-同一用户、同一本地版本共用一次检查结果。普通 `setup_env.py` 以及命令行 `nb.py start`、`nb.py next` 触发检查。核对成功后 24 小时内不重复检查。网络异常时静默继续，一小时后再用才重试。没有定时任务。仅打开聊天窗口、读取文档、运行 `setup_env.py --check`、`audit`、`ask` 或查看版本号都不会触发更新检查。
+开启自动提醒后，同一用户、同一本地版本共用一次检查结果。普通 `setup_env.py` 以及命令行 `nb.py start`、`nb.py next` 触发检查。核对成功后 24 小时内不重复检查。网络异常时静默继续，一小时后再用才重试。没有定时任务。仅打开聊天窗口、读取文档、运行 `setup_env.py --check`、`audit`、`ask` 或查看版本号都不会触发更新检查。
 
 检查先看 [GitHub 正式版](https://github.com/wmuminglz-max/nbchem-exam-design/releases/latest)。主站较慢时会查 [GitHub 发布接口](https://docs.github.com/en/rest/releases/releases#get-the-latest-release) 和国内镜像。国内版本记录须与固定标签下的校验清单相符。仅镜像相同或落后时，程序保留当前版本，不宣称已核实最新正式版。检查只请求公开信息，不发送试题、附件、路径、密钥、模型或当前版本，不执行返回内容。检查器不会下载、安装或替换 ZIP。
 
-偏好和缓存位于 `~/.nbchem/updates/`，可随 `NBCHEM_HOME` 改位置。设置 `NBCHEM_UPDATE_CHECK=0` 或 `NBCHEM_OFFLINE=1` 禁止版本查询，包括手动查询。这两个设置仅约束更新检查，不控制另行请求的联网检索或依赖安装。查询命令可加 `--json`，返回 `new`、`current`、`unconfirmed`、`unknown` 或 `off`。
+偏好和缓存位于 `~/.nbchem/updates/`，可随 `NBCHEM_HOME` 改位置。设置 `NBCHEM_UPDATE_CHECK=0` 或 `NBCHEM_OFFLINE=1` 禁止版本查询，包括手动查询。本版离线标记还会阻止依赖安装。仅关闭版本检查并不控制其他联网功能。查询命令可加 `--json`，返回 `new`、`current`、`unconfirmed`、`unknown` 或 `off`。
 
 ## 2　可以直接发给模型的提示词
 
@@ -81,8 +87,8 @@ python3 scripts/install.py --apply --backup-existing
 | 为缩短路线偷偷换原料 | 改题需核对原料、目标、原分值和已知的使用位置。仅图示时保留人工确认 | 确认原条件下主案单独成立 |
 | 将最后生成某个基团直接算作保护 | 复核要求说清原基团、干扰、临时形式和恢复 | 追踪同一位置的基团，检查恢复时是否伤及其他键 |
 | 只写“已经检查” | 分开保存试做、看图和有原句的复核记录。交付后可只读复算 | 看空号判据、逐页观察及未确认事项 |
-| 需求没问清就动手 | 年级、进度、范围等必问项缺了，一次问完再动手，最多 4 问，每问带选项。大题、专题、组卷的三个方案先发给老师挑，设计卡“选定”一栏记下是老师选定、老师让模型定，还是无人可问 | 看命题档案开头的需求卡和设计卡的“选定” |
-| 缺库时用字符画、手写示意图凑数 | 开工第一步装库，缺库时程序直接给出装库命令，不再只做检查 | 看验收单里的运行环境和图片来源戳 |
+| 需求没问清就动手 | 缺关键项一次问清。已委托直接执行，只有明确要求才把三案和卷头交教师确认 | 看命题档案开头的需求卡和设计卡的“选定” |
+| 缺库时用字符画、手写示意图凑数 | 开工第一步装库，缺库时程序直接给出装库命令，不再只做检查 | 看教师母图的来源戳和学生嵌图核验结果 |
 | 中途模型变了，重新开始或漏改 | 任务和证据存入本地文件。接手后提示当前步骤，已失效的结论需要更新 | 完整迁移任务目录，不要只拷一份 Word |
 
 ### 为什么保留甲苯、乙醇和原目标物
@@ -104,6 +110,6 @@ python3 scripts/nb.py audit --dir "evals/验收样题/第18题"
 
 第一行查看当前环境。第二行用自带的完整样题核对验收文件。看到“验收单、文件和复算记录一致”且返回 0，表示这份样题复算一致。直接在下载目录运行时可能显示“通用”，装好后从各端的安装目录调用才有专用路径线索。
 
-完整绘图和 Word 依赖 NumPy、Matplotlib、Pillow、RDKit、python-docx。整页 PDF 核对使用 PyMuPDF，读成绩表另用 openpyxl。PDF 优先用 LibreOffice，也可由 Chrome 或 Edge 另排。浏览器另排时还要核对 Word 分页。这些库由模型开工第一步运行 `scripts/setup_env.py` 自动装上，缺什么装什么，装好显示“可以开工”。`install.py` 只复制 Skill 文件，不装第三方库。
+完整绘图和 Word 依赖 NumPy、Matplotlib、Pillow、RDKit、python-docx。整页 PDF 核对使用 PyMuPDF，读成绩表另用 openpyxl。PDF 优先用 LibreOffice，也可由 Chrome 或 Edge 另排。浏览器另排时还要核对 Word 分页。离线使用时须有本机依赖。`install.py` 只复制 Skill 文件，不装第三方库。
 
 任务目录有原题、答案、试做和复核记录，请勿整体发给学生。看不到图应保留“待人工”，图文缺失就继续修改。代码能检查结构和证据的一致性，最后定题仍需教师判断表述、学情与科学性。更多操作见 [运行说明](runtime.md) 和 [有机题操作说明](organic.md)。

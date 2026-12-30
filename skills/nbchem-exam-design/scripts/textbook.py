@@ -22,13 +22,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 def pdfs(d): return sorted(f for f in glob.glob(os.path.join(glob.escape(d), "**", "*.pdf"), recursive=True) if not os.path.basename(f).startswith("."))
 
 
-def library():
+def library(near=None):
     e = [x for x in os.environ.get("NBCHEM_TEXTBOOKS", "").split(os.pathsep) if x]; up = []
-    for s in (os.getcwd(), HERE):
+    for s in ([os.path.abspath(near)] if near else [])+[os.getcwd(),HERE]:
         for _ in range(5): up += [os.path.join(s, n) for n in ("教材", "textbooks")]; s = os.path.dirname(s)
     if e:
-        fs = [f for x in e for f in ([x] if x.lower().endswith(".pdf") else pdfs(x))]
-        if fs: return fs
+        return list(dict.fromkeys(f for x in e for f in ([x] if x.lower().endswith(".pdf") else pdfs(x)) if os.path.isfile(f)))
     for d in dict.fromkeys(up):
         if os.path.isdir(d) and pdfs(d): return pdfs(d)
     return []
@@ -36,32 +35,41 @@ def library():
 
 def load(path):
     side = os.path.splitext(path)[0] + ".ocr.json"
-    if os.path.exists(side): return json.load(open(side, encoding="utf-8")), []
+    if os.path.exists(side):
+        with open(side, encoding="utf-8") as stream:
+            return json.load(stream), []
     key = hashlib.md5(f"v2{os.path.abspath(path)}{os.path.getmtime(path)}{os.path.getsize(path)}".encode()).hexdigest(); c = os.path.join(tempfile.gettempdir(), f"nbtext_{key}.json")
-    if os.path.exists(c): return json.load(open(c, encoding="utf-8"))
+    if os.path.exists(c):
+        with open(c, encoding="utf-8") as stream:
+            return json.load(stream)
     try:
         try: import pymupdf as fitz
         except ImportError: import fitz
     except ImportError: nbenv.need("pymupdf"); raise
-    d = fitz.open(path); P = [p.get_text() for p in d]; toc = [[l, re.sub(r"[\x00\s]+", " ", t).strip(), n] for l, t, n in d.get_toc()]
-    json.dump([P, toc], open(c, "w", encoding="utf-8"), ensure_ascii=False); return P, toc
-
-
-def scanned(P): return sum(len(re.sub(r"\s", "", t)) for t in P) < 40 * max(1, len(P))
+    with fitz.open(path) as d:
+        P = [p.get_text() for p in d]
+        toc = [[l, re.sub(r"[\x00\s]+", " ", t).strip(), n] for l, t, n in d.get_toc()]
+    with open(c, "w", encoding="utf-8") as stream:
+        json.dump([P, toc], stream, ensure_ascii=False)
+    return P, toc
 
 
 def book(path):
     P, toc = load(path); nm = os.path.splitext(os.path.basename(path))[0]
-    if scanned(P): return nm, None, 0, []
-    off = {}; off2 = {}
-    for i, t in enumerate(P):
-        L = [x.strip() for x in t.strip().split("\n") if x.strip()]
-        for x in L[:3] + L[-3:]:
-            if re.fullmatch(r"\d{1,4}", x): off[i - int(x)] = off.get(i - int(x), 0) + 1
-        for x in L[:1] + L[-1:]:
-            for m in re.findall(r"^\d{1,4}(?=\s)|(?<=\s)\d{1,4}$", x): off2[i - int(m)] = off2.get(i - int(m), 0) + 1
-    if not off or max(off.values()) < len(P) * 0.15: off = {k: off.get(k, 0) + off2.get(k, 0) for k in {*off, *off2}}
-    o = max(off, key=off.get) if off else 0; secs, ch = [], ""
+    if not any(x.strip() for x in P): return nm, None, None, []
+    off,edge={},{}
+    for i,t in enumerate(P):
+        lines=[s.strip() for s in t.splitlines() if s.strip()]
+        for x in set(lines[:3]+lines[-3:]):
+            if re.fullmatch(r"\d{1,4}",x) and int(x)>0: off.setdefault(i-int(x),set()).add(i)
+        for x in set(lines[:1]+lines[-1:]):
+            for m in re.findall(r"^\d{1,4}(?=\s)|(?<=\s)\d{1,4}$",x):
+                if int(m)>0: edge.setdefault(i-int(m),set()).add(i)
+    # 每页最多贡献一票。缺少连续证据、并列最高、只有一页时不猜印刷页。
+    ranked=sorted(((len(off.get(k,set()) | edge.get(k,set())),k) for k in set(off)|set(edge)),reverse=True)
+    if (not ranked or ranked[0][0]<max(2,len(P)*.15) or
+        len(ranked)>1 and ranked[0][0]==ranked[1][0]): return nm,P,None,[]
+    o=ranked[0][1]; secs,ch=[],""
     for t in P[:14]:
         if len(re.findall(r"第[一二三四五六七八九十]+[章节]", t)) < 4 or len(re.findall(r"(?m)^\s*\d{1,3}\s*$", t)) < 4: continue      # 只认目录页
         flat = re.sub(r"\s*\n\s*", "\n", t)
@@ -94,7 +102,7 @@ def where(secs, n):
 def files(d, pat=None):
     if d and not os.path.exists(d): sys.exit(f"找不到 {d}")
     fs = ([d] if d.lower().endswith(".pdf") else pdfs(d)) if d else library()
-    if not fs: sys.exit(f"{d} 下没有 PDF" if d else "没有找到本地教材。可以：①请用户提供教材文件夹；②设置 NBCHEM_TEXTBOOKS；③改用 references/textbook/ 里的人教版要点，并注明“未核对原书页面”。")
+    if not fs: sys.exit(f"{d} 下没有 PDF" if d else "未找到本地教材。建议教师发送所用版本的全套高中化学教材（必修两册、选择性必修三册）。已有部分不用重发，本次可先提供相关册或原页。也可指定文件夹或设置 NBCHEM_TEXTBOOKS。小测、作业和练习在核到原页前只保留计划。")
     if pat: fs = [f for f in fs if pat in f] or sys.exit(f"没有书名或文件夹名含“{pat}”的教材")
     return fs
 
@@ -112,6 +120,11 @@ def ocr(f):
     print(f"已存 {out}")
 
 
+def page_label(index,offset):
+    if offset is None or index-offset<1: return f"PDF 第 {index+1} 页，印刷页未校准"
+    return f"印刷页 {index-offset}（PDF 第 {index+1} 页）"
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); sp = ap.add_subparsers(dest="cmd", required=True)
     a = sp.add_parser("find"); a.add_argument("args", nargs="+", metavar="[教材] 关键词"); a.add_argument("--any", action="store_true"); a.add_argument("-n", type=int, default=8); a.add_argument("--book")
@@ -125,21 +138,24 @@ def main():
         if not os.path.exists(o.pdf): o.pdf = files(None, o.pdf)[0]
         nm, P, off, secs = book(o.pdf)
         if P is None: sys.exit(f"{nm} 是扫描件，先运行 textbook.py ocr")
+        base = -1 if off is None else off
+        if off is None: print("印刷页未校准，本次按 PDF 页序定位。")
         for n in range(o.n, (o.to or o.n) + 1):
-            if 0 <= n + off < len(P): print(f"—— {nm}｜{'｜'.join(x for x in where(secs, n) if x)}｜印刷页 {n}（PDF 第 {n + off + 1} 页）" + ("" if o.png else f"\n{P[n + off]}"))
+            if 0 <= n+base < len(P): print(f"—— {nm}｜{'｜'.join(x for x in where(secs,n) if x)}｜{page_label(n+base,off)}" + ("" if o.png else f"\n{P[n+base]}"))
         if o.png:                                    # 原页图像：图、表、化学式以此为准
             try: import pymupdf
             except ImportError: import fitz as pymupdf
-            d = pymupdf.open(o.pdf); r, x = os.path.splitext(o.png)
-            for n in range(o.n, (o.to or o.n) + 1):
-                if 0 <= n + off < len(d):
-                    out = o.png if not o.to else f"{r}-{n}{x or '.png'}"; g = d[n + off]
-                    g.get_pixmap(matrix=pymupdf.Matrix(1100 / g.rect.width, 1100 / g.rect.width)).save(out); print("已保存", out)
+            r, x = os.path.splitext(o.png)
+            with pymupdf.open(o.pdf) as d:
+                for n in range(o.n, (o.to or o.n) + 1):
+                    if 0 <= n + base < len(d):
+                        out = o.png if not o.to else f"{r}-{n}{x or '.png'}"; g = d[n + base]
+                        g.get_pixmap(matrix=pymupdf.Matrix(1100 / g.rect.width, 1100 / g.rect.width)).save(out); print("已保存", out)
         return
     if o.cmd == "where":
         for f in files(o.dir):
             nm, P, off, secs = book(f); side = os.path.exists(os.path.splitext(f)[0] + ".ocr.json")
-            print(f"{'大学' if uni(f) else '中学'}｜{nm}｜" + ("扫描件，尚未识别，先运行 textbook.py ocr" if P is None else f"{len(P)} 页，印刷页＝PDF 页 − {off + 1}" .replace("− 0", "").replace("− -", "+ ") + ("，识别文字，仅供检索" if side else "")) + f"\n    {f}")
+            print(f"{'大学' if uni(f) else '中学'}｜{nm}｜" + ("扫描件，尚未识别，先运行 textbook.py ocr" if P is None else f"{len(P)} 页，印刷页未校准" if off is None else f"{len(P)} 页，印刷页＝PDF 页 − {off + 1}" .replace("− 0", "").replace("− -", "+ ") + ("，识别文字，仅供检索" if side else "")) + f"\n    {f}")
         return
     d = o.args[0] if o.cmd == "find" and len(o.args) > 1 and os.path.exists(o.args[0]) else o.dir if o.cmd == "index" else None
     words = o.args[1:] if o.cmd == "find" and d else o.args if o.cmd == "find" else []
@@ -150,15 +166,15 @@ def main():
         if P is None: skip.append(nm); continue
         if o.cmd == "index": out.append(f"\n## {nm}\n")
         for i, t in enumerate(P):
-            n = i - off; c, s = where(secs, n); flat = re.sub(r"\s+", "", t); low = flat.lower()
+            n = i+1 if off is None else i-off; c, s = where(secs, n); flat = re.sub(r"\s+", "", t); low = flat.lower()
             if o.cmd == "find":
                 k = [x for x in w if cnt(x, flat, low)]
-                if n < 1 or not k or (len(k) < len(w) and not o.any): continue
+                if not k or (len(k) < len(w) and not o.any): continue
                 j = flat.find(k[0]) if k[0] in flat else low.find(k[0].lower()); near = [x for x in COL if x in flat] + re.findall(r"【(实验\d+-\d+)】", flat)
-                hits[uni(f)].append((-sum(min(cnt(x, flat, low), 5) for x in k) - 5 * len(k), f"{nm}｜{c}｜{s or '章首/章末'}｜印刷页 {n}（PDF 第 {i + 1} 页）｜本页栏目：{'、'.join(dict.fromkeys(near)) or '正文'}\n    …{flat[max(0, j - 36):j + 64]}…"))
-            elif n > 0:
+                hits[uni(f)].append((-sum(min(cnt(x, flat, low), 5) for x in k) - 5 * len(k), f"{nm}｜{c}｜{s or '章首/章末'}｜{page_label(i,off)}｜本页栏目：{'、'.join(dict.fromkeys(near)) or '正文'}\n    …{flat[max(0, j - 36):j + 64]}…"))
+            else:
                 A = re.findall(r"【(实验\s*\d+-\d+)】", t) + [x for x in COL if re.search(rf"^\s*{re.escape(x)}\s*$", t, re.M)] + [m.group(1) + " " + m.group(2)[:24] for m in re.finditer(r"^(图\s*\d+-\d+)\s+(\S.*)$", t, re.M) if not re.match(r"所示|可见|），", m.group(2))]
-                if A: out.append(f"- {c}｜{s}｜p{n}：" + "；".join(dict.fromkeys(A)))
+                if A: out.append(f"- {c}｜{s}｜{page_label(i,off)}：" + "；".join(dict.fromkeys(A)))
     if skip: print("未检索（扫描件，先运行 textbook.py ocr）：" + "、".join(skip), file=sys.stderr)
     if o.cmd == "find":
         for g, ti in ((0, "中学教材"), (1, "大学教材（作参考，不作给分口径）")):
@@ -166,7 +182,10 @@ def main():
             for _, h in sorted(hits[g])[:o.n]: print(h)
         if not hits[0] and not hits[1]: print("没有命中：换近义词，或加 --any")
     else:
-        t = "\n".join(out); open(o.out, "w", encoding="utf-8").write(t) if o.out else print(t)
+        t = "\n".join(out)
+        if o.out:
+            with open(o.out, "w", encoding="utf-8") as dst: dst.write(t)
+        else: print(t)
 
 
 if __name__ == "__main__": main()

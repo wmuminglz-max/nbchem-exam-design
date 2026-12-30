@@ -25,10 +25,18 @@ def ban(need):
 def learned(need):
     """学生已学到的选择性必修册号；None 表示不按进度限制。"""
     g, p = need.get("年级", ""), need.get("进度", "")
-    if g in ("高一", "学考"): return set()
-    if g == "高二" and p:
-        if re.search("必修两册|选必刚开始", p): return set()
-        return {n for n in "123" if re.search(rf"(?:选择性必修|选必)[^必]*{n}", p)} or None
+    import intake
+    ids=intake.elective_ids(p)
+    if g in ("高一","学考") or intake.compulsory_only(p): ok=set()
+    elif re.search(intake._NOTDONE,p): ok=set("123")-ids if ids else set()
+    else: ok=ids or None
+    if ok is not None and need.get("确认:超进度")=="学生已经学过，照常出":
+        # 教师只确认了本次指定范围，不表示其他模块都已学完。
+        scope=need.get("范围","")
+        ok.update(intake.elective_ids(scope))
+        ok.update(v[-1] for regex,name,v,_ in intake.TOPICS if v and v.startswith("选择性必修") and
+                  (re.search(regex,scope) or name in scope))
+    return ok
 
 
 def around(t, m):
@@ -40,14 +48,20 @@ def around(t, m):
 def check(doc, need):
     must, ask = [], []; ok = learned(need); stu = "\n".join(l for l in doc.stu.split("\n") if not l.startswith("%")); rest = "\n".join([T.flat(doc.q), doc.key, doc.ana])
     strip = lambda s: re.sub(r"</?\w+>|\*\*", "", T.IMG.sub("", s)); stu, rest = strip(stu), strip(rest)
+    import intake
+    p=re.sub(r"\s+","",need.get("进度",""))
+    m=re.search(r"(?:选择性必修|选必)第?([一二三123])册?第([一二三四五1-5])章",p)
+    bound=(intake.num(m[1]),intake.num(m[2])) if m else None
     for r in table():
         lv = r["最早"]
-        if lv != "不要求" and (ok is None or lv[2] in ok): continue
+        later=lv.startswith("选必") and bound and bound[0]==int(lv[2]) and bound[1]<int(lv[-1])
+        if lv != "不要求" and not later and (ok is None or lv[2] in ok): continue
         a, b = re.search(r["词"], stu), re.search(r["词"], rest)
         if not a and not b: continue
         m, t = (a, stu) if a else (b, rest); w = m.group(); where = "题面" if a else "答案或解析"
         step = any(re.search(HINT, around(stu, x)) for x in re.finditer(r["词"], stu))
         if lv == "不要求": (ask if step else must).append(f"{where}用到“{w}”（{r['名']}），课标不要求。{r['说明']}" + ("。题面已有说明，请核对说明是否够用" if step else ""))
+        elif later: (ask if step else must).append(f"{where}用到“{w}”（{r['名']}），属于选择性必修{lv[2]}第{lv[-1]}章，超过已说明的进度{p}")
         elif (r.get("必修") or "").strip(): ask.append(f"{where}用到“{w}”（{r['名']}），必修只在{r['必修'].strip()}出现，属于了解内容。{r['说明']}")
         else: (ask if step else must).append(f"{where}用到“{w}”（{r['名']}），属于选择性必修{lv[2]}，{need.get('年级') or '学生'}按需求卡还没有学到。{r['说明']}")
     for x, p in ban(need):

@@ -15,10 +15,12 @@ def _regular(name):
     if not source.lower().endswith(".ttc"): return None
     try:
         from fontTools.ttLib import TTCollection
-        family=TTCollection(source,lazy=True)
-        for face in family.fonts:
-            if face["name"].getDebugName(6)=="STSongti-SC-Regular":
-                return face,face.getBestCmap(),face.getGlyphSet()
+        # 只在读取字形与字宽时打开集合。缓存字形后避免整场绘图一直占用文件。
+        with open(source,"rb") as stream:
+            family=TTCollection(stream,lazy=True)
+            for face in family.fonts:
+                if face["name"].getDebugName(6)=="STSongti-SC-Regular":
+                    return face["head"].unitsPerEm,face.getBestCmap(),face.getGlyphSet(),face["hmtx"].metrics
     except Exception:
         return None
 
@@ -53,19 +55,19 @@ def _glyph(name,ch):
             self.v.append(self.start)
             self.codes.append(Path.CLOSEPOLY)
 
-    f,m,g=_regular(name)
+    _,m,g,widths=_regular(name)
     index=m[ord(ch)]
     pen=Outlines(g)
     g[index].draw(pen)
     path=Path(pen.v,pen.codes) if pen.v else None
-    return path,f["hmtx"][index][0]
+    return path,widths[index][0]
 
 
 def regular_run(name,seg,size):
     font=_regular(name)
     if not font or not all(ord(ch) in font[1] for ch in seg): return None
     try:
-        scale=size/font[0]["head"].unitsPerEm
+        scale=size/font[0]
         marks=[]
         x=0.0
         for ch in seg:

@@ -125,6 +125,34 @@ def _body(b):
     return L
 
 
+def _join_runs(lines):
+    """只拼接同一基线、横向相邻的片段。保留列间隔、上下标和图注的原顺序。"""
+    # 有的 PDF 将缺字改用别的字体补画，读取顺序为“溶解、失、损”。
+    out=[]
+    i=0
+    while i<len(lines):
+        start=i
+        y=lines[i][0]["origin"][1]
+        h=lines[i][0]["size"]
+        i+=1
+        while i<len(lines) and abs(lines[i][0]["origin"][1]-y)<.12*h:
+            i+=1
+        group=lines[start:i]
+        if len(group)==1 or not any(re.search("[\u4e00-\u9fff]",x["text"]) for sp in group for x in sp):
+            out.extend(group)
+            continue
+        row=[]
+        for sp in sorted(group,key=lambda v:v[0]["origin"][0]):
+            if row:
+                gap=sp[0]["bbox"][0]-row[-1]["bbox"][2]
+                if not (-.15*h <= gap <= .30*h):
+                    out.append(row)
+                    row=[]
+            row.extend(sp)
+        if row: out.append(row)
+    return out
+
+
 def _page(p):
     """PDF 一页的文字；字号明显偏小且基线偏移的，标为上标或下标。"""
     lines = []
@@ -143,7 +171,7 @@ def _page(p):
                     continue
             lines.append(sp)
     out = []
-    for sp in lines:
+    for sp in _join_runs(lines):
         body = [x for x in sp if x["text"].strip()]
         big = max(x["size"] for x in body)
         # 中西文混排时宋体的基线有时比西文低，角标要与化学式本身比较。
@@ -172,7 +200,8 @@ def read(path):
         except ImportError:
             try: import fitz
             except ImportError: nbenv.need("pymupdf"); raise
-        d = fitz.open(path); t = [f"\n=== 第{i + 1}页 ===\n" + _page(p) for i, p in enumerate(d)]
+        with fitz.open(path) as d:
+            t = [f"\n=== 第{i + 1}页 ===\n" + _page(p) for i, p in enumerate(d)]
         if sum(len(x) for x in t) < 60 * len(t): print("【提示】该 PDF 几乎没有文字层，可能是扫描件，请改为看图识别。", file=sys.stderr)
         return "".join(t)
     if low.endswith(".doc"): sys.exit("旧版 .doc 请先另存为 .docx（macOS 可用：textutil -convert docx 文件.doc）")
@@ -182,5 +211,7 @@ def read(path):
 if __name__ == "__main__":
     if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help"): print(__doc__); sys.exit()
     t = read(sys.argv[1])
-    if "-o" in sys.argv: open(sys.argv[sys.argv.index("-o") + 1], "w", encoding="utf-8").write(t)
+    if "-o" in sys.argv:
+        with open(sys.argv[sys.argv.index("-o") + 1], "w", encoding="utf-8") as stream:
+            stream.write(t)
     else: print(t)

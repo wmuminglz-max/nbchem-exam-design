@@ -16,7 +16,6 @@ ligands 按顶点顺序：square 依次为右、上、左、下；octa 依次为
 """
 import itertools, re
 import numpy as np
-from . import guard
 from .common import Canvas, text_size
 
 GEOM = {"linear": [(1, 0, 0), (-1, 0, 0)],

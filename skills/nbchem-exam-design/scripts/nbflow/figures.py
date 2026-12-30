@@ -1,5 +1,5 @@
 """作图与嵌图：把 图/*.json 画成图，核对图片是不是现在这份说明书画的、放进 Word 的是不是这几张。"""
-import contextlib, hashlib, io, json, os, re
+import contextlib, io, os, re
 import stamp
 from .store import Stop, digest, load_json
 
@@ -211,6 +211,14 @@ def gate(task, doc=None, need=None):
                 if not isinstance(x,dict) or not x.get("文件"): continue
                 paths=[p for p,(_,spec) in known.items() if spec==x["文件"]]
                 if x.get("仅教师版") and any(p in S for p in paths): must.append(f"{x['文件']} 标为仅教师版，却出现在学生卷")
+                if not x.get("仅教师版") and paths:
+                    from . import text as T
+                    target=re.sub(r"[（(]\d+[）)]","",str(x.get("用在","")))
+                    want=set(re.findall(r"(?:第\s*)?(\d+)\s*题|(?<![.\d])(\d+)(?=、|，|,|$)",target))
+                    want={a or b for a,b in want}
+                    owned={it.no for it in doc.items if any(rel(m[2]) in paths for m in T.IMG.finditer(T.BLANK.sub("",it.text)))}
+                    if want and owned!=want:
+                        must.append(f"{x['文件']} 设计用于第{'、'.join(sorted(want))}题，学生题面实际位于{'、'.join(sorted(owned)) or '题外'}，请核对图与题号")
                 if not x.get("仅教师版") and paths and not any(p in S for p in paths): must.append(f"{x['文件']} 预定给学生读图，却没有放在题面")
         for f in dict.fromkeys(S + A):
             p = task.path(f)
@@ -371,13 +379,25 @@ def embedded(task, doc, files):
         if not p or not os.path.exists(p): must.append(f"没有{ed} Word"); continue
         want = [rel(x) for x in doc.images(ed == "教师版")]
         pics = stamp.in_docx(p)
-        got = [x["指纹"] for x in pics]
         ask.extend(_density(p,pics,ed,want))
-        for f in dict.fromkeys(want):
-            h = digest(task.path(f))
-            if not h: must.append(f"{ed}要用的 {f} 不存在")
-            elif h not in got: must.append(f"{ed} Word 里没有 {f}，或者放的是旧图。重新运行 make")
-        expected=[digest(task.path(f)) for f in want]
+        if ed=="学生版":
+            from .rendering import _visible_pixels
+            try:
+                got=[_visible_pixels(x["字节"]) for x in pics]
+                expected=[]
+                for f in want:
+                    with open(task.path(f),"rb") as src: data=src.read()
+                    if (stamp.read(data) or {}).get("版本")=="教师版": must.append(f"{f} 来源为教师图，不可净化后充作学生图")
+                    expected.append(_visible_pixels(data))
+                if any(x["戳"] for x in pics): must.append("学生版 Word 仍有图片来源戳")
+            except (OSError,ValueError) as e:
+                must.append(f"{ed} 题图无法核实，{e}")
+                continue
+        else:
+            got=[x["指纹"] for x in pics]
+            expected=[digest(task.path(f)) for f in want]
+        for index,(file,actual,original) in enumerate(zip(want,got,expected),1):
+            if not original or actual!=original: must.append(f"{ed} 第 {index} 处图与 {file} 不一致，核对来源、尺寸和顺序")
         if got!=expected and all(expected) and all(got): must.append(f"{ed} Word 的图片顺序或重复次数与源稿不一致")
         if len(got) < len(want): must.append(f"{ed}应有 {len(want)} 处图，Word 里只有 {len(got)} 处")
         elif len(got) > len(want): must.append(f"{ed} Word 里有 {len(got)} 处图，源文件是 {len(want)} 处")

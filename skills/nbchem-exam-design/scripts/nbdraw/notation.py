@@ -1,7 +1,7 @@
 """化学用语类小图：结构示意图、轨道表示式、电子式、球棍模型。"""
 import re
 import numpy as np
-from matplotlib.patches import Arc, Circle, Rectangle
+from matplotlib.patches import Circle, Rectangle
 from .common import Canvas
 
 EL = "H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn Ga Ge As Se Br Kr".split()

@@ -2,7 +2,7 @@
 """给图片盖来源戳：说明这张 PNG 由哪份说明书、哪个程序、画成了哪一版，画出了哪些结构、留了哪些空。只用标准库。
   python stamp.py 图.png [图2.png …]        # 查看
   python stamp.py 试卷.docx                 # 查看 Word 正文里每张图的来源
-戳写在 PNG 的文本块里，不改动画面。python-docx、Word、WPS 插入图片时保留原文件，所以从成品里还能读回来；
+戳写在 PNG 的文本块里，不改动画面。python-docx、Word、WPS 插入图片时保留原文件，教师版可读回；学生交付件与试做材料单独导出净图。
 截图、压缩或另存以后戳会丢失，程序就把它当作来源不明的图。"""
 import hashlib, json, struct, sys, zipfile, zlib
 import xml.etree.ElementTree as ET
@@ -55,6 +55,29 @@ def image_key(data):
     """校对图片文件本身，同时忽略自己的标记，防止换了图却沿用旧元数据。"""
     return hashlib.sha256(b"".join(data[s:e] for t,x,s,e in chunks(data)
                           if not (t==b"iTXt" and x.startswith(KEY+b"\0")))).hexdigest()[:24]
+
+
+def student_bytes(data):
+    """校验用途后导出独立的白底 PNG。只保留可见像素和印刷分辨率，绝不改母图。"""
+    from io import BytesIO
+    from PIL import Image
+    if (read(data) or {}).get("版本")=="教师版":
+        raise ValueError("教师版图不能作为学生题图")
+    with Image.open(BytesIO(data)) as img:
+        if img.format not in ("PNG","JPEG") or getattr(img,"n_frames",1)!=1:
+            raise ValueError("学生图目前只接收单幅 PNG 或 JPEG，请先核对来源并转换")
+        rgba=img.convert("RGBA")
+        visible=Image.new("RGB",rgba.size,"white")
+        visible.paste(rgba,mask=rgba.getchannel("A"))
+        dpi=img.info.get("dpi")
+        buf=BytesIO()
+        kwargs={"dpi":dpi} if dpi and all(0<x<100000 for x in dpi) else {}
+        visible.save(buf,"PNG",**kwargs)
+        return buf.getvalue()
+
+
+def student_file(path):
+    with open(path,"rb") as f: return student_bytes(f.read())
 
 
 def write(path, info):

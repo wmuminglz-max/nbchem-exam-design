@@ -1,5 +1,5 @@
 """独立盲做：只看学生卷从头做一遍，先交答案，再由程序和答案表比。题面改过的题要重做，没改的不用。"""
-import hashlib, json, os, re
+import os, re
 from . import checks, text as T
 from .store import Stop, load_json, now, key, digest, write_json
 from . import evidence
@@ -18,8 +18,6 @@ def shown(doc, a):
     s = stamp.read(p) if p and os.path.isfile(p) else None
     if not s or not s.get("结构"): return a
     # 以说明书中的箭头、加号和转折还原连接顺序，避免把共同反应物说成中间体。
-    from . import figures
-    import json
     text = T.IMG.sub("",a).strip()
     S=[x.get("SMILES",x.get("标签","图示")) for x in s["结构"]]
     if s.get("类型")=="scheme":
@@ -80,7 +78,10 @@ def mark(task, doc, it):
     links = set(re.findall(r"见(?:答案)?图\s*(\d+)", "".join(answers+[r[1] for r in rows])))
     if links:
         imgs += [m.group(2) for m in T.IMG.finditer(doc.tea) if any(re.search(rf"图\s*{n}(?!\d)",m.group(1)) for n in links)]
-    return key(visible, answers, rows, doc.letters.get(it.no,""), task.prints(sorted(set(imgs))))
+    shared={}
+    if task.get("逐题审查"):
+        shared={"全卷关联":task["逐题审查"]["源"],"遮材":task["逐题审查"].get("记录",{}).get("遮材")}
+    return key(visible, answers, rows, doc.letters.get(it.no,""), task.prints(sorted(set(imgs))),shared)
 
 
 def batch(task,doc,numbers):
@@ -92,12 +93,37 @@ def todo(task, doc):
     B = task.get("盲做", {}); return [it.no for it in doc.items if B.get(it.no, {}).get("指纹") != mark(task, doc, it)]
 
 
+def _entries(task):
+    path=task.path("盲做")
+    if not os.path.isdir(path): return set()
+    return {"盲做/"+name for name in os.listdir(path) if name!=".DS_Store"}
+
+
+def _preserve(task,name):
+    """重做前将已知旧答卷移至教师侧，不能让下一位试做者读到。"""
+    path=task.path(name)
+    if not os.path.isfile(path): return
+    os.makedirs(task.path("逐题"),exist_ok=True)
+    dest=task.path("逐题","已归档-"+digest(path)+"-"+os.path.basename(name))
+    if not os.path.exists(dest): os.replace(path,dest)
+    elif digest(path)==digest(dest): os.remove(path)
+    else: raise Stop("历史文件重名，保留原件，先检查试做文件夹")
+
+
 def sheet(task, doc, numbers):
     """按学生题面重新导出中性图名。只带本批图片，保留像素，不带 PNG 中的路径和结构元数据。"""
     import stamp
     from pathlib import Path
     d = Path(task.path("盲做"))
     d.mkdir(exist_ok=True)
+    allowed=set(task.get("试做材料",{}))|{"盲做/已交答卷.json","盲做/前次填写.json"}
+    items=_entries(task)
+    if (items-allowed or any(os.path.islink(task.path(x)) or not os.path.isfile(task.path(x)) for x in items)
+        or any(not re.fullmatch(r"盲做/(?:题面\.md|题图-\d+\.png|已交答卷\.json|前次填写\.json)",x) for x in items)):
+        raise Stop("盲做目录含本批以外材料。先将无关文件移出，切勿随学生题面交给试做者")
+    for name in sorted(items):
+        if name.endswith(".json"): _preserve(task,name)
+    task.pop("答卷记录",None)
     body = "\n\n".join(it.text for it in doc.items if it.no in numbers)
     body = re.sub(r"⟦\d+⟧", "▲", checks._edition(body))
     body = re.sub(r"(?m)^%space\s+(\d+)\s*$", lambda m: "（作答处）\n" * int(m.group(1)), body)
@@ -112,14 +138,9 @@ def sheet(task, doc, numbers):
             data = src.read_bytes()
             if (stamp.read(data) or {}).get("版本") == "教师版":
                 raise Stop("试做题面混入教师图，请检查学生卷插图。")
-            if data.startswith(stamp.SIG):
-                data = stamp.SIG + b"".join(data[a:b] for kind,_,a,b in stamp.chunks(data)
-                                           if kind not in (b"iTXt",b"tEXt",b"zTXt",b"eXIf"))
-                ext = ".png"
-            elif data.startswith(b"\xff\xd8"):
-                ext = ".jpg"
-            else:
-                raise Stop("试做只接收学生版 PNG 或 JPEG，请核对题图。")
+            try: data=stamp.student_bytes(data)
+            except (OSError,ValueError) as e: raise Stop(f"试做图无法净化，{e}")
+            ext=".png"
             name = f"题图-{len(images)+1:02}{ext}"
             images[src] = name
             target = Path(task.path("盲做", name))
@@ -132,16 +153,26 @@ def sheet(task, doc, numbers):
     tmp = Path(task.path("盲做", "题面.md.tmp"))
     tmp.write_text("<!-- 只依据本页和本页引用的题图独立作答。 -->\n"+body+"\n",encoding="utf-8")
     os.replace(tmp,path)
-    task["试做材料"] = task.prints(["盲做/题面.md", *("盲做/"+n for n in images.values())])
+    current=["盲做/题面.md", *("盲做/"+n for n in images.values())]
+    for name in sorted(items-set(current)):
+        if name.endswith(".png"): _preserve(task,name)
+    task["试做材料"] = task.prints(current)
 
 
 def intact(task):
     expected=task.get("试做材料",{})
-    return bool(expected and "盲做/题面.md" in expected and expected==task.prints(expected))
+    names=set(expected)
+    if task.get("答卷记录"): names.add("盲做/已交答卷.json")
+    return bool(expected and "盲做/题面.md" in expected and expected==task.prints(expected)
+                and _entries(task)==names and all(not os.path.islink(task.path(n)) for n in names))
 
 
 def prepare(task, doc, everything=False):
     """写出只含学生卷的题面和空白答卷。"""
+    if task.get("版本"):
+        from . import trial
+        if trial.enabled(task) and trial.stage(task,doc,"遮材")[0] not in ("通过","不适用"):
+            raise Stop("先完成遮材试做，再给完整学生题面")
     N = [it.no for it in doc.items] if everything else todo(task, doc)
     if not N: return None
     sheet(task,doc,N)
@@ -151,7 +182,7 @@ def prepare(task, doc, everything=False):
     p = task.path("盲做.json")
     tag=batch(task,doc,N)
     if task.get("待做")!=tag or not os.path.exists(p):
-        if os.path.exists(p): os.replace(p,task.path("盲做","前次填写.json"))
+        if os.path.exists(p): _preserve(task,"盲做.json")
         write_json(p,S)
     task["待做"]=tag
     return N
@@ -172,7 +203,9 @@ def submit(task, doc):
         n=K[k][0]
         if T.IMG.search(doc.item(n).text) and str(v.get("遮住图能否作答","")).strip() not in ("能","不能","可以","不可以","否","是"):
             raise Stop(f"{k} 的“遮住图能否作答”请明确写能或不能。")
-        if doc.item(n).kind=="选择" and not re.fullmatch(r"[A-Da-d]",str(v.get("答案","")).strip()):
+        if doc.item(n).kind=="选择" and getattr(doc.item(n),"multi",False):
+            if not T.letters(v.get("答案","")): raise Stop(f"{k} 多选答案用不重复的 A–D 字母")
+        elif doc.item(n).kind=="选择" and not re.fullmatch(r"[A-Da-d]",str(v.get("答案","")).strip()):
             raise Stop(f"{k} 是单选题，答案只能有一个 A–D 字母。")
         if str(v.get("答案","")).strip() in ("略","见图","参考答案","不知道","做不出","不确定","TODO","同上","见答案"): raise Stop(f"{k} 尚无可判定的答案，请核实题面是否给足条件。")
 
@@ -189,7 +222,8 @@ def submit(task, doc):
         for k, (n, a) in K.items():
             if n != it.no: continue
             x = str(A[k]["答案"]); img = str(A[k].get("遮住图能否作答", "")).strip() in ("能","可以","是")
-            st = ("一致" if x.strip().upper() == a else "不一致") if it.kind == "选择" else "一致" if checks.equal(x, a) and not re.search("见(?:答案)?图|!\\[",a) else "待判"
+            multi=any(T.multiple(b["line"]) and b["ans"]==a for b in it.blanks)
+            st = ("一致" if T.letters(x) and T.letters(x)==T.letters(a) else "不一致") if it.kind == "选择" or (multi and T.letters(a)) else "一致" if checks.equal(x, a) and not re.search("见(?:答案)?图|!\\[",a) else "待判"
             R[k] = {"答": x, "标": shown(doc, a) if (T.IMG.search(a) or "图" in a) else T.plain(a), "判": st, "绕图": img, "依据": str(A[k]["怎么得到的"]), "判法":"自动" if st!="待判" else "待判"}
         B[it.no] = {"指纹": mark(task, doc, it), "作答人": who, "时间": now(), "空": R}
         if it.kind == "选择" and T.IMG.search(it.text) and R[it.no]["绕图"]: tip.append(f"第 {it.no} 题遮住图也能选出答案，图没有参与作答")
@@ -201,6 +235,7 @@ def judge(task, doc, text):
     """逐空对照等价表述。示例 “18（4）②=一致|键的连接和取代位置都与答案图吻合” 。"""
     if not doc or todo(task,doc): raise Stop("先完成当前题面的盲做，再逐空判定。")
     check = {}
+    changes=[]
     for n,b in task.get("盲做",{}).items():
         if doc.item(n): check.update(b["空"])
     done = set()
@@ -211,6 +246,8 @@ def judge(task, doc, text):
         if name in done or name not in check or check[name]["判"]!="待判": raise Stop(f"{name} 不是当前唯一待判的空，不能改判。")
         if not evidence.valid(reason,8): raise Stop(f"{name} 需写出两个答案的对应关系或具体差异。")
         done.add(name)
+        changes.append((name,decision,reason))
+    for name,decision,reason in changes:
         check[name].update({"判":decision,"判法":"人工比对","判据":reason})
     return state(task, doc)
 
@@ -243,5 +280,13 @@ def gate(task, doc):
     if bad: return "未通过", "盲做结果和答案对不上", bad
     if wait: return "未执行", f"还有 {len(wait)} 空没有判定是否一致", []
     fig = [f"第 {it.no} 题的图没有参与作答：盲做时每一空都不用看图" for it in doc.items if T.IMG.search(it.text) and all(r["绕图"] for r in task["盲做"][it.no]["空"].values())]
+    if task.get("逐题审查"):
+        from .trial import targets
+        spec=targets(task,doc)
+        fig=[]
+        for k,p in spec.items():
+            if p["需图"] and task["盲做"][p["题号"]]["空"][k]["绕图"]:
+                fig.append(f"{k} 的核心读图关系被绕过，不能由另一空需要图代替")
+        if fig: return "未通过","需图的采分点仍可绕图",fig
     if fig and task.get("任务") not in ("解析", "改题"): return "未通过", "图没有参与作答", fig
     return "通过", f"{sum(len(b['空']) for n, b in task['盲做'].items() if doc.item(n))} 空与答案一致，作答人：{'、'.join(sorted(who))}", []

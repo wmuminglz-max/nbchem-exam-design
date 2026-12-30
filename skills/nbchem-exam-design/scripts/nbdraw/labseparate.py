@@ -1,5 +1,4 @@
 """分离、提取和层析线稿。接口、虹吸管、柱床、液面、起点及斑点使用可复核的几何坐标。"""
-import math
 from .labpen import Pen
 from .labmeasure import value
 

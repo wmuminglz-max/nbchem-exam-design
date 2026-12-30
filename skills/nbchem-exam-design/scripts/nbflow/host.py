@@ -23,8 +23,9 @@ def name(env=None, where=None, exe=None):
     if idx>=0: return selected
     # .agents/skills 可被多个宿主共用，优先采用明确的运行标志。
     if env.get("CLAUDECODE") not in (None,"","0","false","False"): return "Claude Code"
+    if env.get("WORKBUDDY_SESSION_ID") or env.get("CODEBUDDY_SESSION_ID"): return "WorkBuddy"
+    if env.get("CODEX_THREAD_ID") or "/.agents/skills/" in where: return "Codex"
     if "/.workbuddy/" in exe or "/.codebuddy/" in exe: return "WorkBuddy"
-    if "CODEX_THREAD_ID" in env or "/.agents/skills/" in where: return "Codex"
     return "通用"
 
 
