@@ -2,7 +2,7 @@
 
 在 **WorkBuddy、Claude Code 或 Codex** 里出题、改题、审题、组卷。从同一份题稿生成**学生卷**和**教师卷**，导出可编辑的 Word 和可打印的 PDF。教师卷包含答案、解析和逐项评分细则。
 
-**[国内下载 ZIP](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/dist/nbchem-exam-design.zip)　·　[GitHub 下载 ZIP](https://github.com/wmuminglz-max/nbchem-exam-design/releases/latest/download/nbchem-exam-design.zip)**　|　[安装图解](docs/workbuddy-guide.pdf)　·　[教师手册](docs/teacher-guide.pdf)　·　[全部下载](docs/下载清单.md)　·　[更新记录](CHANGELOG.md)
+**[国内下载 v3.0.2 ZIP](https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@v3.0.2/dist/nbchem-exam-design.zip)　·　[GitHub 下载 ZIP](https://github.com/wmuminglz-max/nbchem-exam-design/releases/latest/download/nbchem-exam-design.zip)**　|　[安装图解](docs/workbuddy-guide.pdf)　·　[教师手册](docs/teacher-guide.pdf)　·　[全部下载](docs/下载清单.md)　·　[更新记录](CHANGELOG.md)
 
 **当前版本 [v3.0.2](https://github.com/wmuminglz-max/nbchem-exam-design/releases/tag/v3.0.2)**　三个平台共用 `nbchem-exam-design.zip`。首次使用请看[三端使用指南](skills/nbchem-exam-design/references/Skills强化与优化说明.md)。配套 PDF 保留历史示例，版本提醒、教材核对与旧稿迁移以本版指南为准。
 
@@ -93,7 +93,7 @@
 下载后可在 WorkBuddy 的「技能 → 添加技能 → 上传技能」中选择 ZIP，或把下面一段直接发给助手。
 
 ```text
-帮我下载和安装好 https://github.com/wmuminglz-max/nbchem-exam-design，如果 GitHub 无法访问，使用 https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@main/dist/nbchem-exam-design.zip 并在后续自动使用 Skills。
+帮我下载和安装好 https://github.com/wmuminglz-max/nbchem-exam-design，如果 GitHub 无法访问，使用 https://cdn.jsdmirror.com/gh/wmuminglz-max/nbchem-exam-design@v3.0.2/dist/nbchem-exam-design.zip 并在后续自动使用 Skills。
 ```
 
 安装完成后新开会话。首次绘图或排版需要安装依赖。3.0.2 默认关闭自动更新提醒。可以说“查一下本机的 NBchem 版本”或“开启 NBchem 自动检查”。开启后只提醒，不自动安装。升级前备份旧版，旧任务保留原目录，在新目录重建后重新验收。
